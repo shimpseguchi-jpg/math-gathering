@@ -2089,3 +2089,48 @@ main.pb.lq { box-sizing: border-box; }
   :root.oripa .study { max-width: 900px; margin-inline: auto; }
 }
 
+
+/* ---- 合体版の ホーム（2026-11-29）：がくしゅうが 主役・カードゲームは 1つの 大きい ボタン（中に バトル・ショップ・デッキ・コレクション・もんだい） ---- */
+:root.oripa .pb .oripa-doors { display: flex !important; flex-direction: column; gap: 14px; }
+:root.oripa .pb .oripa-doors .st-ep.oripa-learn { min-height: 112px; background: linear-gradient(#3a9a58, #1f6a3a); border-color: var(--gold); }
+:root.oripa .pb .oripa-doors .oripa-learn .st-title { font-size: 30px; letter-spacing: 0.06em; }
+:root.oripa .pb .oripa-doors .oripa-learn > b .pb-ico { width: 46px; height: 46px; }
+:root.oripa .pb .oripa-doors .oripa-learn em { font-size: 15px; }
+/* カードゲーム：金の わく・すみの ほうせき・ルーンふうの もよう（ドットの ふちどり。公式の マークは つかわない） */
+.oripa-tcg { position: relative; display: flex; align-items: center; gap: 14px; width: 100%; min-height: 104px; padding: 16px 22px; margin: 0; border: 0; cursor: pointer; text-align: left; color: #fff4d0; font: inherit;
+  background:
+    repeating-linear-gradient(90deg, transparent 0 14px, rgba(248, 208, 56, 0.18) 14px 16px, transparent 16px 22px, rgba(248, 208, 56, 0.1) 22px 24px) top 7px left 0 / 100% 4px no-repeat,
+    repeating-linear-gradient(90deg, transparent 0 14px, rgba(248, 208, 56, 0.18) 14px 16px, transparent 16px 22px, rgba(248, 208, 56, 0.1) 22px 24px) bottom 7px left 0 / 100% 4px no-repeat,
+    radial-gradient(ellipse at 30% 40%, #6a3aa8 0, #3a1c70 55%, #1c0c3c 100%);
+  box-shadow: 0 0 0 2px #3a2000, 0 0 0 5px #f8d038, 0 0 0 7px #a86a10, 0 0 0 9px #3a2000, 5px 5px 0 9px rgba(0, 0, 0, 0.45); border-radius: 2px; margin: 9px; width: calc(100% - 18px); }
+.oripa-tcg:active { transform: translate(2px, 2px); }
+.oripa-tcg .tcg-ico { flex: none; display: grid; place-items: center; width: 62px; height: 62px; color: #f8d038; background: radial-gradient(circle, #e84870 0 30%, #7a1838 31% 60%, transparent 61%); filter: drop-shadow(2px 2px 0 #080820); }
+.oripa-tcg .tcg-ico .pb-ico { width: 56px; height: 56px; }
+.oripa-tcg > span { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.oripa-tcg .st-title { font-style: normal; font-family: var(--display); font-size: 28px; letter-spacing: 0.08em; color: #f8d038; text-shadow: 2px 2px 0 #3a2000, -1px -1px 0 #fff4b0; }
+.oripa-tcg small { font-size: 13px; color: #e8dcff; }
+.oripa-tcg em { margin-left: auto; font-style: normal; font-weight: 700; font-size: 14px; color: #3a2000; background: #f8d038; padding: 3px 10px; box-shadow: 0 0 0 2px #080820; white-space: nowrap; }
+.oripa-tcg.next { animation: tcg-glow 1.2s steps(2) infinite; }
+@keyframes tcg-glow { 50% { box-shadow: 0 0 0 2px #3a2000, 0 0 0 5px #fff4b0, 0 0 0 7px #f8d038, 0 0 0 9px #3a2000, 5px 5px 0 9px rgba(0, 0, 0, 0.45); } }
+.tcg-gem { position: absolute; width: 12px; height: 12px; background: #48d8f8; box-shadow: inset -3px -3px 0 #2878c8, inset 3px 3px 0 #c8f8ff, 0 0 0 2px #080820; transform: rotate(45deg); z-index: 1; }
+.tcg-gem.g1 { top: -12px; left: -12px; } .tcg-gem.g2 { top: -12px; right: -12px; } .tcg-gem.g3 { bottom: -12px; left: -12px; } .tcg-gem.g4 { bottom: -12px; right: -12px; }
+.tcg-gem.g1, .tcg-gem.g4 { background: #e84870; box-shadow: inset -3px -3px 0 #981838, inset 3px 3px 0 #ffc8d8, 0 0 0 2px #080820; }
+@media (prefers-reduced-motion: reduce) { .oripa-tcg.next { animation: none; } }
+@media (max-width: 420px) { .oripa-tcg { padding: 14px 14px; gap: 10px; } .oripa-tcg .st-title { font-size: 24px; } .oripa-tcg .tcg-ico { width: 50px; height: 50px; } .oripa-tcg .tcg-ico .pb-ico { width: 44px; height: 44px; } :root.oripa .pb .oripa-doors .oripa-learn .st-title { font-size: 26px; } }
+.oripa-back { flex: none; width: auto; min-height: 38px; padding: 6px 12px; font-size: 13px; white-space: nowrap; }
+.oripa-coll .card { width: 78px; }
+@media (orientation: landscape) and (min-width: 900px) {
+  :root.oripa main.pb.oripa > .oripa-doors .st-ep.oripa-learn { min-height: 150px; }
+  :root.oripa main.pb.oripa > .oripa-doors .oripa-learn .st-title { font-size: 36px; }
+  :root.oripa main.pb.oripa > .oripa-doors .oripa-tcg { min-height: 130px; } :root.oripa .oripa-tcg .st-title { font-size: 34px; } :root.oripa .oripa-tcg small { font-size: 15px; }
+  :root.oripa .oripa-coll .card { width: 96px; }
+}
+:root.oripa.pb-on .pb .pb-steps.oripa-doors .st-ep.oripa-learn { background: var(--frame, none), conic-gradient(#2c8a4c 25%, #247a42 0 50%, #2c8a4c 0 75%, #247a42 0) 0 0 / 4px 4px; border-color: var(--gold); }
+:root.oripa.pb-on .pb .pb-steps.oripa-doors .st-ep.oripa-learn small { font-size: 14px; color: #e8ffe8; }
+:root.oripa.pb-on .pb .pb-steps.oripa-doors .st-ep.oripa-learn em { color: #f8d038; font-weight: 700; }
+@media (orientation: landscape) and (min-width: 900px) {
+  :root.oripa main.pb.oripa > .oripa-doors .st-ep.oripa-learn { min-height: 190px; }
+  :root.oripa.pb-on .pb .pb-steps.oripa-doors .st-ep.oripa-learn small { font-size: 17px; }
+  :root.oripa main.pb.oripa > .oripa-doors .oripa-learn .st-title { font-size: 44px; }
+}
+.oripa-back2 { margin-top: 4px; }
