@@ -9,7 +9,7 @@ import { CATS, QUIZ_SECONDS } from '../data/quiz.js';
 import {
   PB, PB_NAME, PB_STAGES, PB_STARTER, PB_TREE, quizGain, battleGain, deckProblems,
   foesOf, foeFloor, towerFloor, guildFloor, topStage, endlessAt, PB_SIG, PB_PAL, SIG_COPIES, PB_MAIN, ghostDeck, antePick, capOf, deckMaxOf, packsFor, migrateProgress,
-  PB_UNLOCK, packOpen, unlockWins, unlockStage, PB_TREE_LEARN, learnUnitOpen, ORIPA_NAME,
+  PB_UNLOCK, packOpen, unlockWins, unlockStage, PB_TREE_LEARN, learnUnitOpen, ORIPA_NAME, trialPick,
 } from '../data/packbattle.js';
 import { HARD_TIERS, hardSession } from '../data/quiz2.js';
 import { PB_FACES } from '../data/pbfaces.js';
@@ -99,7 +99,8 @@ function load() {
         s.tree = { ...(s.tree || {}) }; delete s.tree.pack;
         //    みならいパック・きそデッキにも 入って いる カード（わらの 魔女 ＝ 第3弾 など）は かぞえない：それだと だれでも ひらいて しまう
         const p1 = new Set(packsFor()[0].ids);
-        for (const p of packsFor()) if (PB_UNLOCK[p.id] && p.ids.some((id) => !p1.has(id) && (s.cards?.[id] || 0) > 0)) s.packs[p.id] = 1;
+        const mine = (id) => (s.cards?.[id] || 0) - (v.trial?.got?.[id] || 0); // おためしで 出た カードは かぞえない（合体版）
+        for (const p of packsFor()) if (PB_UNLOCK[p.id] && p.ids.some((id) => !p1.has(id) && mine(id) > 0)) s.packs[p.id] = 1;
       }
       s.v = 8;
       if (ORIPA) {
@@ -590,6 +591,19 @@ async function buy(p, back = shop) {
   const before = { ...S.cards };
   const cards = openPack(Math.random, { ids: packCards(p), have: before, max: MAX_COPY });
   if (!cards.length) return back(); // コンプリート（ボタンは おせないので ここには こない）
+  // 合体版の パック（おためし）：8まいの うち 1まいが とくべつ枠（ぜんぶの 弾から えらんだ レジェンド。js/data/packbattle.js の TRIAL_LEGENDS）
+  //  さいごに めくる ところ（レアの わく。そこが もう レジェンドなら その まえ）に 入れる。出た カードは trial.got に（パックの 解放には かぞえない）
+  const lavish = ORIPA && back === trial;
+  let special = null;
+  if (lavish) {
+    const tr = S.trial || { n: 0, miss: 0, got: {} };
+    const at = cards.length - 1 - (cards[cards.length - 1]?.rar === 'L' ? 1 : 0);
+    const have = { ...before }; cards.forEach((d, i) => { if (i !== at) have[d.id] = (have[d.id] || 0) + 1; });
+    const id = at >= 0 ? trialPick(Math.random, tr, have, MAX_COPY) : null;
+    if (id) { special = BY_ID[id]; cards[at] = special; }
+    S.trial = { n: (tr.n || 0) + 1, miss: special ? 0 : (tr.miss || 0) + 1, got: { ...tr.got } };
+    for (const d of cards) S.trial.got[d.id] = (S.trial.got[d.id] || 0) + 1;
+  }
   // さきに のこす（とちゅうで とじても ポイントだけ へって カードが ない、に ならない）
   S.pts -= PB.pack; S.opened++; S.lost = 0; S.fresh = 1;
   for (const d of cards) S.cards[d.id] = (S.cards[d.id] || 0) + 1;
@@ -599,6 +613,7 @@ async function buy(p, back = shop) {
     got: true, // めくった カードの 下の まどに「〇〇を てに いれた！」
     eyebrow: `${NAME}　${ruby(p.name)}`, owned: new Set(Object.keys(before)), doneLabel: back === shop ? 'ショップへ' : 'パック（おためし）へ', cls: back === shop ? '' : 'pop',
     bonus: `<div class="bonus"><p class="bonus-title">${ruby(p.name)}</p><span>${c(`のこり ${S.pts}P`)}</span></div>`,
+    lavish, // おためし：ふつうより 一だん はでな えんしゅつ（レジェンドは いちばん はでに）
     done: back, // トロフィーは つけない（トロフィーで こうちくの パックけんが ふえて しまう。この モードの ものは この モードの 中だけ）
   });
 }

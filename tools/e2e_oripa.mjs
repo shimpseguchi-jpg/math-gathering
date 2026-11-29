@@ -92,8 +92,20 @@ check('① セーブ：この アプリ だけの キー。がくしゅうの �
 // ---- ①b パック（おためし）：がくしゅうモードで ほんものの パックを 買う ----
 await go('trial'); await page.locator('.pop-trial').waitFor(); await shot('01b_trial');
 check('①b パック（おためし）：買えるのは ひらいて いる パック（みならい・第1弾・第2弾）。1つ 100コイン。みためは ポップ', (await page.locator('[data-buy]').evaluateAll((xs) => xs.map((x) => x.dataset.buy).join())) === 'p1,s1,s2' && /100コイン/.test(await text('.pop-trial')) && (await page.evaluate(() => document.documentElement.dataset.theme)) === 'pop');
-await page.click('[data-buy=p1]'); const trialT = await text('#sheet .sheet-body'); await sheetClick('あける'); await gacha();
+await page.click('[data-buy=p1]'); const trialT = await text('#sheet .sheet-body'); await sheetClick('あける');
+// おためしの あけかた：ふつうより はで（lavish）。レジェンドは くらく なって ため → 光の すじ・「レジェンド ゲット！！」・かみふぶき・ゆれ（4px・0.3びょう）
+const fx = { lavish: await page.locator('main.gacha.lavish').count(), dark: 0, big: 0, rays: 0, cf: 0, shake: '', legend: 0 };
+for (let i = 0; i < 400 && await page.locator('.gacha').count(); i++) {
+  const seen = await page.evaluate(() => ({ dark: !!document.querySelector('.gx-dark'), big: !!document.querySelector('.gx-big'), rays: !!document.querySelector('.gx-rays'), cf: !!document.querySelector('.gx-cf'), legend: !!document.querySelector('.big-card.legend'), shake: document.querySelector('main.gacha.gx-shake') ? getComputedStyle(document.querySelector('main.gacha.gx-shake')).animationDuration : '' }));
+  for (const k of ['dark', 'big', 'rays', 'cf', 'legend']) if (seen[k]) fx[k]++;
+  if (seen.shake) fx.shake = seen.shake;
+  let did = false;
+  for (const [sel, wait] of [['[data-open]', 900], ['[data-flip]', 250], ['.stage.shown', 400], ['[data-done]', 100]]) if (await page.locator(sel).count()) { await page.click(sel, { force: true }); await page.waitForTimeout(wait); did = true; break; }
+  if (!did) await page.waitForTimeout(150);
+}
 const sT = await state();
+check('①b おためしの あけかた：ふつうより はで（くらく なる・光の すじ・かみふぶき）。はじめての おためしは かならず レジェンド →「レジェンド ゲット！！」・ゆれは 0.3びょう', fx.lavish === 1 && fx.dark > 0 && fx.rays > 0 && fx.cf > 0 && fx.big > 0 && fx.legend > 0 && fx.shake === '0.3s', JSON.stringify(fx));
+check('①b おためしの きろく：1パックめ・レジェンドが 出た（miss 0）・出た 8まいは trial.got に（パックの 解放には かぞえない）。パックの 解放は かわらない', sT.trial?.n === 1 && sT.trial.miss === 0 && Object.values(sT.trial.got).reduce((t, x) => t + x, 0) === 8 && Object.keys(sT.packs || {}).length === 0, JSON.stringify(sT.trial));
 check('①b おためしで 買う：コインが 100 へって、カードが 8まい ふえる（ほんものの コレクションに 入る）。あけおわると おためしの 画面に もどる', sT.pts === 100 && count(sT) === 22 && sT.opened === 1 && await page.locator('.pop-trial').count() === 1 && /200コイン − 100コイン ＝ 100コイン/.test(trialT.replace(/\s/g, ' ')) && (await text('#pb-pts')) === '100', `${trialT.slice(0, 60)}・${sT.pts}・${count(sT)}`);
 await page.click('[data-back]'); await page.locator('.oripa-doors').waitFor();
 check('①b ホームの カード数も ふえて いる（TCGモードが ひらいても その まま つかえる）', /22/.test(await text('.pb-stats')));
@@ -411,6 +423,10 @@ check('はじめから やりなおす：コイン 200・せいちょうポイ�
   const m2 = await mig({ wins: 1, beat: { 'th-e:0': 1 } });
   const m3 = await mig({ cards: { ...base.cards, W10: (base.cards.W10 || 0) + 1 } });
   const m4 = await mig({ tcg: 0, opened: 3, wins: 2 });
+  // まえの 形（v7）の うつしかえで「もって いる カードの パックは ひらく」：おためしで 出た カード（trial.got）は かぞえない
+  const m5 = await mig({ v: 7, tcg: 1, cards: { ...base.cards, FG02: 1 }, trial: { n: 1, miss: 0, got: { FG02: 1 } } }); m5.packs = (await state()).packs;
+  const m6 = await mig({ v: 7, tcg: 1, cards: { ...base.cards, FG02: 1 } }); m6.packs = (await state()).packs;
+  check('⑭ おためしで 出た カード（trial.got）は「もって いる カードで パックが ひらく」に かぞえない（パックで 手に 入れた ときだけ ひらく）', !m5.packs.s10 && m6.packs.s10 === 1, JSON.stringify({ m5: m5.packs, m6: m6.packs }));
   check('⑭ まえの セーブ：まっさら（きそデッキ だけ・かち なし）は ロックの まま。パックを あけた・てきに かった・きそデッキより 多く カードを もって いる セーブは TCGモードが ひらいた ことに なる。tcg が もう ある セーブは その まま。コインなどは かわらない',
     m0.tcg === 0 && m0.gos === 'learn,trial,gate' && m1.tcg === 1 && m1.gos === 'learn,trial,tcg' && m2.tcg === 1 && m3.tcg === 1 && m4.tcg === 0 && [m0, m1, m2, m3].every((m) => m.pts === 200), JSON.stringify({ m0, m1, m2, m3, m4 }));
   await mig({ opened: 1, tcg: 1 }); // ここから さきは TCGモードが ひらいた セーブで

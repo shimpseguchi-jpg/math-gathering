@@ -467,3 +467,23 @@ export function deckProblems({ count, points, colors, missing }, { size = 20, ca
   if (missing > 0) out.push(`カードが ${missing}まい たりない（もって いる まい数より 多く 入って いる）`);
   return out;
 }
+
+// ---- 合体版：パック（おためし）の とくべつ枠（2026-11-29。docs/SANSU_ORIPA.md 12章） ----
+// 本編と 番外編（FGO・スターレイル・ゼンレスゾーンゼロ・魔法使いの夜）から えらんだ レジェンド 20まい（白・青・赤・緑 5まいずつ。黒は 入れない）。
+// えらびかた：① 1年生にも わかる かんたんな ルール ② ほかの カードや コンボが なくても 1まいで つよい。★＝番外編
+// その 弾・パックが まだ ひらいて いなくても、おためしでは 出る。おためしで 出た カードは trial.got に かぞえて、パックの 解放（もって いる カード）には かぞえない
+export const TRIAL_LEGENDS = [
+  'W09', 'W40', 'FG02', 'SR06', 'ZZ82', // 白：ヘリオッド（第1弾）・白い 大猫（第2弾）・★アルトリア（FGO）・★景元（スターレイル）・★0号アンビー（ゼンゼロ 第2弾）
+  'U08', 'U40', 'FG110', 'SR84', 'ZZ13', // 青：タッサ（第1弾）・大だこの 王（みならい）・★メルトリリス（FGO 異聞帯）・★飛霄（スターレイル 第2弾）・★星見雅（ゼンゼロ）
+  'R26', 'R37', 'FG135', 'SR88', 'ZZ22', // 赤：嵐息吹の ドラゴン（第1弾）・金づかいの ドラゴン（第2弾）・★宮本武蔵（FGO 異聞帯）・★モーディス（スターレイル 第2弾）・★バーニス（ゼンゼロ）
+  'G37', 'G102', 'FG12', 'ZZ99', 'MY05', // 緑：ナイレア（第2弾）・ネシアンの 大ざる（みならい）・★ヘラクレス（FGO）・★葉瞬光（ゼンゼロ 第2弾）・★ルゥ・ベオウルフ（魔法使いの夜）
+];
+// 1パック 8まいの うち 1まいが とくべつ枠：はじめての おためしは かならず レジェンド。そのあとは 40%。2パック つづけて 出なかったら 3パックめは かならず
+export const TRIAL = { rate: 0.4, pity: 2 };
+// とくべつ枠の レジェンドを えらぶ（出ない ときは null）。have：いま もって いる まい数（この パックの ほかの カードも こみ）。まだ もって いない ものを さきに
+export function trialPick(rng, tr = {}, have = {}, max = 4) {
+  const hit = !(tr.n > 0) || (tr.miss || 0) >= TRIAL.pity || rng() < TRIAL.rate;
+  if (!hit) return null;
+  const room = TRIAL_LEGENDS.filter((id) => (have[id] || 0) < max), fresh = room.filter((id) => !(have[id] > 0)), l = fresh.length ? fresh : room;
+  return l.length ? l[Math.floor(rng() * l.length)] : null;
+}

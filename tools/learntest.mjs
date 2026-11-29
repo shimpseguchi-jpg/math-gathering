@@ -1,7 +1,14 @@
 // がくしゅう（合体版「さんすうオリパ」）の もんだいづくりの テスト：node tools/learntest.mjs
 // たくさん つくって、きまり（docs/SANSU_ORIPA.md 2章 ＝ けいさんオリパと おなじ）を まもって いるか しらべる
 import { newQ, genTri, promote, sfTier, mult, TRI_PATS, NUM_MAX, TRI_START, WORD_TRI_OK, THREE_DIGIT_COMBO, TM, SF_COMBO, UNITS, LEARN_GP, CLEAR_OK, LEARN_COIN } from '../js/data/learn.js';
-import { PB, PB_TREE, PB_TREE_LEARN, learnUnitOpen, packsFor, ORIPA_NAME } from '../js/data/packbattle.js';
+import { PB, PB_TREE, PB_TREE_LEARN, learnUnitOpen, packsFor, ORIPA_NAME, TRIAL_LEGENDS, TRIAL, trialPick } from '../js/data/packbattle.js';
+import { BY_ID } from '../js/data/cards.js';
+import { colorsOf } from '../js/engine/game.js';
+import { CARD_ART } from '../js/data/cardart.js';
+// view.js（カードの 表示）を node で よむ ための かりの DOM
+globalThis.document ??= { createElement: () => ({}), addEventListener() {}, documentElement: { dataset: {}, classList: { add() {}, remove() {}, contains: () => false } } };
+globalThis.localStorage ??= { getItem: () => null, setItem() {} };
+const { fullCard } = await import('../js/ui/view.js');
 
 let n = 0, fails = 0;
 const check = (name, ok, got = '') => { n++; if (!ok) fails++; console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${got !== '' ? `（${got}）` : ''}`); };
@@ -77,6 +84,35 @@ for (const m of ['add', 'sub', 'mix']) {
   check('がくしゅうの せいちょうポイント：初クリア（10もん せいかい）3・3つの かずの 初かいほう 2・スーパーフィーバー 初とつにゅう 2・20もん れんぞく 3', LEARN_GP.clear === 3 && LEARN_GP.tri === 2 && LEARN_GP.sf === 2 && LEARN_GP.s20 === 3 && CLEAR_OK === 10);
   check('パックと ねだんは そのまま（16しゅるい・100）。はじめの コイン 200・もんだい 10・かち 50・ボス 100', packsFor().length === 16 && PB.pack === 100 && PB.start === 200 && PB.quiz === 10 && PB.win === 50 && PB.boss === 100 && PB.exact === 10 && PB.exactMax === 5);
   check('アプリの なまえ', ORIPA_NAME === 'Mathematics of the Gathering〜さんすうオリパ〜');
+}
+// ---- パック（おためし）の とくべつ枠（docs/SANSU_ORIPA.md 12章） ----
+{
+  const L = TRIAL_LEGENDS.map((id) => BY_ID[id]), col = {}, setOf = (id) => packsFor().find((p) => p.ids.includes(id))?.id;
+  for (const d of L) { const k = colorsOf(d).join(''); col[k] = (col[k] || 0) + 1; }
+  const extra = new Set(TRIAL_LEGENDS.map(setOf).filter((s) => ['s10', 's14', 's11', 's15', 's12', 's16', 's17'].includes(s)));
+  check('とくべつ枠：レジェンド 20まい・白 青 赤 緑 5まいずつ（黒・多色なし・おなじ カードなし）', L.length === 20 && L.every((d) => d && d.rar === 'L') && col.W === 5 && col.U === 5 && col.R === 5 && col.G === 5 && Object.keys(col).length === 4 && new Set(TRIAL_LEGENDS).size === 20, JSON.stringify(col));
+  check('とくべつ枠：本編と 番外編（FGO 2・スターレイル 2・ゼンゼロ 2・まほよ）の ぜんぶの 番外編から 入って いる', extra.size === 7 && TRIAL_LEGENDS.some((id) => ['p1', 's1', 's2', 's3', 's4', 's5'].includes(setOf(id))), [...extra].join());
+  let r = 0; const rng = () => { r = (r * 9301 + 49297) % 233280; return r / 233280; };
+  check('とくべつ枠：はじめての おためしは かならず レジェンド', Array.from({ length: 200 }, () => trialPick(rng, { n: 0, miss: 0 })).every(Boolean));
+  check(`とくべつ枠：2パック つづけて 出なかったら つぎは かならず（pity ${TRIAL.pity}）`, Array.from({ length: 200 }, () => trialPick(rng, { n: 5, miss: 2 })).every(Boolean));
+  const hit = Array.from({ length: 20000 }, () => trialPick(Math.random, { n: 3, miss: 0 })).filter(Boolean).length / 20000;
+  check('とくべつ枠：ふだんは 40% くらい', Math.abs(hit - TRIAL.rate) < 0.02 && TRIAL.rate === 0.4, hit.toFixed(3));
+  // 1パック ずつ 1000人 × 10パック：ほしょう こみで 1パックあたり どのくらい 出るか
+  let got = 0; for (let k = 0; k < 1000; k++) { const tr = { n: 0, miss: 0 }; for (let j = 0; j < 10; j++) { const id = trialPick(Math.random, tr); tr.n++; tr.miss = id ? 0 : tr.miss + 1; if (id) got++; } }
+  check('とくべつ枠：10パック あけると レジェンドは へいきん 5まい くらい（ほしょう こみ）', got / 1000 > 4.6 && got / 1000 < 5.6, (got / 1000).toFixed(2));
+  const have = Object.fromEntries(TRIAL_LEGENDS.slice(0, 19).map((id) => [id, 1]));
+  check('とくべつ枠：まだ もって いない レジェンドを さきに 出す', Array.from({ length: 50 }, () => trialPick(Math.random, { n: 0 }, have)).every((id) => id === TRIAL_LEGENDS[19]));
+  const full = Object.fromEntries(TRIAL_LEGENDS.map((id) => [id, 4]));
+  check('とくべつ枠：ぜんぶ 4まい もって いたら 出さない（4まいまで の きまり）', trialPick(Math.random, { n: 0 }, full, 4) === null && trialPick(Math.random, { n: 0 }, { ...full, W09: 3 }, 4) === 'W09');
+}
+// ---- カードの イラストの あと付け（js/data/cardart.js：カードID → data URL）----
+{
+  check('イラストの 表：キーは ぜんぶ ほんとうの カードID', Object.keys(CARD_ART).every((id) => BY_ID[id]), Object.keys(CARD_ART).length + 'まい');
+  const before = fullCard(BY_ID.FG02), had = CARD_ART.FG02;
+  CARD_ART.FG02 = 'data:image/png;base64,AAAA';
+  const after = fullCard(BY_ID.FG02);
+  if (had) CARD_ART.FG02 = had; else delete CARD_ART.FG02;
+  check('イラストの 表に カードID で 入れると、大きい カードの 絵の わくに その 絵が 出る（ない ときは 色の マーク）', /fc-art has-img"><img src="data:image\/png;base64,AAAA"/.test(after) && (had || (/class="fc-art"/.test(before) && !/<img/.test(before))));
 }
 console.log(fails ? `FAILED: ${fails} / ${n}` : `ALL OK（${n}）`);
 process.exit(fails ? 1 : 0);

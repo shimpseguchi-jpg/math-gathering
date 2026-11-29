@@ -2224,3 +2224,36 @@ main.pb.lq { box-sizing: border-box; }
   :root.oripa .oripa-coll .card { width: 96px; }
 }
 @media (orientation: landscape) and (min-width: 900px) { :root.oripa main.pb.oripa > .pb-steps.tcg-grid { display: grid !important; grid-template-columns: 1fr 1fr; gap: 20px !important; } }
+
+/* ---- 合体版：パック（おためし）の はでな あけかた（gacha.js の o.lavish。2026-11-29） ---- */
+.gx { position: fixed; inset: 0; z-index: 40; pointer-events: none; }
+.gx-dark { background: radial-gradient(circle at 50% 45%, rgba(20, 10, 40, 0.55), rgba(5, 2, 15, 0.92)); animation: gx-dark 0.9s ease-out forwards; }
+.gx-dark.gx-long { animation-duration: 1.7s; display: grid; place-items: center; }
+@keyframes gx-dark { 0% { opacity: 0; } 25% { opacity: 1; } 75% { opacity: 1; } 100% { opacity: 0; } }
+.gx-q { font: 900 clamp(48px, 14vw, 120px) / 1 var(--display, sans-serif); color: #fff; text-shadow: 0 0 18px #c77dff, 0 0 40px #ff6bd5; animation: gx-q 1.5s ease-in-out both; }
+@keyframes gx-q { 0% { transform: scale(0.4); opacity: 0; } 30% { transform: scale(1); opacity: 1; } 80% { transform: scale(1.15); opacity: 1; } 100% { transform: scale(2); opacity: 0; } }
+.gx-rays { background: repeating-conic-gradient(from 0deg at 50% 45%, rgba(255, 236, 150, 0.55) 0 8deg, transparent 8deg 22deg); mix-blend-mode: screen; animation: gx-rays 1.6s ease-out forwards; }
+.gx-rays.gx-rainbow { background: repeating-conic-gradient(from 0deg at 50% 45%, rgba(255, 90, 150, 0.5) 0 7deg, rgba(255, 220, 90, 0.5) 7deg 14deg, rgba(90, 220, 255, 0.5) 14deg 21deg, transparent 21deg 30deg); animation-duration: 2.6s; }
+@keyframes gx-rays { 0% { opacity: 0; transform: scale(0.6) rotate(0deg); } 20% { opacity: 1; } 100% { opacity: 0; transform: scale(1.6) rotate(50deg); } }
+.gx-big { display: grid; place-items: center; }
+.gx-big b { font: 900 clamp(44px, 12vw, 104px) / 1.15 var(--display, sans-serif); text-align: center; color: #fff; -webkit-text-stroke: 3px #7b2ff7; paint-order: stroke fill; text-shadow: 0 6px 0 #ff5e8a, 0 0 30px #ffd166; animation: gx-big 2.2s cubic-bezier(0.2, 1.5, 0.4, 1) both; }
+@keyframes gx-big { 0% { transform: scale(0.2) rotate(-8deg); opacity: 0; } 18% { transform: scale(1.1) rotate(2deg); opacity: 1; } 28% { transform: scale(1); } 80% { opacity: 1; } 100% { transform: scale(1.05) translateY(-30px); opacity: 0; } }
+.gx-pop { display: grid; place-items: start center; padding-top: 16vh; }
+.gx-pop b { font: 900 clamp(26px, 7vw, 44px) / 1 var(--display, sans-serif); color: #fff; text-shadow: 0 3px 0 #ff8a5c, 0 0 14px rgba(255, 255, 255, 0.8); animation: gx-pop 0.7s ease-out both; }
+.gx-pop.u b { text-shadow: 0 3px 0 #4cc9f0, 0 0 14px rgba(255, 255, 255, 0.8); }
+@keyframes gx-pop { 0% { transform: translateY(20px) scale(0.6); opacity: 0; } 30% { transform: translateY(0) scale(1.1); opacity: 1; } 100% { transform: translateY(-20px); opacity: 0; } }
+.gx-cf { overflow: hidden; }
+.gx-cf i { position: absolute; top: -20px; left: var(--x); width: 10px; height: 16px; border-radius: 3px; background: hsl(var(--h) 90% 60%); animation: gx-cf 2.1s var(--t) cubic-bezier(0.3, 0.6, 0.5, 1) both; }
+@keyframes gx-cf { from { transform: translate(0, 0) rotate(0deg); opacity: 1; } to { transform: translate(var(--dx), 105vh) rotate(var(--r)); opacity: 0.9; } }
+main.gacha.gx-shake { animation: gx-shake 0.3s; } /* ゆれは 4px・0.3びょう まで */
+@keyframes gx-shake { 0%, 100% { transform: translate(0, 0); } 20% { transform: translate(4px, -2px); } 40% { transform: translate(-4px, 2px); } 60% { transform: translate(3px, 1px); } 80% { transform: translate(-2px, -1px); } }
+main.gacha.lavish .foil { animation: gx-foil 1.2s ease-in-out infinite alternate; }
+@keyframes gx-foil { from { box-shadow: 0 0 18px 4px rgba(255, 209, 102, 0.7), 0 10px 0 rgba(0, 0, 0, 0.25); } to { box-shadow: 0 0 40px 14px rgba(255, 94, 138, 0.75), 0 10px 0 rgba(0, 0, 0, 0.25); } }
+main.gacha.lavish .gacha-hint .gx-hint { display: block; font-size: 1.5em; color: #ff5e8a; }
+main.gacha.lavish .gacha-hint small { display: block; }
+main.gacha.lavish .big-card.legend { animation: gx-leg 1.2s ease-in-out infinite alternate; }
+@keyframes gx-leg { from { filter: drop-shadow(0 0 10px #ffd166); } to { filter: drop-shadow(0 0 28px #ff6bd5) drop-shadow(0 0 10px #7bdff2); } }
+@media (prefers-reduced-motion: reduce) { .gx-cf, .gx-rays, main.gacha.gx-shake, main.gacha.lavish .foil, main.gacha.lavish .big-card.legend { animation: none !important; } .gx-cf, .gx-rays { display: none; } }
+/* カードの イラスト（js/data/cardart.js。カードID ごとに あと付け） */
+.fc-art.has-img { padding: 0; overflow: hidden; background: #0c0a1e; }
+.fc-art.has-img img { width: 100%; height: 100%; object-fit: contain; image-rendering: pixelated; display: block; }

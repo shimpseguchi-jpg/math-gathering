@@ -1,4 +1,5 @@
 // 画面の部品：カードの見た目・ルビ・下から出るシート
+import { CARD_ART } from '../data/cardart.js'; // カードID → イラスト（tools/gen_cardart.mjs。ない カードは 色の マーク）
 import { LORE } from '../data/lore.js';
 import { CARD_TEXT, ENEMY_TEXT, plainName } from '../data/texts.js';
 import { colorsOf, pt, basePT as rawPT, hasKw, isCreature, COLOR_JA, ANOM_JA } from '../engine/game.js';
@@ -167,7 +168,7 @@ export function fullCard(def) {
   const pts = def.types?.includes('creature') ? basePT(def) : '';
   return `<div class="fcard ${colorClass(def)}">
     <div class="fc-head"><span class="fc-name">${ruby(i.name)}</span><span class="cost">${esc(costLabel(def))}</span></div>
-    <div class="fc-art">${cs.length > 1 ? cs.map((c) => `<span class="emb m-${c}">${emblem(c)}</span>`).join('') : (cs.length ? cs : ['C']).map(emblem).join('')}</div>
+    ${CARD_ART[def.id] ? `<div class="fc-art has-img"><img src="${CARD_ART[def.id]}" alt="" draggable="false"></div>` : `<div class="fc-art">${cs.length > 1 ? cs.map((c) => `<span class="emb m-${c}">${emblem(c)}</span>`).join('') : (cs.length ? cs : ['C']).map(emblem).join('')}</div>`}
     <div class="fc-type"><span>${richType(i.type)}</span><span class="fc-rar r-${def.rar}">${esc(def.rar || '')}</span></div>
     <div class="fc-text ${size}">
       <p>${richText(i.text) || '（とくべつな のうりょくは ない）'}</p>
