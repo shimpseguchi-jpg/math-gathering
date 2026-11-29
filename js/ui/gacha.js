@@ -31,7 +31,7 @@ export function gacha(app, cards, o = {}) {
 
   const draw = () => {
     if (stage === 'pack') {
-      app().innerHTML = `<main class="gacha">${top()}
+      app().innerHTML = `<main class="gacha ${o.cls || ''}">${top()}
         <button type="button" class="foil ${st.aura} ${o.rare ? 'rare-pack' : ''}" data-open="1" aria-label="パックを あける">
           <span class="foil-shine"></span><span class="foil-title">MATHEMATIC<br>THE GATHERING</span><span class="foil-sub">${ids.length}まい いり</span>
         </button>
@@ -45,7 +45,7 @@ export function gacha(app, cards, o = {}) {
       const isSurprise = surprise && i === 0;
       const rar = isSurprise && !cracked ? 'C' : d.rar;
       const isNew = !owned.has(ids[i]);
-      app().innerHTML = `<main class="gacha">${top()}
+      app().innerHTML = `<main class="gacha ${o.cls || ''}">${top()}
         <div class="stage ${flipped ? `shown s-${d.rar}` : ''}">
           ${flipped ? `<div class="big-card ${d.rar === 'L' ? 'legend' : ''}">${fullCard(d)}${isNew ? '<span class="new">NEW</span>' : ''}${isSurprise ? '<span class="wow">！？</span>' : ''}</div>`
             : `<button type="button" class="big-back ${GLOW[rar]} ${isSurprise && cracked ? 'crack' : ''}" data-flip="1" aria-label="めくる"><span>${isSurprise && cracked ? '！？' : '?'}</span></button>`}
@@ -59,7 +59,7 @@ export function gacha(app, cards, o = {}) {
       </main>`;
       return;
     }
-    app().innerHTML = `<main class="gacha">${top()}
+    app().innerHTML = `<main class="gacha ${o.cls || ''}">${top()}
       <h2 class="sum-title">このパックの カード</h2>
       <div class="pack-grid">${ids.map((id, i) => `<button type="button" class="sum-card ${GLOW[BY_ID[id].rar]}" data-i="${i}">${cardFace(BY_ID[id])}${!owned.has(id) ? '<span class="new">NEW</span>' : ''}</button>`).join('')}</div>
       <div class="row-btns"><button type="button" class="btn primary" data-done="1">${esc(o.doneLabel || 'つぎへ')}</button></div>

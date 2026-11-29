@@ -2090,47 +2090,137 @@ main.pb.lq { box-sizing: border-box; }
 }
 
 
-/* ---- 合体版の ホーム（2026-11-29）：がくしゅうが 主役・カードゲームは 1つの 大きい ボタン（中に バトル・ショップ・デッキ・コレクション・もんだい） ---- */
-:root.oripa .pb .oripa-doors { display: flex !important; flex-direction: column; gap: 14px; }
-:root.oripa .pb .oripa-doors .st-ep.oripa-learn { min-height: 112px; background: linear-gradient(#3a9a58, #1f6a3a); border-color: var(--gold); }
-:root.oripa .pb .oripa-doors .oripa-learn .st-title { font-size: 30px; letter-spacing: 0.06em; }
-:root.oripa .pb .oripa-doors .oripa-learn > b .pb-ico { width: 46px; height: 46px; }
-:root.oripa .pb .oripa-doors .oripa-learn em { font-size: 15px; }
-/* カードゲーム：金の わく・すみの ほうせき・ルーンふうの もよう（ドットの ふちどり。公式の マークは つかわない） */
-.oripa-tcg { position: relative; display: flex; align-items: center; gap: 14px; width: 100%; min-height: 104px; padding: 16px 22px; margin: 0; border: 0; cursor: pointer; text-align: left; color: #fff4d0; font: inherit;
-  background:
-    repeating-linear-gradient(90deg, transparent 0 14px, rgba(248, 208, 56, 0.18) 14px 16px, transparent 16px 22px, rgba(248, 208, 56, 0.1) 22px 24px) top 7px left 0 / 100% 4px no-repeat,
-    repeating-linear-gradient(90deg, transparent 0 14px, rgba(248, 208, 56, 0.18) 14px 16px, transparent 16px 22px, rgba(248, 208, 56, 0.1) 22px 24px) bottom 7px left 0 / 100% 4px no-repeat,
-    radial-gradient(ellipse at 30% 40%, #6a3aa8 0, #3a1c70 55%, #1c0c3c 100%);
-  box-shadow: 0 0 0 2px #3a2000, 0 0 0 5px #f8d038, 0 0 0 7px #a86a10, 0 0 0 9px #3a2000, 5px 5px 0 9px rgba(0, 0, 0, 0.45); border-radius: 2px; margin: 9px; width: calc(100% - 18px); }
-.oripa-tcg:active { transform: translate(2px, 2px); }
-.oripa-tcg .tcg-ico { flex: none; display: grid; place-items: center; width: 62px; height: 62px; color: #f8d038; background: radial-gradient(circle, #e84870 0 30%, #7a1838 31% 60%, transparent 61%); filter: drop-shadow(2px 2px 0 #080820); }
-.oripa-tcg .tcg-ico .pb-ico { width: 56px; height: 56px; }
-.oripa-tcg > span { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.oripa-tcg .st-title { font-style: normal; font-family: var(--display); font-size: 28px; letter-spacing: 0.08em; color: #f8d038; text-shadow: 2px 2px 0 #3a2000, -1px -1px 0 #fff4b0; }
-.oripa-tcg small { font-size: 13px; color: #e8dcff; }
-.oripa-tcg em { margin-left: auto; font-style: normal; font-weight: 700; font-size: 14px; color: #3a2000; background: #f8d038; padding: 3px 10px; box-shadow: 0 0 0 2px #080820; white-space: nowrap; }
-.oripa-tcg.next { animation: tcg-glow 1.2s steps(2) infinite; }
-@keyframes tcg-glow { 50% { box-shadow: 0 0 0 2px #3a2000, 0 0 0 5px #fff4b0, 0 0 0 7px #f8d038, 0 0 0 9px #3a2000, 5px 5px 0 9px rgba(0, 0, 0, 0.45); } }
-.tcg-gem { position: absolute; width: 12px; height: 12px; background: #48d8f8; box-shadow: inset -3px -3px 0 #2878c8, inset 3px 3px 0 #c8f8ff, 0 0 0 2px #080820; transform: rotate(45deg); z-index: 1; }
-.tcg-gem.g1 { top: -12px; left: -12px; } .tcg-gem.g2 { top: -12px; right: -12px; } .tcg-gem.g3 { bottom: -12px; left: -12px; } .tcg-gem.g4 { bottom: -12px; right: -12px; }
-.tcg-gem.g1, .tcg-gem.g4 { background: #e84870; box-shadow: inset -3px -3px 0 #981838, inset 3px 3px 0 #ffc8d8, 0 0 0 2px #080820; }
-@media (prefers-reduced-motion: reduce) { .oripa-tcg.next { animation: none; } }
-@media (max-width: 420px) { .oripa-tcg { padding: 14px 14px; gap: 10px; } .oripa-tcg .st-title { font-size: 24px; } .oripa-tcg .tcg-ico { width: 50px; height: 50px; } .oripa-tcg .tcg-ico .pb-ico { width: 44px; height: 44px; } :root.oripa .pb .oripa-doors .oripa-learn .st-title { font-size: 26px; } }
+/* ==== 合体版：2つの モード（2026-11-29 改） ==== */
+/* ---- がくしゅうモード：ポップ（data-theme="pop"。ホーム・がくしゅう・パック（おためし）・パスワード）。あかるい 色・まるい かど・やわらかい かげ・大きめの 字 ---- */
+:root[data-theme="pop"] {
+  --table: #fff8ee; --table-2: #ffffff; --table-3: #fff1dc; --line: #ffd9a8;
+  --ink: #3b3355; --ink-dim: #7d7596; --gold: #ffb703; --gold-text: #e07a00; --gold-ink: #3b2400;
+  --good: #2bb673; --bad: #ef476f; --paper: #ffffff; --paper-ink: #3b3355;
+  --display: 'Hiragino Maru Gothic ProN', 'Zen Maru Gothic', 'Rounded Mplus 1c', system-ui, sans-serif;
+  --body: 'Hiragino Maru Gothic ProN', 'Zen Maru Gothic', 'Rounded Mplus 1c', system-ui, sans-serif;
+  --pop-sh: 0 6px 18px rgba(90, 70, 160, 0.14), 0 2px 4px rgba(90, 70, 160, 0.08);
+  color-scheme: light;
+}
+:root[data-theme="pop"] body { background: radial-gradient(circle at 12% 8%, #ffe3ec 0, transparent 38%), radial-gradient(circle at 88% 20%, #dff3ff 0, transparent 40%), radial-gradient(circle at 50% 100%, #fff1c9 0, transparent 50%) no-repeat, #fff8ee; color: var(--ink); font-family: var(--body); }
+:root[data-theme="pop"] { background: #fff8ee; }
+:root[data-theme="pop"] main.pop { color: var(--ink); font-family: var(--body); font-size: 17px; }
+:root[data-theme="pop"] main.pop h2 { font-family: var(--display); font-weight: 900; color: #ff6b6b; letter-spacing: 0.02em; text-shadow: none; }
+:root[data-theme="pop"] main.pop .oripa-title { color: #5b4bd6; font-size: clamp(24px, 6.6vw, 34px); }
+:root[data-theme="pop"] main.pop .oripa-title small { color: #ff6b9a; }
+:root[data-theme="pop"] main.pop .eyebrow, :root[data-theme="pop"] main.pop .zk-note { color: var(--ink-dim); }
+.pop-mode { display: inline-block; align-self: flex-start; width: max-content; margin: 0 0 6px; padding: 4px 14px; border-radius: 999px; background: linear-gradient(90deg, #ff6b9a, #ff9f43); color: #fff; font-weight: 800; font-size: 15px; letter-spacing: 0.08em; box-shadow: 0 3px 8px rgba(255, 107, 154, 0.35); }
+:root[data-theme="pop"] main.pop .pb-stats li { background: #fff; border: 0; border-radius: 20px; box-shadow: var(--pop-sh); color: var(--ink); }
+:root[data-theme="pop"] main.pop .pb-stats li > span { color: var(--ink-dim); font-weight: 700; }
+:root[data-theme="pop"] main.pop .pb-stats li > b { color: #ff8a00; font-family: var(--display); font-weight: 900; }
+:root[data-theme="pop"] main.pop .pb-guide { background: #fffbe8; border: 2px solid #ffe08a; border-radius: 18px; box-shadow: var(--pop-sh); color: var(--ink); font-size: 17px; }
+:root[data-theme="pop"] main.pop .btn, :root[data-theme="pop"] #sheet .btn { border-radius: 999px; background: #fff; border: 2px solid #e9e1ff; color: #4b3fb0; box-shadow: var(--pop-sh); font-family: var(--body); font-weight: 800; }
+:root[data-theme="pop"] main.pop .btn.primary, :root[data-theme="pop"] #sheet .btn.primary { background: linear-gradient(180deg, #ff8a5c, #ff5e8a); border-color: transparent; color: #fff; }
+:root[data-theme="pop"] main.pop .btn.ghost { background: transparent; box-shadow: none; border-color: transparent; color: #7d7596; text-decoration: underline; }
+:root[data-theme="pop"] main.pop .btn:disabled { opacity: 0.5; }
+:root[data-theme="pop"] main.pop .btn:active:not(:disabled) { transform: scale(0.97); }
+:root[data-theme="pop"] .sheet-back { background: rgba(60, 40, 110, 0.35); }
+:root[data-theme="pop"] .sheet-body { background: #fff; color: var(--ink); border-radius: 26px 26px 0 0; box-shadow: 0 -6px 24px rgba(90, 70, 160, 0.2); }
+:root[data-theme="pop"] .sheet-title { color: #ff6b6b; font-weight: 900; }
+/* ホームの パネル */
+:root[data-theme="pop"] .pb .oripa-doors { display: flex !important; flex-direction: column; gap: 16px; }
+.pop-panel { position: relative; display: flex; align-items: center; gap: 16px; width: 100%; min-height: 96px; margin: 0; padding: 16px 20px; border: 0; border-radius: 28px; color: #fff; text-align: left; font: inherit; cursor: pointer; box-shadow: 0 8px 20px rgba(90, 70, 160, 0.22), inset 0 -5px 0 rgba(0, 0, 0, 0.12), inset 0 3px 0 rgba(255, 255, 255, 0.3); transition: transform 0.12s; }
+.pop-panel:active { transform: scale(0.98); }
+.pop-panel .pop-ico { flex: none; display: grid; place-items: center; width: 64px; height: 64px; border-radius: 22px; background: rgba(255, 255, 255, 0.28); font-size: 30px; font-weight: 900; font-style: normal; }
+.pop-panel .pop-ico .pb-ico { width: 38px; height: 38px; }
+.pop-panel > span { display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: 1; }
+:root.oripa main.pb .pop-panel .st-title { font-style: normal; font-family: var(--display); font-weight: 900; font-size: 26px; letter-spacing: 0.04em; text-shadow: 0 2px 0 rgba(0, 0, 0, 0.12); }
+.pop-panel small { font-size: 14px; line-height: 1.5; opacity: 0.95; }
+.pop-panel em { flex: none; font-style: normal; font-weight: 800; font-size: 14px; padding: 5px 12px; border-radius: 999px; background: rgba(255, 255, 255, 0.92); color: #4b3fb0; white-space: nowrap; }
+.pop-panel.p-learn { min-height: 140px; background: linear-gradient(135deg, #4cc9f0, #4361ee); }
+:root.oripa main.pb .pop-panel.p-learn .st-title { font-size: 36px; } .pop-panel.p-learn .pop-ico { width: 82px; height: 82px; font-size: 34px; }
+.pop-panel.p-trial { background: linear-gradient(135deg, #ffd166, #fb8500); }
+.pop-panel.p-gate { background: repeating-linear-gradient(135deg, #b9b3d6 0 14px, #aaa3cc 14px 28px); color: #fff; }
+.pop-panel.p-gate .pop-ico { font-size: 40px; }
+.pop-panel.p-tcg { background: linear-gradient(135deg, #7b2ff7, #3a0ca3); box-shadow: 0 8px 20px rgba(58, 12, 163, 0.35), inset 0 0 0 3px #ffd166, inset 0 -5px 0 rgba(0, 0, 0, 0.2); }
+.pop-panel.p-tcg .pop-ico { color: #ffd166; }
+.pop-panel.next::after { content: 'つぎは ここ！'; position: absolute; top: -12px; right: 18px; padding: 3px 12px; border-radius: 999px; background: #fff; color: #ff5e8a; font-size: 13px; font-weight: 900; box-shadow: 0 3px 8px rgba(255, 94, 138, 0.35); }
+.pop-panel.next::after { animation: pop-bob 1.2s ease-in-out infinite; }
+@keyframes pop-bob { 50% { transform: translateY(-3px); } }
+@media (prefers-reduced-motion: reduce) { .pop-panel.next::after { animation: none; } }
+@media (max-width: 560px) { .pop-panel { flex-wrap: wrap; row-gap: 6px; } .pop-panel > span { flex: 1 1 calc(100% - 90px); } .pop-panel em { margin-left: auto; } }
+@media (max-width: 420px) { .pop-panel { padding: 14px; gap: 12px; } :root.oripa main.pb .pop-panel .st-title { font-size: 22px; } :root.oripa main.pb .pop-panel.p-learn .st-title { font-size: 30px; } .pop-panel .pop-ico { width: 52px; height: 52px; } .pop-panel.p-learn .pop-ico { width: 64px; height: 64px; } .pop-panel em { font-size: 12px; padding: 4px 8px; } }
+/* パスワード・ひらいた・おためし */
+.pop-pass { display: flex; flex-direction: column; gap: 12px; padding: 20px; border-radius: 24px; background: #fff; box-shadow: var(--pop-sh); }
+.pop-pass label { font-weight: 800; color: #5b4bd6; }
+.pop-pass input { font: inherit; font-size: 28px; font-weight: 800; padding: 12px 16px; border-radius: 18px; border: 3px solid #ffd166; background: #fffdf5; color: var(--ink); outline: none; letter-spacing: 0.08em; }
+.pop-pass input:focus { border-color: #ff8a5c; box-shadow: 0 0 0 4px rgba(255, 138, 92, 0.25); }
+.pop-err { margin: 0; padding: 10px 14px; border-radius: 16px; background: #fff0f3; color: #d6336c; font-weight: 700; }
+.pop-yay h2 { font-size: clamp(26px, 7vw, 40px) !important; text-align: center; }
+.pop-yay .pop-mode { display: block; width: max-content; margin-inline: auto; }
+.pop-card { padding: 20px; border-radius: 24px; background: #fff; box-shadow: var(--pop-sh); font-size: 18px; line-height: 1.8; }
+.pop-card p { margin: 0 0 6px; } .pop-card b { color: #ff5e8a; font-size: 1.15em; }
+.pop-yay { animation: pop-in 0.4s cubic-bezier(0.2, 1.4, 0.4, 1); }
+@keyframes pop-in { from { transform: scale(0.92); opacity: 0; } }
+.pop-coin { margin: 0; font-weight: 800; font-size: 18px; } .pop-coin b { font-size: 32px; color: #ff8a00; }
+.pop-packs { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.pop-pack { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-radius: 22px; background: #fff; box-shadow: var(--pop-sh); }
+.pop-pack > span { flex: 1; display: flex; flex-direction: column; gap: 2px; } .pop-pack > span b { font-size: 19px; } .pop-pack small { color: var(--ink-dim); }
+.pop-pack .btn { width: auto; min-width: 120px; flex: none; }
+.pop-pack.done { opacity: 0.7; }
+/* がくしゅうの 画面（外がわ だけ。もんだいの ボード・えんしゅつは そのまま） */
+:root[data-theme="pop"] .pop .st-ep { background: #fff; color: var(--ink); border: 0; border-radius: 22px; box-shadow: var(--pop-sh); }
+:root[data-theme="pop"] .pop .st-ep .st-title { color: #4361ee; font-weight: 900; }
+:root[data-theme="pop"] .pop .st-ep em { color: #ff8a00; font-weight: 800; }
+:root[data-theme="pop"] .pop .st-ep .pb-num { color: #ff6b9a; }
+:root[data-theme="pop"] .pop .lq-unit.lock { background: #f4f1fb; opacity: 0.85; border: 2px dashed #cfc6ef; }
+:root[data-theme="pop"] .pop .lq-mark { color: #4cc9f0; }
+:root[data-theme="pop"] .lq.pop .lq-board { border-radius: 26px; border-width: 4px; box-shadow: var(--pop-sh); }
+:root[data-theme="pop"] .lq.pop .lq-key { border-radius: 20px; background: #fff; color: #4b3fb0; border: 2px solid #e9e1ff; box-shadow: 0 4px 0 #d9d0fb, var(--pop-sh); font-family: var(--display); font-weight: 900; }
+:root[data-theme="pop"] .lq.pop .lq-key:active { transform: translateY(3px); box-shadow: 0 1px 0 #d9d0fb; }
+:root[data-theme="pop"] .lq.pop .lq-key.del { background: #ffe3ea; color: #d6336c; } :root[data-theme="pop"] .lq.pop .lq-key.go { background: linear-gradient(180deg, #ff8a5c, #ff5e8a); color: #fff; border-color: transparent; box-shadow: 0 4px 0 #d94a70, var(--pop-sh); }
+:root[data-theme="pop"] .lq.pop .lq-guide { border-radius: 18px; background: #fff; border: 2px solid #e9e1ff; box-shadow: var(--pop-sh); }
+:root[data-theme="pop"] .lq.pop .lq-opb { border-radius: 22px; border: 0; box-shadow: 0 5px 0 rgba(0, 0, 0, 0.18), var(--pop-sh); }
+:root[data-theme="pop"] .lq.pop .lq-opb.add { background: linear-gradient(180deg, #ff8a5c, #f3522f); } :root[data-theme="pop"] .lq.pop .lq-opb.sub { background: linear-gradient(180deg, #4cc9f0, #4361ee); }
+:root[data-theme="pop"] .lq.pop .lq-top h2 { color: #5b4bd6; }
+/* パックを あける（おためし）：まわりだけ ポップ */
+:root[data-theme="pop"] main.gacha.pop { color: var(--ink); }
+:root[data-theme="pop"] main.gacha.pop .btn { border-radius: 999px; font-weight: 800; }
+:root[data-theme="pop"] main.gacha.pop .gacha-hint, :root[data-theme="pop"] main.gacha.pop .bonus { border-radius: 18px; background: #fff; color: var(--ink); box-shadow: var(--pop-sh); border: 0; }
+
+/* ---- TCGモード：ドット（濃紺・紫・金わく）を みがく ---- */
 .oripa-back { flex: none; width: auto; min-height: 38px; padding: 6px 12px; font-size: 13px; white-space: nowrap; }
+.oripa-back2 { margin-top: 4px; }
+:root.oripa[data-theme="gba"] main.pb h2 { position: relative; padding-bottom: 10px; text-shadow: 2px 2px 0 #080820, 0 0 0 transparent; }
+:root.oripa[data-theme="gba"] main.pb h2::after { content: ''; position: absolute; left: 0; bottom: 0; width: min(100%, 260px); height: 6px; background: linear-gradient(90deg, #f8d038 0 6px, transparent 6px 10px, #f8d038 10px 70%, transparent) , #080820; background-size: 100% 2px, 100% 6px; background-repeat: no-repeat; background-position: 0 2px, 0 0; box-shadow: 0 0 0 0 transparent; }
+:root.oripa[data-theme="gba"] main.pb .eyebrow { color: #c8b8ff; letter-spacing: 0.06em; }
+:root.oripa[data-theme="gba"] main.pb :is(.cs-set, .cs-deck, .pb-stats li, .pb-guide, .st-ch .st-ep) { outline: 2px solid rgba(248, 208, 56, 0.32); outline-offset: 2px; }
+.tcg-h { font-size: clamp(30px, 8vw, 42px) !important; color: #f8d038; }
+.tcg-grid { display: grid !important; grid-template-columns: 1fr 1fr; gap: 18px !important; padding: 8px 6px; }
+.tcg-panel { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; width: 100%; min-height: 150px; padding: 18px 10px 14px; margin: 0; border: 0; border-radius: 2px; cursor: pointer; color: #fff4d0; text-align: center; font: inherit;
+  background:
+    linear-gradient(#e84870, #e84870) 6px 6px / 6px 6px no-repeat, linear-gradient(#48d8f8, #48d8f8) calc(100% - 6px) 6px / 6px 6px no-repeat,
+    linear-gradient(#48d8f8, #48d8f8) 6px calc(100% - 6px) / 6px 6px no-repeat, linear-gradient(#e84870, #e84870) calc(100% - 6px) calc(100% - 6px) / 6px 6px no-repeat,
+    repeating-linear-gradient(90deg, rgba(248, 208, 56, 0.22) 0 2px, transparent 2px 8px) center 18px / 70% 2px no-repeat,
+    radial-gradient(ellipse at 50% 30%, #6a3aa8 0, #3a1c70 55%, #1c0c3c 100%);
+  box-shadow: 0 0 0 2px #3a2000, 0 0 0 5px #f8d038, 0 0 0 7px #a86a10, 0 0 0 9px #080820, 5px 5px 0 9px rgba(0, 0, 0, 0.45); }
+.tcg-panel:active { transform: translate(2px, 2px); }
+.tcg-panel .tcg-pico { color: #f8d038; filter: drop-shadow(2px 2px 0 #080820); } .tcg-panel .tcg-pico .pb-ico { width: 46px; height: 46px; }
+.tcg-panel > span { display: flex; flex-direction: column; gap: 4px; align-items: center; }
+:root.oripa main.pb .tcg-panel .st-title { font-style: normal; font-family: var(--display); font-size: 24px; color: #f8d038; text-shadow: 2px 2px 0 #3a2000; letter-spacing: 0.06em; }
+.tcg-panel small { font-size: 12px; color: #e8dcff; line-height: 1.5; }
+.tcg-panel em { font-style: normal; font-size: 12px; font-weight: 700; color: #3a2000; background: #f8d038; padding: 2px 10px; box-shadow: 0 0 0 2px #080820; }
+.tcg-panel.next { animation: tcg-glow 1.2s steps(2) infinite; }
+.tcg-panel.next::after { content: 'つぎは ここ'; position: absolute; top: -14px; left: 50%; transform: translateX(-50%); padding: 1px 8px; background: #f8d038; color: #3a2000; font-size: 11px; font-weight: 700; box-shadow: 0 0 0 2px #080820; white-space: nowrap; }
+@keyframes tcg-glow { 50% { box-shadow: 0 0 0 2px #3a2000, 0 0 0 5px #fff4b0, 0 0 0 7px #f8d038, 0 0 0 9px #080820, 5px 5px 0 9px rgba(0, 0, 0, 0.45); } }
+@media (prefers-reduced-motion: reduce) { .tcg-panel.next { animation: none; } }
+.tcg-small { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.tcg-small .btn { min-height: 52px; font-size: 14px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
+.tcg-small .btn .pb-ico { width: 18px; height: 18px; vertical-align: -3px; margin-right: 4px; }
 .oripa-coll .card { width: 78px; }
+@media (max-width: 420px) { .tcg-grid { gap: 16px !important; } .tcg-panel { min-height: 136px; } :root.oripa main.pb .tcg-panel .st-title { font-size: 20px; } }
 @media (orientation: landscape) and (min-width: 900px) {
-  :root.oripa main.pb.oripa > .oripa-doors .st-ep.oripa-learn { min-height: 150px; }
-  :root.oripa main.pb.oripa > .oripa-doors .oripa-learn .st-title { font-size: 36px; }
-  :root.oripa main.pb.oripa > .oripa-doors .oripa-tcg { min-height: 130px; } :root.oripa .oripa-tcg .st-title { font-size: 34px; } :root.oripa .oripa-tcg small { font-size: 15px; }
+  :root.oripa main.pb.oripa > .tcg-small { grid-column: 2; }
+  :root.oripa main.pb.oripa > .oripa-doors .pop-panel.p-learn { min-height: 220px; }
+  :root.oripa main.pb .pop-panel.p-learn .st-title { font-size: 46px; } :root.oripa main.pb .pop-panel .st-title { font-size: 30px; } :root.oripa .pop-panel small { font-size: 16px; }
+  :root.oripa main.pb.oripa > .oripa-doors .pop-panel { min-height: 120px; }
+  :root.oripa .tcg-panel { min-height: 200px; } :root.oripa main.pb .tcg-panel .st-title { font-size: 30px; } :root.oripa .tcg-panel small { font-size: 14px; } :root.oripa .tcg-panel .tcg-pico .pb-ico { width: 60px; height: 60px; }
+  :root.oripa main.pop-trial, :root.oripa main.pop-gate, :root.oripa main.pop-yay { max-width: 820px; margin-inline: auto; }
+  :root.oripa main.pop-trial .pop-packs { display: grid; grid-template-columns: 1fr 1fr; }
   :root.oripa .oripa-coll .card { width: 96px; }
 }
-:root.oripa.pb-on .pb .pb-steps.oripa-doors .st-ep.oripa-learn { background: var(--frame, none), conic-gradient(#2c8a4c 25%, #247a42 0 50%, #2c8a4c 0 75%, #247a42 0) 0 0 / 4px 4px; border-color: var(--gold); }
-:root.oripa.pb-on .pb .pb-steps.oripa-doors .st-ep.oripa-learn small { font-size: 14px; color: #e8ffe8; }
-:root.oripa.pb-on .pb .pb-steps.oripa-doors .st-ep.oripa-learn em { color: #f8d038; font-weight: 700; }
-@media (orientation: landscape) and (min-width: 900px) {
-  :root.oripa main.pb.oripa > .oripa-doors .st-ep.oripa-learn { min-height: 190px; }
-  :root.oripa.pb-on .pb .pb-steps.oripa-doors .st-ep.oripa-learn small { font-size: 17px; }
-  :root.oripa main.pb.oripa > .oripa-doors .oripa-learn .st-title { font-size: 44px; }
-}
-.oripa-back2 { margin-top: 4px; }
+@media (orientation: landscape) and (min-width: 900px) { :root.oripa main.pb.oripa > .pb-steps.tcg-grid { display: grid !important; grid-template-columns: 1fr 1fr; gap: 20px !important; } }

@@ -17,7 +17,7 @@ export function fixLearn(v) {
   return { ...f, combo: Math.min(9999, n(v.combo)), best: Math.min(9999, n(v.best)), sf: v.sf ? 1 : 0, s20: v.s20 ? 1 : 0 };
 }
 
-let O = null; // { app, get：セーブ, save, back, unitOpen(id), unitCost(id), goGrow, name }
+let O = null; // { app, get：セーブ, save, back, unitOpen(id), unitCost(id), goGrow, name, lockText(id)：ロックの ことば（なければ ふつうの） }
 let st = null, Q = null, busy = false, sfAsked = false, lockUntil = 0, lastPres = '';
 // もんだいの 出しかた（けいさんオリパと おなじ 4つ）：まいかい ランダム。同じ 出しかたは つづけない
 const PRES = ['slot', 'gacha', 'card', 'dice'];
@@ -87,10 +87,10 @@ export function learnMenu(o) {
   const row = (u, i) => {
     const open = O.unitOpen(u.id), x = l.units[u.id];
     return `<li><button type="button" class="st-ep lq-unit ${open ? 'open' : 'lock'}" data-unit="${u.id}" ${open ? '' : 'data-locked="1"'}><b><i class="pb-num">${i + 1}</i><i class="lq-mark">${u.mark}</i></b>
-      <span><i class="st-title">${u.name}</i><small>${open ? `${u.sub}・せいかい ${x.ok}もん${x.clear ? '（クリア）' : ''}` : `ロック：「せいちょう」で かいほうできる（せいちょうポイント ${O.unitCost(u.id)}）`}</small></span>
+      <span><i class="st-title">${u.name}</i><small>${open ? `${u.sub}・せいかい ${x.ok}もん${x.clear ? '（クリア）' : ''}` : (O.lockText ? O.lockText(u.id) : `ロック：「せいちょう」で かいほうできる（せいちょうポイント ${O.unitCost(u.id)}）`)}</small></span>
       <em>${open ? 'はじめる' : 'ロック'}</em></button></li>`;
   };
-  app().innerHTML = `<main class="zukan construct pb lq-menu">
+  app().innerHTML = `<main class="zukan construct pb lq-menu pop">
     <p class="eyebrow">${esc(O.name)}</p>
     <div class="oripa-head"><h2>がくしゅう</h2>${O.fullBtn ? O.fullBtn() : ''}</div>
     <ul class="pb-stats">
@@ -221,7 +221,7 @@ const padHTML = () => `<div class="lq-pad">${[7, 8, 9, 4, 5, 6, 1, 2, 3, 0].map(
 function render() {
   const c = st.combo, sf = st.hell && !Q.word, m = mult(Q, c);
   const cb = c >= 2 ? `<span class="lq-combo ${c >= 10 ? 'c10' : c >= 5 ? 'c5' : ''}" id="lq-combo">${c >= 5 && !Q.tier ? `フィーバー×${c >= 10 ? 3 : 2}　` : ''}${c}れんぞく！</span>` : '<span class="lq-combo" id="lq-combo"></span>';
-  let h = `<main class="zukan construct pb lq ${sf || Q.tier ? 'hell' : ''} ${c >= 10 ? 'fv10' : c >= 5 ? 'fv' : ''}" data-unit="${st.mode}">
+  let h = `<main class="zukan construct pb lq pop ${sf || Q.tier ? 'hell' : ''} ${c >= 10 ? 'fv10' : c >= 5 ? 'fv' : ''}" data-unit="${st.mode}">
     <div class="lq-top"><button type="button" class="btn ghost" data-menu="1">◀ もどる</button><h2>${sf ? 'スーパーフィーバー！' : UNIT_NAME[st.mode]}</h2><span class="lq-coin">コイン <b id="lq-coin">${S().pts}</b></span></div>
     <div class="lq-bar">${cb}${sf ? '<button type="button" class="btn" data-unhell="1">ふつうに もどる</button>' : ''}</div>
     <div class="lq-board ${c >= 10 ? 'c10' : c >= 5 ? 'c5' : c >= 2 ? `c${c}` : ''} ${Q.tier ? `tier t${Q.tier}` : Q.lucky && !Q.spin ? 'lucky' : ''}" id="lq-board">`;
