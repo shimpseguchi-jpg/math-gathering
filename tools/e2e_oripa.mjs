@@ -9,6 +9,8 @@ import { fileURLToPath, pathToFileURL } from 'url';
 const FILE = resolve(process.env.FILE || join(dirname(fileURLToPath(import.meta.url)), '..', 'sansu-oripa.html'));
 const base = pathToFileURL(FILE).href, url = `${base}#dbg`;
 const out = process.env.OUT || (await import('os')).tmpdir();
+// おためしの レジェンド（イラスト つき 20まい。js/data/packbattle.js の TRIAL_LEGENDS と おなじ）
+const TRIAL_IDS = ['W09', 'W40', 'FG02', 'SR06', 'ZZ82', 'U08', 'U40', 'FG110', 'SR84', 'ZZ13', 'R26', 'R37', 'FG135', 'SR88', 'ZZ22', 'G37', 'G102', 'FG12', 'ZZ99', 'MY05'];
 const TRIES = Number(process.env.TRIES || 12);
 const CHROME = process.env.CHROME || '/opt/pw-browsers/chromium-1194/chrome-linux/chrome';
 const browser = await chromium.launch(existsSync(CHROME) ? { executablePath: CHROME } : {});
@@ -94,16 +96,21 @@ await go('trial'); await page.locator('.pop-trial').waitFor(); await shot('01b_t
 check('①b パック（おためし）：買えるのは ひらいて いる パック（みならい・第1弾・第2弾）。1つ 100コイン。みためは ポップ', (await page.locator('[data-buy]').evaluateAll((xs) => xs.map((x) => x.dataset.buy).join())) === 'p1,s1,s2' && /100コイン/.test(await text('.pop-trial')) && (await page.evaluate(() => document.documentElement.dataset.theme)) === 'pop');
 await page.click('[data-buy=p1]'); const trialT = await text('#sheet .sheet-body'); await sheetClick('あける');
 // おためしの あけかた：ふつうより はで（lavish）。レジェンドは くらく なって ため → 光の すじ・「レジェンド ゲット！！」・かみふぶき・ゆれ（4px・0.3びょう）
-const fx = { lavish: await page.locator('main.gacha.lavish').count(), dark: 0, big: 0, rays: 0, cf: 0, shake: '', legend: 0 };
+const fx = { lavish: await page.locator('main.gacha.lavish').count(), dark: 0, big: 0, rays: 0, cf: 0, shake: '', legend: 0 }, legArt = [];
 for (let i = 0; i < 400 && await page.locator('.gacha').count(); i++) {
-  const seen = await page.evaluate(() => ({ dark: !!document.querySelector('.gx-dark'), big: !!document.querySelector('.gx-big'), rays: !!document.querySelector('.gx-rays'), cf: !!document.querySelector('.gx-cf'), legend: !!document.querySelector('.big-card.legend'), shake: document.querySelector('main.gacha.gx-shake') ? getComputedStyle(document.querySelector('main.gacha.gx-shake')).animationDuration : '' }));
+  const seen = await page.evaluate(() => ({ dark: !!document.querySelector('.gx-dark'), big: !!document.querySelector('.gx-big'), rays: !!document.querySelector('.gx-rays'), cf: !!document.querySelector('.gx-cf'), legend: !!document.querySelector('.big-card.legend'), art: (() => { const c = document.querySelector('.big-card.legend'); if (!c) return null; const im = c.querySelector('.fc-art.has-img img'); return { id: c.dataset.card, img: im ? `${im.getAttribute('src').slice(0, 22)} ${im.naturalWidth}x${im.naturalHeight} ${im.complete}` : '' }; })(), shake: document.querySelector('main.gacha.gx-shake') ? getComputedStyle(document.querySelector('main.gacha.gx-shake')).animationDuration : '' }));
   for (const k of ['dark', 'big', 'rays', 'cf', 'legend']) if (seen[k]) fx[k]++;
   if (seen.shake) fx.shake = seen.shake;
+  // おためしの レジェンド（20まい）は イラスト つき：大きい リビールで 絵の わくに その 絵（160×120）が 出る（おなじ しゅんかんに しらべる）
+  if (seen.art) legArt.push(seen.art);
   let did = false;
   for (const [sel, wait] of [['[data-open]', 900], ['[data-flip]', 250], ['.stage.shown', 400], ['[data-done]', 100]]) if (await page.locator(sel).count()) { await page.click(sel, { force: true }); await page.waitForTimeout(wait); did = true; break; }
   if (!did) await page.waitForTimeout(150);
 }
 const sT = await state();
+const trialLeg = Object.keys(sT.trial?.got || {}).filter((id) => TRIAL_IDS.includes(id));
+const artOk = (a) => TRIAL_IDS.includes(a.id) ? a.img === 'data:image/png;base64, 160x120 true' : a.img === '';
+check('①b おためしの 大きい リビール：とくべつ枠の レジェンド（イラスト つき 20まい）は イラスト（160×120 の PNG）が 出る。ほかの レジェンドは 色の マークの まま', trialLeg.length >= 1 && legArt.some((a) => TRIAL_IDS.includes(a.id)) && legArt.every(artOk), JSON.stringify({ trialLeg, legArt: [...new Map(legArt.map((a) => [a.id, a])).values()] }));
 check('①b おためしの あけかた：ふつうより はで（くらく なる・光の すじ・かみふぶき）。はじめての おためしは かならず レジェンド →「レジェンド ゲット！！」・ゆれは 0.3びょう', fx.lavish === 1 && fx.dark > 0 && fx.rays > 0 && fx.cf > 0 && fx.big > 0 && fx.legend > 0 && fx.shake === '0.3s', JSON.stringify(fx));
 check('①b おためしの きろく：1パックめ・レジェンドが 出た（miss 0）・出た 8まいは trial.got に（パックの 解放には かぞえない）。パックの 解放は かわらない', sT.trial?.n === 1 && sT.trial.miss === 0 && Object.values(sT.trial.got).reduce((t, x) => t + x, 0) === 8 && Object.keys(sT.packs || {}).length === 0, JSON.stringify(sT.trial));
 check('①b おためしで 買う：コインが 100 へって、カードが 8まい ふえる（ほんものの コレクションに 入る）。あけおわると おためしの 画面に もどる', sT.pts === 100 && count(sT) === 22 && sT.opened === 1 && await page.locator('.pop-trial').count() === 1 && /200コイン − 100コイン ＝ 100コイン/.test(trialT.replace(/\s/g, ' ')) && (await text('#pb-pts')) === '100', `${trialT.slice(0, 60)}・${sT.pts}・${count(sT)}`);
@@ -241,7 +248,13 @@ check('④b TCGの メニュー：せいちょう・デッキ・バトル・パ�
 await go('zukan'); await page.locator('.oripa-zukan').waitFor();
 const zk = await page.locator('.oripa-zukan .ml-item').count(); await page.locator('.oripa-zukan .ml-item').first().click(); await page.waitForTimeout(300);
 check('④b コレクション：もって いる カード（おためしで あけた ぶんも 入る）。タップで 大きく 見られる', zk === kindsOf(await state()) && zk > 9 && await page.locator('#sheet:not([hidden]) .fcard').count() === 1, String(zk));
-await sheetClick('とじる'); await page.click('[data-back]'); await page.locator('main.tcg-menu').waitFor();
+await sheetClick('とじる');
+// コレクションの 大きい 表示：おためしの レジェンドは イラスト、イラストの ない カードは 今までどおり 色の マーク
+const zArt = async (id) => { await page.click(`.oripa-zukan .ml-item[data-card="${id}"]`); await page.waitForTimeout(300); const r = await page.evaluate(() => { const im = document.querySelector('#sheet:not([hidden]) .fcard .fc-art img'); const art = document.querySelector('#sheet:not([hidden]) .fcard .fc-art'); return { img: im ? im.naturalWidth + 'x' + im.naturalHeight : '', emb: art ? art.querySelectorAll('svg, .emb').length + art.textContent.trim().length : 0, has: art?.classList.contains('has-img') }; }); await sheetClick('とじる'); return r; };
+const plainId = await page.locator('.oripa-zukan .ml-item').evaluateAll((xs, L) => xs.map((x) => x.dataset.card).find((id) => !L.includes(id)), TRIAL_IDS);
+const zl = await zArt(trialLeg[0]), zp = await zArt(plainId);
+check('④b コレクションで 大きく 見る：おためしの レジェンドは イラスト（160×120）、イラストの ない カードは 色の マークの まま', zl.img === '160x120' && zl.has && !zp.img && !zp.has && zp.emb > 0, JSON.stringify({ id: trialLeg[0], zl, plainId, zp }));
+await page.click('[data-back]'); await page.locator('main.tcg-menu').waitFor();
 await go('grow');
 check('② せいちょう：「がくしゅう」の 枝（まぜまぜ 3・ぶんしょうもんだい 5）が「パック」の 枝とは べつに ある。まえからの 枝も そのまま', (await page.locator('.em-branch').evaluateAll((xs) => xs.map((x) => x.dataset.branch).join())) === 'learn,cap,pack,quiz,deck' && /まぜまぜ/.test(await text('.em-node[data-b=learn][data-i="0"]')) && /3ポイント/.test(await text('.em-node[data-b=learn][data-i="0"]')) && /5ポイント/.test(await text('.em-node[data-b=learn][data-i="1"]')) && await page.locator('.em-branch[data-branch=pack] .em-node').count() === 13 && await page.locator('.em-node').count() === 24);
 await page.click('.em-node[data-b=learn][data-i="1"]'); await page.waitForTimeout(200);

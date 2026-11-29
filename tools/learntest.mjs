@@ -113,6 +113,16 @@ for (const m of ['add', 'sub', 'mix']) {
   const after = fullCard(BY_ID.FG02);
   if (had) CARD_ART.FG02 = had; else delete CARD_ART.FG02;
   check('イラストの 表に カードID で 入れると、大きい カードの 絵の わくに その 絵が 出る（ない ときは 色の マーク）', /fc-art has-img"><img src="data:image\/png;base64,AAAA"/.test(after) && (had || (/class="fc-art"/.test(before) && !/<img/.test(before))));
+  // おためしの レジェンド 20まいの イラスト（img/cards/<ID>.png → cardart.js）
+  const keys = Object.keys(CARD_ART).sort(), want = [...TRIAL_LEGENDS].sort();
+  check('イラストの 表：おためしの レジェンド 20まいが ぜんぶ 入って いる', want.every((id) => CARD_ART[id]), `たりない：${want.filter((id) => !CARD_ART[id]).join(' ') || 'なし'}／ぜんぶで ${keys.length}まい`);
+  const png = (url) => { const b = Buffer.from(url.replace(/^data:image\/png;base64,/, ''), 'base64'); return b.slice(0, 8).toString('hex') === '89504e470d0a1a0a' && b.slice(12, 16).toString() === 'IHDR' ? `${b.readUInt32BE(16)}x${b.readUInt32BE(20)}` : 'bad'; };
+  const badPng = TRIAL_LEGENDS.filter((id) => !CARD_ART[id] || !CARD_ART[id].startsWith('data:image/png;base64,') || png(CARD_ART[id]) !== '160x120');
+  check('イラストの 表：20まい ぜんぶ PNG（160×120）として よめる', badPng.length === 0, badPng.join(' ') || 'OK');
+  const noArt = TRIAL_LEGENDS.filter((id) => !fullCard(BY_ID[id]).includes(`<div class="fc-art has-img"><img src="${CARD_ART[id]}"`));
+  check('大きい カード表示：20まい ぜんぶ じぶんの イラストを つかう', noArt.length === 0, noArt.join(' ') || 'OK');
+  const others = Object.values(BY_ID).filter((d) => !CARD_ART[d.id]), changed = others.filter((d) => { const h = fullCard(d); return /has-img|<img/.test(h) || !/<div class="fc-art">/.test(h); });
+  check('イラストの ない カード（のこり ぜんぶ）は 今までどおり 色の マーク', changed.length === 0 && others.length > 100, `${others.length}まい・かわった：${changed.map((d) => d.id).join(' ') || 'なし'}`);
 }
 console.log(fails ? `FAILED: ${fails} / ${n}` : `ALL OK（${n}）`);
 process.exit(fails ? 1 : 0);

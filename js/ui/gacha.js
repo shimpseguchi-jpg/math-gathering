@@ -58,7 +58,7 @@ export function gacha(app, cards, o = {}) {
       const isNew = !owned.has(ids[i]);
       app().innerHTML = `<main class="gacha ${o.cls || ''} ${o.lavish ? 'lavish' : ''}">${top()}
         <div class="stage ${flipped ? `shown s-${d.rar}` : ''}">
-          ${flipped ? `<div class="big-card ${d.rar === 'L' ? 'legend' : ''}">${fullCard(d)}${isNew ? '<span class="new">NEW</span>' : ''}${isSurprise ? '<span class="wow">！？</span>' : ''}</div>`
+          ${flipped ? `<div class="big-card ${d.rar === 'L' ? 'legend' : ''}" data-card="${esc(d.id)}">${fullCard(d)}${isNew ? '<span class="new">NEW</span>' : ''}${isSurprise ? '<span class="wow">！？</span>' : ''}</div>`
             : `<button type="button" class="big-back ${GLOW[rar]} ${isSurprise && cracked ? 'crack' : ''}" data-flip="1" aria-label="めくる"><span>${isSurprise && cracked ? '！？' : '?'}</span></button>`}
           ${flipped && (d.rar === 'R' || d.rar === 'L') ? `<div class="burst ${d.rar === 'L' ? 'b-L' : ''}" aria-hidden="true">${burst(d.rar === 'L' ? 36 : 20)}</div>` : ''}
           ${flipped && d.rar === 'L' ? `<p class="legend-call">${isSurprise ? '<small>しょうかく！</small>' : ''}LEGEND!!</p>` : ''}
