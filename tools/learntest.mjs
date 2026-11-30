@@ -117,10 +117,13 @@ for (const m of ['add', 'sub', 'mix']) {
   const keys = Object.keys(CARD_ART).sort(), want = [...TRIAL_LEGENDS].sort();
   check('イラストの 表：おためしの レジェンド 20まいが ぜんぶ 入って いる', want.every((id) => CARD_ART[id]), `たりない：${want.filter((id) => !CARD_ART[id]).join(' ') || 'なし'}／ぜんぶで ${keys.length}まい`);
   const png = (url) => { const b = Buffer.from(url.replace(/^data:image\/png;base64,/, ''), 'base64'); return b.slice(0, 8).toString('hex') === '89504e470d0a1a0a' && b.slice(12, 16).toString() === 'IHDR' ? `${b.readUInt32BE(16)}x${b.readUInt32BE(20)}` : 'bad'; };
-  const badPng = TRIAL_LEGENDS.filter((id) => !CARD_ART[id] || !CARD_ART[id].startsWith('data:image/png;base64,') || png(CARD_ART[id]) !== '160x120');
-  check('イラストの 表：20まい ぜんぶ PNG（160×120）として よめる', badPng.length === 0, badPng.join(' ') || 'OK');
-  const noArt = TRIAL_LEGENDS.filter((id) => !fullCard(BY_ID[id]).includes(`<div class="fc-art has-img"><img src="${CARD_ART[id]}"`));
-  check('大きい カード表示：20まい ぜんぶ じぶんの イラストを つかう', noArt.length === 0, noArt.join(' ') || 'OK');
+  const badPng = keys.filter((id) => !CARD_ART[id].startsWith('data:image/png;base64,') || png(CARD_ART[id]) !== '160x120');
+  check('イラストの 表：ぜんぶ PNG（160×120）として よめる', badPng.length === 0, badPng.join(' ') || `${keys.length}まい OK`);
+  const noArt = keys.filter((id) => !fullCard(BY_ID[id]).includes(`<div class="fc-art has-img"><img src="${CARD_ART[id]}"`));
+  check('大きい カード表示：イラストの 表の カードは ぜんぶ じぶんの イラストを つかう', noArt.length === 0, noArt.join(' ') || `${keys.length}まい OK`);
+  // 番外編（FGO・スターレイル・ゼンゼロ・まほよ）の レジェンドは ぜんぶ イラスト つき（2だんめ 45まい・3だんめ 15まい）
+  const exL = Object.values(BY_ID).filter((d) => d.rar === 'L' && /^(FG|SR|ZZ|MY)\d/.test(d.id)), exMiss = exL.filter((d) => !CARD_ART[d.id]).map((d) => d.id);
+  check('イラストの 表：番外編の レジェンドは ぜんぶ イラスト つき', exMiss.length === 0 && exL.length === 72 && keys.length === 80, `番外編 ${exL.length}まい・表 ${keys.length}まい・たりない：${exMiss.join(' ') || 'なし'}`);
   const others = Object.values(BY_ID).filter((d) => !CARD_ART[d.id]), changed = others.filter((d) => { const h = fullCard(d); return /has-img|<img/.test(h) || !/<div class="fc-art">/.test(h); });
   check('イラストの ない カード（のこり ぜんぶ）は 今までどおり 色の マーク', changed.length === 0 && others.length > 100, `${others.length}まい・かわった：${changed.map((d) => d.id).join(' ') || 'なし'}`);
 }
