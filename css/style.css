@@ -2525,3 +2525,13 @@ main.eb { max-width: 980px; margin-inline: auto; }
 /* たたかいの カードの くわしく：イラスト（バインダーと おなじ 4：3） */
 .detail-art { margin: 6px 0 8px; border-radius: 10px; overflow: hidden; aspect-ratio: 4 / 3; }
 .detail-art img { width: 100%; height: 100%; object-fit: cover; display: block; }
+/* ---- 「つよい」版（3回 かつと えらべる。2026-11-30） ---- */
+.pb-foe-row:has(.pb-mode) { flex-wrap: wrap; }
+.pb-mode { display: flex; flex: 1 1 100%; gap: 0; margin: 2px 0 0; }
+.pb-mode button { flex: 1; min-height: 40px; border: 2px solid #8a6bd6; background: #1b1438; color: #d8ccff; font: inherit; font-weight: 800; cursor: pointer; }
+.pb-mode button:first-child { border-radius: 10px 0 0 10px; } .pb-mode button:last-child { border-radius: 0 10px 10px 0; }
+.pb-mode button.on { background: #6a3fd6; color: #fff; }
+.pb-mode button[data-mode="s"].on { background: linear-gradient(135deg, #b0174a, #5a0c8a); border-color: #ff6b9a; color: #fff; }
+.pb-char.strong { box-shadow: inset 0 0 0 3px #ff6b9a; }
+.pb-strong-note { color: #ff9ec0; font-weight: 700; }
+.pb-pool-btn.strong { border-color: #ff6b9a; }

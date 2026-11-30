@@ -3,7 +3,7 @@
 //   その ステージの あいて ぜんいんと N回ずつ たたかう。たねは いつも おなじ（まえと あとで くらべられる）
 //   環境変数：N（1人あたりの 回数。ふつう 60）・STAGES（例 0,1,2）・STRONG=1（「つよい」版。あれば）・JSON=1（けっかを JSON で）
 import { BY_ID } from '../js/data/cards.js';
-import { PB, PB_STAGES, foesOf, foeFloor, guildFloor, towerFloor, packsFor, capOf } from '../js/data/packbattle.js';
+import { PB, PB_STAGES, foesOf, pbFloor, strongFoe, packsFor, capOf } from '../js/data/packbattle.js';
 import { openPack, buildDeck, fight } from '../js/engine/run.js';
 import { seeded } from '../js/engine/rng.js';
 
@@ -21,10 +21,10 @@ function deckFor(si, k) {
   }
   return buildDeck(pool, { capacity: capOf({ cap: Math.min(5, si) }) }).deck;
 }
-const floorOf = (f) => (f.kihon ? foeFloor(f) : f.ghost ? guildFloor(f) : towerFloor(f));
+const floorOf = (f) => pbFloor(f);
 const out = [];
 for (const si of STAGES) {
-  const foes = foesOf(si, 1), rows = [];
+  const foes = foesOf(si, 1).map((f) => (process.env.STRONG ? strongFoe(f) : f)), rows = [];
   for (const f of foes) {
     let win = 0;
     for (let i = 0; i < N; i++) {

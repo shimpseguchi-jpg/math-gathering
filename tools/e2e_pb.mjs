@@ -695,6 +695,70 @@ if ((await state()).wins > exB0.wins) {
 }
 check(`ステージ 7 の ボス（有珠）に かつ：ボスの ポイント（＋${PB.boss}P いじょう）・かった 回数 1・アンティは 有珠の 報酬プール（「魔法使いの夜」の カード）から`, !!exWin && /ボスを たおした/.test(exWin.won) && exWin.pts >= PB.boss && exWin.beat === 1 && !!exWin.ante && (exWin.newIds.length === 0 || exWin.newIds.every((id) => /^MY\d\d$/.test(id) && POOLS.ex_alice.includes(id))), JSON.stringify(exWin || {}).slice(0, 300));
 await page.reload(); await page.click('[data-go=pb]');
+// ---- 「つよい」版（2026-11-30）：3回 かつと えらべる・とくせい・デッキの 入れかえ・つよい プール（C6/U7/R3/L2）・＋80P（ボス ＋150P）----
+{
+  const POOLS_S = await page.evaluate(async () => (await import('./js/data/antepools.js')).ANTE_POOLS_STRONG);
+  const NEED_S = await page.evaluate(async () => (await import('./js/data/antepools.js')).ANTE_NEED_STRONG);
+  const rar = (ids) => page.evaluate(async (ids) => { const { BY_ID } = await import('./js/data/cards.js'); return ids.map((id) => BY_ID[id]?.rar).join(''); }, ids);
+  let shapeOk = Object.keys(POOLS_S).length === 39 && NEED_S.C === 6 && NEED_S.U === 7 && NEED_S.R === 3 && NEED_S.L === 2;
+  for (const [k, ids] of Object.entries(POOLS_S)) { const r = await rar(ids); if (r !== 'CCCCCCUUUUUUURRRLL' || new Set(ids).size !== 18) { shapeOk = false; console.log('bad strong pool', k, r); } }
+  check('つよい版の プール：39人 ぜんいん コモン 6・アンコモン 7・レア 3・レジェンド 2（18しゅるい・かさなり なし）', shapeOk);
+  // まだ 1回 しか かって いない（有珠）：つよい は えらべない
+  await page.click('.pb-steps [data-go=battle]'); await page.click('.pb-dot[data-stage="6"]'); await page.waitForTimeout(200);
+  const m0 = { modes: await page.locator('.pb-mode').count() };
+  await page.click('[data-back]');
+  await edit("s.beat['ex:7'] = 3; s.beat['ex:6'] = 2;");
+  await page.click('.pb-steps [data-go=battle]'); await page.click('.pb-dot[data-stage="6"]'); await page.waitForTimeout(200);
+  const rowMode = (n) => page.locator('.pb-foe-row').nth(n).locator('.pb-mode').count();
+  const m1 = { alice: await rowMode(7), aoko: await rowMode(6), all: await page.locator('.pb-mode').count(), t0: (await page.locator('.pb-foe-row').nth(7).innerText()).replace(/\s+/g, ' ') };
+  await page.locator('.pb-foe-row').nth(7).locator('[data-mode="s"]').click(); await page.waitForTimeout(200);
+  const m2 = { t: (await page.locator('.pb-foe-row').nth(7).innerText()).replace(/\s+/g, ' '), strong: await page.locator('.pb-foe-row').nth(7).locator('.pb-char.strong').count() };
+  await shot('40_strong_row');
+  check('つよい版：3回 かつまでは「ふつう」だけ（2回の 青子・1回の 有珠には えらぶ ボタンが ない）。3回 かつと「ふつう／つよい」が えらべる。つよい を えらぶと とくせいの せつめいと ＋150P（ボス）', m0.modes === 0 && m1.alice === 1 && m1.aoko === 0 && m1.all === 1 && /＋100P/.test(m1.t0) && m2.strong === 1 && /＋150P/.test(m2.t) && /つよい：/.test(m2.t) && /プロイ/.test(m2.t), JSON.stringify({ m0, m1, m2 }));
+  // 戦う まえの ほうしゅう：つよい プール
+  await page.locator('.pb-foe-row').nth(7).locator('[data-pool]').click(); await page.waitForTimeout(300);
+  const ps = { title: await sheetTitle(), secs: await page.locator('#sheet .pp-sec').evaluateAll((xs) => xs.map((x) => `${x.querySelector('h4').childNodes[0].textContent.trim()}:${x.querySelectorAll('.pp-card').length}`).join(' ')), ids: await page.locator('#sheet .pp-card').evaluateAll((xs) => xs.map((x) => x.dataset.pp)) };
+  await shot('41_strong_pool');
+  await sheetClick('とじる');
+  check('つよい版：たたかう まえの「ほうしゅう」は つよい プール（レジェンド 2・レア 3・アンコモン 7・コモン 6）', /つよい/.test(ps.title) && ps.secs === 'レジェンド:2 レア:3 アンコモン:7 コモン:6' && ps.ids.length === 18 && ps.ids.every((id) => POOLS_S.ex_alice.includes(id)), JSON.stringify(ps));
+  // 「ふつう」に もどすと ふつうの プール
+  await page.locator('.pb-foe-row').nth(7).locator('[data-mode="n"]').click(); await page.waitForTimeout(150);
+  await page.locator('.pb-foe-row').nth(7).locator('[data-pool]').click(); await page.waitForTimeout(300);
+  const psN = await page.locator('#sheet .pp-card').count(); const tN = await sheetTitle(); await sheetClick('とじる');
+  check('つよい版：「ふつう」に もどすと ふつうの プール（18しゅるい：1/2/5/10）', psN === 18 && !/つよい/.test(tN), tN);
+  // つよい 有珠に かつ（あいてを よわく して）：＋150P・アンティは つよい プールから・かった 回数は ふつうと おなじ ところ（4回）・つよい 1回
+  await page.locator('.pb-foe-row').nth(7).locator('[data-mode="s"]').click(); await page.waitForTimeout(150);
+  await page.evaluate(async () => { const m = await import('./js/data/packbattle.js'); m.PB_EX.ex_alice.life = 1; m.PB_EX.ex_alice.ids.length = 0; });
+  const sB0 = await state(); let sWin = null;
+  for (let t = 0; t < 6 && (await state()).wins === sB0.wins; t++) {
+    if (t) { await sheetClick('ホームへ'); await page.click('.pb-steps [data-go=battle]'); await page.click('.pb-dot[data-stage="6"]'); await page.locator('.pb-foe-row').nth(7).locator('[data-mode="s"]').click(); }
+    await page.locator('.pb-foe-row').nth(7).locator('[data-foe]').click(); await page.waitForTimeout(500);
+    const goal = await page.locator('#sheet .sheet-body').innerText().catch(() => '');
+    if (!sWin) sWin = { goal: goal.replace(/\s+/g, ' ') };
+    await battle(false);
+  }
+  if ((await state()).wins > sB0.wins) {
+    const seen = await afterWin(), a1 = await state();
+    Object.assign(sWin, { won: seen.find((w) => /かった！/.test(w.title))?.text || '', pts: a1.pts - sB0.pts, beat: a1.beat['ex:7'], sw: a1.strongWins?.['ex:7'], newIds: Object.keys(a1.cards).filter((id) => (a1.cards[id] || 0) > (sB0.cards[id] || 0)), ante: seen.find((w) => /アンティ/.test(w.title))?.text || '' });
+  }
+  check('つよい版に かつ：ボスは ＋150P（ぴったりの ボーナスは べつ）・アンティは つよい プールから・かった 回数は ふつうと いっしょに ふえる（3 → 4）・つよい 1回。かちかたの まどに とくせい', !!sWin?.won && /つよい あいてに ボスを たおした ＋150P/.test(sWin.won) && sWin.pts >= 150 && sWin.pts < 150 + 60 && sWin.beat === 4 && sWin.sw === 1 && (sWin.newIds.length === 0 || sWin.newIds.every((id) => POOLS_S.ex_alice.includes(id))) && /つよい あいて：/.test(sWin.goal), JSON.stringify(sWin || {}).slice(0, 400));
+  await page.reload(); await page.click('[data-go=pb]');
+  // とくせいが うごく・デッキの 入れかえ（AI どうしで 1回 たたかって しらべる）
+  const pv = await page.evaluate(async () => {
+    const m = await import('./js/data/packbattle.js'), { fight } = await import('./js/engine/run.js'), { BY_ID } = await import('./js/data/cards.js'), { STRONG_SWAPS } = await import('./js/data/antepools.js');
+    const deck = m.PB_STARTER.cards.map((id) => BY_ID[id]);
+    const f = m.foesOf(0, 1)[0], sf = m.strongFoe(f); // ゴブリンの ガブ
+    const s = await fight(deck, null, { floor: m.pbFloor(sf), diff: sf.diff, seed: 7, maxTurns: 12 });
+    const s0 = await fight(deck, null, { floor: m.pbFloor(f), diff: f.diff, seed: 7, maxTurns: 12 });
+    const ids = m.strongIds(sf, f.char.ids), sw = STRONG_SWAPS.kh1;
+    // とうの あいて（ハイドラ）：きめわざと なかまが 1まいずつ 多い
+    const h = m.foesOf(1, 1)[0], hs = m.strongFoe(h);
+    return { passive: s.E.pbPassive || 0, logs: s.logs.filter((l) => /つよい あいて：/.test(l)).length, toks: [...s.E.bf, ...s.E.gy].filter((p) => p.def.pbTok).length, normalPassive: s0.E.pbPassive || 0,
+      swapped: sw.every(([o, i]) => !ids.includes(o) && ids.includes(i)) && ids.length === f.char.ids.length, plus: [h.plus || 0, hs.plus], life: [s.E.life0 ?? null] };
+  });
+  check('つよい版の とくせい：あいての ターンの はじめに うごく（ガブ：ゴブリンの こぶんが 出る）。ふつうでは うごかない。デッキの よわい カードが テーマの カードに 入れかわる（まい数は おなじ）。とうの あいては きめわざと なかまが 1まいずつ 多い', pv.passive >= 1 && pv.toks >= 1 && pv.normalPassive === 0 && pv.swapped && pv.plus[1] === pv.plus[0] + 1, JSON.stringify(pv));
+}
+
 // ---- パックの ひらきかた（v7 → v8）：まえの セーブの うつしかえ ----
 // 「パック」の 枝を 2つ とって いた・第5弾と まほよの カードを もって いる・みならい（きそデッキ）の わらの 魔女 C18（第3弾の カードでも ある）は かぞえない
 {

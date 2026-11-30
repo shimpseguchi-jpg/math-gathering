@@ -11,7 +11,7 @@ import { SETS, BY_ID } from '../js/data/cards.js';
 import { CARD_TEXT } from '../js/data/texts.js';
 import { colorsOf } from '../js/engine/game.js';
 import { POOL1 } from '../js/data/pool1.js';
-import { PB_GUILD, PB_EX } from '../js/data/packbattle.js';
+import { PB_GUILD, PB_EX, foesOf } from '../js/data/packbattle.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const S1 = ['p1', 1, 2]; // ステージ 1〜3：さいしょから ひらいて いる みならい（1年生の プール）・第1弾・第2弾
@@ -107,6 +107,55 @@ for (const cpu of CPU) {
   const off = pool.filter((id) => { const c = colorsOf(BY_ID[id]); return c.length && !c.every((x) => cpu.cols.includes(x)); });
   report.push(`${cpu.id}（${cpu.who}・${cpu.cols || 'むしょく'}）${off.length ? `　ほかの 色：${off.join(' ')}` : ''}`);
 }
+// ---- 「つよい」版（2026-11-30）：3回 かつと ひらく。プールは コモン 6・アンコモン 7・レア 3・レジェンド 2（ふつうの プールと かさなって よいが、テーマに あう つよい カードへ 格上げ）
+//   点は ふつうと おなじ けいさんに「つよさ」（コスト・パワー＋タフネス）を 足す。レジェンドは かんばんの 1まい ＋ その はんいで いちばん 点の 高い レジェンド
+const NEED_S = { C: 6, U: 7, R: 3, L: 2 };
+// 人が きめた 入れかえ（じどうで うまく いかない あいて）
+const STRONG_FIX = {
+  pb2: [['W02', 'W105'], ['C02', 'W102'], ['W101', 'W38']],
+  kh2: [['U14', 'U34'], ['C01', 'U10'], ['U02', 'U16']],
+  simic: [['U01', 'GU03'], ['U18', 'GU10'], ['U34', 'GU02']],
+  izzet: [['R14', 'UR08'], ['RV17', 'R53']], // じゅもんは のこす（じゅもんで ダメージの きまり）
+  azorius: [['RV27', 'WU10'], ['U30', 'WU03'], ['W11', 'U07']],
+  orzhov: [['K01', 'WK11'], ['W10', 'W105'], ['K04', 'W55']],
+  ex_touko: [['MY15', 'MY18'], ['MY09', 'MY55']],
+  ex_fgo: [['FG23', 'FG03'], ['FG21', 'FG50'], ['FG24', 'FG08']],
+  ex_aoko: [['MY30', 'MY35'], ['MY31', 'MY45']],
+  ex_alice: [['MY32', 'MY34'], ['MY08', 'MY33'], ['MY15', 'MY29']],
+};
+const power = (id) => { const d = BY_ID[id]; return (d.cost || 0) * 4 + (typeof d.pow === 'number' ? d.pow : 2) * 2 + (typeof d.tou === 'number' ? d.tou : 2); };
+const outS = {};
+for (const cpu of CPU) {
+  const deck = deckOf(cpu.id), ids = source(cpu.sets), pool = [];
+  const sc = (id) => score(cpu, id, deck) + power(id);
+  for (const r of ['C', 'U', 'R']) {
+    const cand = ids.filter((id) => BY_ID[id].rar === r).map((id) => [id, sc(id)]).sort((a, b) => b[1] - a[1]);
+    if (cand.length < NEED_S[r]) throw new Error(`${cpu.id}：つよい ${r} が たりない`);
+    pool.push(...cand.slice(0, NEED_S[r]).map((x) => x[0]));
+  }
+  const leg = ids.filter((id) => BY_ID[id].rar === 'L' && id !== cpu.legend).map((id) => [id, sc(id)]).sort((a, b) => b[1] - a[1]);
+  if (!leg.length) throw new Error(`${cpu.id}：つよい レジェンドが たりない`);
+  pool.push(cpu.legend, leg[0][0]);
+  outS[cpu.id] = pool;
+}
+// ---- 「つよい」版の デッキ：デッキで たたかう あいて（ステージ 1・ギルド・番外編）は、デッキの よわい クリーチャー 3まいを
+//   つよい プールの テーマの クリーチャー（色が あう・デッキに ない・ステージ 1 は コスト 4 まで、ほかは 6 まで）と 入れかえる
+const val = (id) => { const d = BY_ID[id]; return (typeof d.pow === 'number' ? d.pow : 1) + (typeof d.tou === 'number' ? d.tou : 1) + (d.cost || 0); };
+const isCr = (id) => BY_ID[id]?.types?.includes('creature');
+const fit = (cpu, id) => { const c = colorsOf(BY_ID[id]); return c.every((x) => cpu.cols.includes(x)); };
+const S1IDS = Object.fromEntries(foesOf(0).map((f) => [f.kihon.id, f.kihon.ids]));
+const swaps = {};
+for (const cpu of CPU) {
+  const ids = S1IDS[cpu.id] || (PB_GUILD[cpu.id] ? [...PB_GUILD[cpu.id].ids, ...PB_GUILD[cpu.id].hard] : PB_EX[cpu.id]?.ids);
+  if (!ids) continue; // とうの しくみで たたかう あいて：デッキは かえず、なかまと きめわざを ふやす（packbattle.js の strongFloor）
+  const cap = S1IDS[cpu.id] ? 4 : 6, have = new Set(ids);
+  // テーマの ことばに あう カード（入れる ほうは さきに、ぬく ほうからは のぞく：しくみの だいじな カードを ぬかない）
+  const theme = (id) => { const d = BY_ID[id], t = CARD_TEXT[id] || {}; return cpu.kw.test(`${t.name || d.name} ${t.type || ''} ${t.text || ''} ${(d.sub || []).join(' ')} ${(d.kw || []).join(' ')}`); };
+  const ins = outS[cpu.id].filter((id) => isCr(id) && fit(cpu, id) && !have.has(id) && BY_ID[id].cost <= cap && BY_ID[id].rar !== 'L').sort((a, b) => theme(b) - theme(a) || power(b) - power(a)).slice(0, 3);
+  const outs = [...new Set(ids.filter((id) => isCr(id) && !theme(id) && BY_ID[id].rar !== 'L'))].sort((a, b) => val(a) - val(b) || (a < b ? -1 : 1)).slice(0, ins.length);
+  swaps[cpu.id] = outs.map((o, i) => [o, ins[i]]);
+  if (STRONG_FIX[cpu.id]) swaps[cpu.id] = STRONG_FIX[cpu.id];
+}
 const name = (id) => (CARD_TEXT[id]?.name || BY_ID[id].name).replace(/（[^）]*）/g, '');
 const body = Object.entries(out).map(([k, v]) => `  ${k}: [${v.map((id) => `'${id}'`).join(', ')}], // ${CPU.find((c) => c.id === k).who}：${name(v[17])}`).join('\n');
 writeFileSync(join(ROOT, 'js/data/antepools.js'), `// アンティ（かった ときに もらえる カード）の あいてごとの プール（2026-11-30。tools/gen_antepools.mjs で つくった したがき）
@@ -116,6 +165,15 @@ export const ANTE_POOLS = {
 ${body}
 };
 export const ANTE_NEED = { C: 10, U: 5, R: 2, L: 1 };
+// 「つよい」版（3回 かつと ひらく）の プール：コモン 6・アンコモン 7・レア 3・レジェンド 2（ならびも この じゅん）
+export const ANTE_POOLS_STRONG = {
+${Object.entries(outS).map(([k, v]) => `  ${k}: [${v.map((id) => `'${id}'`).join(', ')}], // ${CPU.find((c) => c.id === k).who}：${name(v[16])}・${name(v[17])}`).join('\n')}
+};
+export const ANTE_NEED_STRONG = { C: 6, U: 7, R: 3, L: 2 };
+// 「つよい」版の デッキの 入れかえ（デッキで たたかう あいて）：[ぬく カード, 入れる カード]
+export const STRONG_SWAPS = {
+${Object.entries(swaps).map(([k, v]) => `  ${k}: [${v.map(([o, i]) => `['${o}', '${i}']`).join(', ')}], // ${v.map(([o, i]) => `${name(o)} → ${name(i)}`).join('・')}`).join('\n')}
+};
 `);
 console.log(report.join('\n'));
 console.log(`${Object.keys(out).length}人 → js/data/antepools.js`);
