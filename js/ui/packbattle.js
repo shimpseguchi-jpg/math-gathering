@@ -9,7 +9,7 @@ import { CATS, QUIZ_SECONDS } from '../data/quiz.js';
 import {
   PB, PB_NAME, PB_STAGES, PB_STARTER, PB_TREE, quizGain, battleGain, deckProblems,
   foesOf, foeFloor, towerFloor, guildFloor, topStage, endlessAt, PB_SIG, PB_PAL, SIG_COPIES, PB_MAIN, ghostDeck, antePick, capOf, deckMaxOf, packsFor, migrateProgress,
-  PB_UNLOCK, packOpen, unlockWins, unlockStage, PB_TREE_LEARN, learnUnitOpen, ORIPA_NAME, trialPick, trialPack,
+  PB_UNLOCK, packOpen, unlockWins, unlockStage, PB_TREE_LEARN, learnUnitOpen, ORIPA_NAME, trialPick, trialPack, TRIAL_LEGENDS,
 } from '../data/packbattle.js';
 import { HARD_TIERS, hardSession } from '../data/quiz2.js';
 import { PB_FACES } from '../data/pbfaces.js';
@@ -439,15 +439,16 @@ function tcgMenu() {
 // 1ページめは ひょうし（もって いる しゅるい／ぜんぶ・まい数・セットの もくじ）。ページは まえ／つぎ の ボタンと スワイプ。タップで 大きく（レジェンドは イラスト）
 const POCKETS = 9;
 let BPAGE = 0; // いま ひらいて いる ページ（0 ＝ ひょうし）
-function binderPages() {
+// only：のせる カードを しぼる（がくしゅうモードは おためしパックで 手に 入る カード だけ）。しぼる ときは パックに ない カード（その ほか）も のせない
+function binderPages(only = null) {
   const seen = new Set(), sets = [];
   const idKey = (id) => { const m = /^([A-Z]+)(\d+)$/.exec(id); return m ? [m[1], +m[2]] : [id, 0]; };
   for (const p of packsFor()) {
-    const ids = p.ids.filter((id) => BY_ID[id] && !seen.has(id)).sort((x, y) => { const a = idKey(x), b = idKey(y); return a[0] === b[0] ? a[1] - b[1] : a[0] < b[0] ? -1 : 1; });
+    const ids = p.ids.filter((id) => BY_ID[id] && !seen.has(id) && (!only || only.has(id))).sort((x, y) => { const a = idKey(x), b = idKey(y); return a[0] === b[0] ? a[1] - b[1] : a[0] < b[0] ? -1 : 1; });
     ids.forEach((id) => seen.add(id));
     if (ids.length) sets.push({ name: p.name, ids });
   }
-  const extra = kinds().filter((id) => !seen.has(id)); // パックに ない カード（はじめの デッキ など）
+  const extra = only ? [] : kinds().filter((id) => !seen.has(id)); // パックに ない カード（はじめの デッキ など）
   if (extra.length) sets.push({ name: 'その ほか', ids: extra });
   const pages = [{ cover: true }];
   sets.forEach((st, si) => { st.first = pages.length; for (let i = 0; i < st.ids.length; i += POCKETS) pages.push({ set: si, ids: st.ids.slice(i, i + POCKETS), part: i / POCKETS + 1, parts: Math.ceil(st.ids.length / POCKETS) }); });
@@ -458,7 +459,8 @@ function binderPages() {
 function collection(fromLearn = HUB !== 'tcg') {
   look();
   const setName = (n) => (fromLearn ? n.replace(/パック$/, '') : n);
-  const B = binderPages(), all = B.sets.flatMap((x) => x.ids), haveK = all.filter((id) => own(id) > 0).length;
+  // がくしゅうモードの バインダーは「おためしパックで 手に 入る カード」だけ：ふつうの 枠の プール（みならい＋第1弾＋第2弾）と とくべつ枠の レジェンド 20しゅ（2026-11-30）
+  const B = binderPages(fromLearn ? new Set([...trialPack().ids, ...TRIAL_LEGENDS]) : null), all = B.sets.flatMap((x) => x.ids), haveK = all.filter((id) => own(id) > 0).length;
   BPAGE = Math.max(0, Math.min(B.pages.length - 1, BPAGE));
   const inDecks = (id) => S.decks.reduce((t, d) => t + (d.cards || []).filter((x) => x === id).length, 0);
   const pocket = (id) => {
@@ -472,7 +474,7 @@ function collection(fromLearn = HUB !== 'tcg') {
       const pct = all.length ? Math.floor((haveK / all.length) * 100) : 0;
       return `<div class="bd-cover"><p class="bd-cover-title">カード<br>バインダー</p>
         <p class="bd-rate" id="bd-rate"><b>${haveK}</b> / ${all.length}しゅるい<small>（${pct}%）</small></p>
-        <p class="bd-total">ぜんぶで <b>${totalCards()}</b>まい</p>
+        <p class="bd-total">ぜんぶで <b>${fromLearn ? all.reduce((t, id) => t + own(id), 0) : totalCards()}</b>まい</p>
         <div class="bd-meter"><i style="width:${pct}%"></i></div>
         <ol class="bd-index">${B.sets.map((st) => `<li><button type="button" class="bd-jump" data-page="${st.first}"><span>${ruby(setName(st.name))}</span><small>${st.ids.filter((id) => own(id) > 0).length} / ${st.ids.length}</small></button></li>`).join('')}</ol></div>`;
     }
@@ -725,25 +727,34 @@ async function buyMany(p, n, back = shop) {
   for (let i = 0; i < legs.length; i++) await legendShow(legs[i], i, legs.length);
   bulkResult(p, packs, before, back);
 }
-// まとめ開封の レジェンドの えんしゅつ（1パック開封の レジェンドと おなじ ことば：くらく なる →「…！？」の ため → 白い 光 → 大きい カードと「レジェンド ゲット！！」）
-// やく 3.7びょう。タップで とばす。うごきを へらす 設定では 光の すじ・かみふぶきは 出さない（gx-* の きまり）
+// まとめ開封の レジェンド（2026-11-30 改）：1まいずつ ① えんしゅつ（くらく なる →「…！？」→ 白い 光 →「レジェンド ゲット！！」）→ ② その カードを 大きく 見る（ボタンで すすむ）
+// えんしゅつ（①）は タップで とばせる（② へ）。② は「つぎへ」（まだ レジェンドが ある とき）／「けっかへ」（さいご）の ボタンで すすむ。data-phase：q → get → view
 function legendShow(d, i, n) {
   return new Promise((res) => {
     const ov = document.createElement('div');
-    ov.id = 'bulk-leg'; ov.className = 'bulk-leg'; ov.dataset.card = d.id; ov.dataset.i = i; ov.setAttribute('role', 'status');
-    ov.innerHTML = `<div class="gx gx-dark gx-long"><b class="gx-q">…！？</b></div>${n > 1 ? `<p class="bl-count">レジェンド ${i + 1} / ${n}</p>` : ''}<p class="lq-up-skip">タップで つぎへ</p>`;
+    ov.id = 'bulk-leg'; ov.className = 'bulk-leg'; ov.dataset.card = d.id; ov.dataset.i = i; ov.dataset.phase = 'q'; ov.setAttribute('role', 'status');
+    const count = n > 1 ? `<p class="bl-count">レジェンド ${i + 1} / ${n}</p>` : '';
+    ov.innerHTML = `<div class="gx gx-dark gx-long"><b class="gx-q">…！？</b></div>${count}<p class="lq-up-skip">タップで とばす</p>`;
     document.body.appendChild(ov);
     let t2 = 0;
-    const end = () => { clearTimeout(t1); clearTimeout(t2); ov.remove(); res(); };
-    const t1 = setTimeout(() => {
-      const f = document.createElement('div'); f.className = 'flash'; setTimeout(() => f.remove(), 900); // 白い 光（1パック開封と おなじ）
+    const view = () => { // ② カードを 大きく 見る
+      clearTimeout(t1); clearTimeout(t2);
+      if (ov.dataset.phase === 'view') return;
+      ov.dataset.phase = 'view'; ov.onclick = null;
+      ov.innerHTML = `<div class="gx gx-dark bl-bg"></div><div class="bl-view"><p class="bl-title">レジェンド！${n > 1 ? `<small>${i + 1} / ${n}</small>` : ''}</p><div class="bl-card2 big-card legend">${fullCard(d)}</div>
+        <button type="button" class="btn primary bl-next" data-blnext="1">${i + 1 < n ? 'つぎへ' : 'けっかへ'}</button></div>`;
+      ov.querySelector('[data-blnext]').onclick = (e) => { e.stopPropagation(); ov.remove(); res(); };
+    };
+    const t1 = setTimeout(() => { // 白い 光 →「レジェンド ゲット！！」
+      ov.dataset.phase = 'get';
+      const f = document.createElement('div'); f.className = 'flash'; setTimeout(() => f.remove(), 900);
       ov.querySelector('.gx-dark').remove();
-      ov.insertAdjacentHTML('afterbegin', `<div class="gx gx-dark bl-bg"></div><div class="gx gx-rays gx-rainbow"></div><div class="bl-card big-card legend">${fullCard(d)}</div><div class="gx gx-big bl-big"><b>レジェンド<br>ゲット！！</b></div><div class="gx gx-cf">${gxConfettiHTML(70)}</div>`);
+      ov.insertAdjacentHTML('afterbegin', `<div class="gx gx-dark bl-bg"></div><div class="gx gx-rays gx-rainbow"></div><div class="gx gx-big"><b>レジェンド<br>ゲット！！</b></div><div class="gx gx-cf">${gxConfettiHTML(70)}</div>`);
       ov.append(f);
       sfx.legend();
-      t2 = setTimeout(end, 2200);
+      t2 = setTimeout(view, 1800);
     }, 1500);
-    ov.onclick = end;
+    ov.onclick = view; // えんしゅつは タップで とばす（カードの 画面へ）
   });
 }
 // まとめ開封の 結果：ぜんぶの カードを グリッドで。レジェンドは にじいろに 光る。はじめて 手に 入れた しゅるいに NEW。上に あわせた かず

@@ -15,7 +15,8 @@ const TRIAL_IDS = ['W09', 'W40', 'FG02', 'SR06', 'ZZ82', 'U08', 'U40', 'FG110', 
 const POOL_ART_IDS = ['W26', 'R40', 'U17', 'G17', 'G26', 'R08', 'C10', 'W37', 'U37', 'G40', 'C16', 'W107', 'U101', 'R99'];
 // カードの データ（まとめ開封で「レジェンドが 出ない」ばめんを つくる ため）
 const ROOT = dirname(FILE);
-const { packsFor } = await import(pathToFileURL(join(ROOT, 'js/data/packbattle.js')).href);
+const { packsFor, trialPack, TRIAL_LEGENDS } = await import(pathToFileURL(join(ROOT, 'js/data/packbattle.js')).href);
+const TRIAL_SCOPE = new Set([...trialPack().ids, ...TRIAL_LEGENDS]); // がくしゅうモードの バインダーに のる カード（おためしで 手に 入る もの）
 const { BY_ID } = await import(pathToFileURL(join(ROOT, 'js/data/cards.js')).href);
 const TRIES = Number(process.env.TRIES || 12);
 const CHROME = process.env.CHROME || '/opt/pw-browsers/chromium-1194/chrome-linux/chrome';
@@ -167,7 +168,17 @@ const bl2 = await page.locator('#sheet:not([hidden]) .fcard').count();
 await sheetClick('バインダーに もどる');
 await page.click('.bd-top [data-back]'); await page.locator('.oripa-doors').waitFor();
 const stB = await state();
-check('①c がくしゅうモード（TCGモードが ひらく まえ）から カードバインダーが ひらける。TCGモードと おなじ バインダー（ひょうしの 所持率・9ポケット・大きく 見る）で、おためしで あつめた カードが 見られる。「ホームへ」で もどる', !stB.tcg && bl0.h === 'カードバインダー' && /ホームへ/.test(bl0.back) && new RegExp(`^${kindsOf(stB)} /`).test(bl0.rate) && bl0.jumps >= 16 && bl1.pockets === 9 && bl2 === 1 && (await gos()) === 'learn,trial,binder,gate', JSON.stringify({ bl0, bl1, bl2 }));
+check('①c がくしゅうモード（TCGモードが ひらく まえ）から カードバインダーが ひらける。TCGモードと おなじ バインダー（ひょうしの 所持率・9ポケット・大きく 見る）で、おためしで あつめた カードが 見られる。「ホームへ」で もどる', !stB.tcg && bl0.h === 'カードバインダー' && /ホームへ/.test(bl0.back) && new RegExp(`^${[...TRIAL_SCOPE].filter((id) => stB.cards[id] > 0).length} / ${TRIAL_SCOPE.size}しゅるい`).test(bl0.rate) && bl0.jumps === 10 && bl1.pockets === 9 && bl2 === 1 && (await gos()) === 'learn,trial,binder,gate', JSON.stringify({ bl0, bl1, bl2 }));
+// がくしゅうモードの バインダーは おためしで 手に 入る カード だけ（ふつうの 枠の プール ＋ とくべつ枠の レジェンド 20しゅ）。ぶんぼも その かず
+{
+  await page.click('.oripa-doors [data-go=binder]'); await page.locator('.binder').waitFor();
+  const rate = await page.evaluate(() => { const m = /(\d+) \/ (\d+)/.exec(document.getElementById('bd-rate').innerText); return m && [+m[1], +m[2]]; });
+  const sets = await page.locator('.bd-jump').count(), ids = [];
+  for (let i = 0; i < 80 && !(await page.locator('[data-next]').isDisabled()); i++) { await page.click('[data-next]'); ids.push(...await page.locator('.bd-pocket[data-card], .bd-pocket[data-empty]').evaluateAll((xs) => xs.map((x) => x.dataset.card || x.dataset.empty))); }
+  const outside = ids.filter((id) => !TRIAL_SCOPE.has(id)), stS = await state(), ownIn = [...TRIAL_SCOPE].filter((id) => stS.cards[id] > 0).length;
+  check(`①c がくしゅうモードの バインダーは おためしパックで 手に 入る カード だけ（みならい・第1弾・第2弾の プール ＋ とくべつ枠の 番外編 レジェンド 12しゅ ＝ ${TRIAL_SCOPE.size}しゅるい）。プールの そとの カードは のらない。所持率の ぶんぼも ${TRIAL_SCOPE.size}`, !!rate && rate[1] === TRIAL_SCOPE.size && rate[0] === ownIn && outside.length === 0 && new Set(ids).size === TRIAL_SCOPE.size && ids.length === TRIAL_SCOPE.size && sets === 10, JSON.stringify({ rate, sets, n: ids.length, outside: outside.slice(0, 5) }));
+  await page.click('.bd-top [data-back]'); await page.locator('.oripa-doors').waitFor();
+}
 
 
 // ---- ② がくしゅう：たんげんの ロック ----
@@ -543,17 +554,25 @@ await page.click('[data-quit]'); await sheetClick('やめる');
   await page.reload(); await page.locator('.pb-steps').waitFor();
   const bulk = async (sel, n, label) => {
     const s0 = await state(); await page.click(sel); await sheetClick(`${n}こ あける`);
-    // レジェンドの えんしゅつ（1まいずつ。タップで とばす）を かぞえる
-    const shows = [];
-    for (let i = 0; i < 400 && !(await page.locator('.bulk-res').count()); i++) {
-      const o = await page.evaluate(() => { const e = document.getElementById('bulk-leg'); return e && { i: e.dataset.i, c: e.dataset.card, q: !!e.querySelector('.gx-q'), card: !!e.querySelector('.bl-card'), big: e.querySelector('.bl-big')?.innerText.replace(/\s+/g, '') || '' }; });
-      if (o && !shows.find((x) => x.i === o.i)) shows.push({ ...o, phases: [] });
-      if (o) { const x = shows.find((y) => y.i === o.i); if (o.q && !x.phases.includes('q')) x.phases.push('q'); if (o.card && !x.phases.includes('card')) { x.phases.push('card'); x.big = o.big; if (shows.length === 1) await shot(`12_bulk_leg_${label}`); await page.click('#bulk-leg'); } }
-      await page.waitForTimeout(80);
+    // レジェンド：① えんしゅつ（q：「…！？」→ get：「レジェンド ゲット！！」）→ ② カードを 大きく 見る（view・ボタンで すすむ）を 1まいずつ。
+    // ながれを きろくする（1まいめの ① は タップで とばして ② に なる ことも たしかめる）
+    const shows = [], flow = [];
+    for (let i = 0; i < 600 && !(await page.locator('.bulk-res').count()); i++) {
+      const o = await page.evaluate(() => { const e = document.getElementById('bulk-leg'); return e && { i: e.dataset.i, c: e.dataset.card, ph: e.dataset.phase, card: !!e.querySelector('.bl-card2 .fcard'), btn: e.querySelector('[data-blnext]')?.innerText.trim() || '', big: e.querySelector('.gx-big')?.innerText.replace(/\s+/g, '') || '' }; });
+      if (o) {
+        let x = shows.find((y) => y.i === o.i); if (!x) { x = { i: o.i, c: o.c, phases: [] }; shows.push(x); }
+        const tag = `${o.i}:${o.ph}`; if (flow[flow.length - 1] !== tag) flow.push(tag);
+        if (!x.phases.includes(o.ph)) x.phases.push(o.ph);
+        if (o.ph === 'get') x.big = o.big;
+        if (o.ph === 'q' && shows.length === 1 && label === 'trial10' && !x.skipped) { x.skipped = true; await page.click('#bulk-leg'); await page.waitForTimeout(120); continue; }
+        if (o.ph === 'view') { x.card = o.card; x.btn = o.btn; if (shows.length === 1) await shot(`12_bulk_leg_${label}`); await page.click('[data-blnext]'); }
+      } else if (shows.length && flow[flow.length - 1] !== 'gap') flow.push('gap');
+      await page.waitForTimeout(70);
     }
+    flow.push('result');
     await page.locator('.bulk-res').waitFor(); await shot(`12_bulk_${label}`);
     const r = await page.evaluate(() => ({ packs: document.querySelectorAll('.bulk-pack').length, cards: document.querySelectorAll('.bulk-card').length, per: [...document.querySelectorAll('.bulk-pack')].map((p) => ({ n: p.querySelectorAll('.bulk-card').length, sp: !!p.querySelector('[data-sp]'), spL: p.querySelector('[data-sp]')?.classList.contains('legend') })), legends: document.querySelectorAll('.bulk-card.legend').length, legendGlow: [...document.querySelectorAll('.bulk-card.legend')].every((x) => getComputedStyle(x).animationName === 'bulk-rainbow'), news: document.querySelectorAll('.bulk-card .new').length, newIds: [...document.querySelectorAll('.bulk-card')].filter((x) => x.querySelector('.new')).map((x) => x.dataset.card), ids: [...document.querySelectorAll('.bulk-card')].map((x) => x.dataset.card), sum: document.getElementById('bulk-sum').innerText.replace(/\s+/g, ' ') }));
-    return { s0, s1: await state(), r, shows };
+    return { s0, s1: await state(), r, shows, flow };
   };
   // がくしゅうモード：おためしパック ×5
   await go('trial'); await page.locator('.pop-trial').waitFor();
@@ -563,7 +582,9 @@ await page.click('[data-quit]'); await sheetClick('やめる');
   const gotN = Object.values(tr1.got).reduce((t, x) => t + x, 0) - Object.values(tr0.got).reduce((t, x) => t + x, 0);
   check('まとめ開封（おためし ×10）：10パック・80まい・1000コイン へる。カードは コレクションに 入り、ぜんぶ trial.got にも', t5.r.packs === 10 && t5.r.cards === 80 && t5.r.per.every((p) => p.n === 8) && t5.s1.pts === t5.s0.pts - 1000 && count(t5.s1) === count(t5.s0) + 80 && gotN === 80 && t5.s1.opened === t5.s0.opened + 10, JSON.stringify({ pts: [t5.s0.pts, t5.s1.pts], gotN }));
   const legIds = t5.r.ids.filter((id) => BY_ID[id]?.rar === 'L');
-  check('まとめ開封で レジェンドが 出た とき だけ、1まいずつ（出た じゅん）に レジェンドの えんしゅつ（くらく なる「…！？」→ 大きい カードと「レジェンド ゲット！！」）。ふくすうなら まい数 ぶん。タップで とばして グリッドの 結果へ', legIds.length >= 2 && t5.shows.length === legIds.length && t5.shows.every((x, i) => x.c === legIds[i] && x.phases.join() === 'q,card' && /レジェンドゲット/.test(x.big)) && t5.r.legends === legIds.length, JSON.stringify({ legIds, shows: t5.shows.map((x) => `${x.c}:${x.phases.join('')}`) }));
+  const fl = t5.flow.filter((x) => x !== 'gap');
+  check('まとめ開封で レジェンドが 出た とき だけ、出た じゅんに 1まいずつ：① えんしゅつ（「…！？」→「レジェンド ゲット！！」）→ ② その カードを 大きく 見る（「つぎへ」、さいごは「けっかへ」）→ つぎの レジェンドの ① … → グリッドの 結果', legIds.length >= 2 && t5.shows.length === legIds.length && t5.shows.every((x, i) => x.c === legIds[i] && x.card && x.btn === (i + 1 < legIds.length ? 'つぎへ' : 'けっかへ') && (i === 0 || (x.phases.join() === 'q,get,view' && /レジェンドゲット/.test(x.big)))) && fl.join(' ') === [...legIds.flatMap((_, i) => (i === 0 ? ['0:q', '0:view'] : [`${i}:q`, `${i}:get`, `${i}:view`])), 'result'].join(' ') && t5.r.legends === legIds.length, JSON.stringify({ legIds, flow: fl.join(' ') }));
+  check('まとめ開封の レジェンドの えんしゅつ（①）は タップで とばせる（すぐ ② カードの 画面へ）', t5.shows[0].skipped && t5.shows[0].phases.join() === 'q,view', t5.shows[0].phases.join());
   check('まとめ開封（おためし）：とくべつ枠と はずれ ほしょうは 1パックごと（2れんぞく はずれの つぎは かならず レジェンド・かぞえは パックごとに すすむ）', tr1.n === tr0.n + 10 && okPity && miss === tr1.miss && t5.r.per.every((p) => !p.sp || p.spL), JSON.stringify({ tr0: [tr0.n, tr0.miss], tr1: [tr1.n, tr1.miss], per: t5.r.per.map((p) => (p.sp ? 'L' : '-')).join('') }));
   const seenB = new Set(Object.keys(t5.s0.cards).filter((id) => t5.s0.cards[id] > 0)), expNew = [];
   for (const id of t5.r.ids) if (!seenB.has(id)) { seenB.add(id); expNew.push(id); }
@@ -576,7 +597,7 @@ await page.click('[data-quit]'); await sheetClick('やめる');
   await go('shop'); await page.waitForTimeout(150);
   const sh10 = await bulk('[data-buyn=p1][data-n="10"]', 10, 'shop10');
   check('まとめ開封（パック（TCG）みならい ×10）：10パック・1000コイン。中身は ショップと おなじ（みならいパックの カードだけ・とくべつ枠 なし・trial は かわらない）', sh10.r.packs === 10 && sh10.s1.pts === sh10.s0.pts - 1000 && count(sh10.s1) === count(sh10.s0) + sh10.r.cards && sh10.r.per.every((p) => !p.sp) && JSON.stringify(sh10.s1.trial) === JSON.stringify(sh10.s0.trial), JSON.stringify({ pts: [sh10.s0.pts, sh10.s1.pts], cards: sh10.r.cards }));
-  check('パック（TCG）の まとめ開封でも、出た レジェンドの かず だけ えんしゅつ', sh10.shows.length === sh10.r.legends && sh10.shows.every((x) => BY_ID[x.c]?.rar === 'L'), `${sh10.shows.length} / ${sh10.r.legends}`);
+  check('パック（TCG）の まとめ開封でも、出た レジェンドの かず だけ ①えんしゅつ → ②カード', sh10.shows.length === sh10.r.legends && sh10.shows.every((x) => BY_ID[x.c]?.rar === 'L' && x.phases.join() === 'q,get,view' && x.card), `${sh10.shows.length} / ${sh10.r.legends}`);
   // レジェンドが 出ない ばめん：みならいパックの レジェンドを ぜんぶ 4まい もって いる（4まい もって いる カードは 出ない）
   { const sv2 = await state(); for (const id of packsFor().find((p) => p.id === 'p1').ids.filter((id) => BY_ID[id]?.rar === 'L')) sv2.cards[id] = 4; await page.evaluate(([k, v]) => localStorage.setItem(k, v), [KEY, JSON.stringify(sv2)]); await page.reload(); await page.locator('.pb-steps').waitFor(); await go('shop'); await page.waitForTimeout(150); }
   const sh5 = await bulk('[data-buyn=p1][data-n="5"]', 5, 'shop5');

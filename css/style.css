@@ -2405,3 +2405,18 @@ main.binder > .bd-top, main.binder > .bd-book, main.binder > .bd-nav { width: mi
 .bulk-leg .bl-big b { font-size: clamp(34px, 9vw, 72px); }
 .bl-count { position: absolute; bottom: calc(6vh + 28px); left: 0; right: 0; margin: 0; text-align: center; color: #fff; font-weight: 900; font-size: 16px; text-shadow: 0 2px 0 #7b2ff7; }
 @media (prefers-reduced-motion: reduce) { .bulk-leg .gx-rays, .bulk-leg .gx-cf { display: none; } .bulk-leg .bl-card { animation: none; } }
+/* まとめ開封の レジェンド ②：カードを 大きく 見る（ボタンで すすむ） */
+.bulk-leg[data-phase="view"] { cursor: default; }
+.bl-view { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 12px; overflow-y: auto; }
+.bl-title { margin: 0; color: #fff; font: 900 clamp(24px, 6vw, 40px) / 1 var(--display, sans-serif); text-shadow: 0 3px 0 #7b2ff7, 0 0 16px #ff6bd5; }
+.bl-title small { margin-left: 8px; font-size: 0.55em; }
+.bl-card2 { width: min(72vw, 300px); animation: gx-leg 1.2s ease-in-out infinite alternate; }
+.bl-next { width: min(72vw, 300px); }
+@media (prefers-reduced-motion: reduce) { .bl-card2 { animation: none; } }
+/* 大きい カードの イラスト（合体版。2026-11-30）：カードの はば いっぱいに 4：3。カードは その ぶん たてに のびる（名前・文・P/T は へらさない） */
+:root.oripa .fcard.art { aspect-ratio: auto; }
+:root.oripa .fcard.art .fc-art.has-img { flex: none; width: 100%; aspect-ratio: 4 / 3; height: auto; min-height: 0; border-width: 2px; border-radius: 6px; }
+:root.oripa .fcard.art .fc-art.has-img img { width: 100%; height: 100%; object-fit: cover; }
+:root.oripa .fcard.art .fc-text { flex: 0 0 auto; overflow: visible; }
+:root.oripa .stage:has(.fcard.art) { aspect-ratio: auto; }
+:root.oripa .stage:has(.fcard.art) .legend-call { top: -1.15em; font-size: clamp(24px, 7.5vw, 34px); } /* イラストの かおに かからない ように カードの 上へ */

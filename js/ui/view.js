@@ -166,7 +166,7 @@ export function fullCard(def) {
   const len = noRuby(i.text).replace(/\*/g, '').length;
   const size = len > 105 ? 'xs' : len > 70 ? 's' : len > 40 ? 'm' : 'l';
   const pts = def.types?.includes('creature') ? basePT(def) : '';
-  return `<div class="fcard ${colorClass(def)}">
+  return `<div class="fcard ${colorClass(def)}${CARD_ART[def.id] ? ' art' : ''}">
     <div class="fc-head"><span class="fc-name">${ruby(i.name)}</span><span class="cost">${esc(costLabel(def))}</span></div>
     ${CARD_ART[def.id] ? `<div class="fc-art has-img"><img src="${CARD_ART[def.id]}" alt="" draggable="false"></div>` : `<div class="fc-art">${cs.length > 1 ? cs.map((c) => `<span class="emb m-${c}">${emblem(c)}</span>`).join('') : (cs.length ? cs : ['C']).map(emblem).join('')}</div>`}
     <div class="fc-type"><span>${richType(i.type)}</span><span class="fc-rar r-${def.rar}">${esc(def.rar || '')}</span></div>
