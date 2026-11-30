@@ -11,6 +11,8 @@ const base = pathToFileURL(FILE).href, url = `${base}#dbg`;
 const out = process.env.OUT || (await import('os')).tmpdir();
 // おためしの レジェンド（イラスト つき 20まい。js/data/packbattle.js の TRIAL_LEGENDS と おなじ）
 const TRIAL_IDS = ['W09', 'W40', 'FG02', 'SR06', 'ZZ82', 'U08', 'U40', 'FG110', 'SR84', 'ZZ13', 'R26', 'R37', 'FG135', 'SR88', 'ZZ22', 'G37', 'G102', 'FG12', 'ZZ99', 'MY05'];
+// おためしパックの 中身（みならい・第1弾・第2弾）の レジェンドで、4だんめ（2026-11-30）で イラストが ついた 14まい。これで 中身の レジェンドは ぜんぶ イラスト つき
+const POOL_ART_IDS = ['W26', 'R40', 'U17', 'G17', 'G26', 'R08', 'C10', 'W37', 'U37', 'G40', 'C16', 'W107', 'U101', 'R99'];
 const TRIES = Number(process.env.TRIES || 12);
 const CHROME = process.env.CHROME || '/opt/pw-browsers/chromium-1194/chrome-linux/chrome';
 const browser = await chromium.launch(existsSync(CHROME) ? { executablePath: CHROME } : {});
@@ -113,8 +115,8 @@ for (let i = 0; i < 400 && await page.locator('.gacha').count(); i++) {
 }
 const sT = await state();
 const trialLeg = Object.keys(sT.trial?.got || {}).filter((id) => TRIAL_IDS.includes(id));
-const artOk = (a) => TRIAL_IDS.includes(a.id) ? a.img === 'data:image/png;base64, 160x120 true' : a.img === '';
-check('①b おためしの 大きい リビール：とくべつ枠の レジェンド（イラスト つき 20まい）は イラスト（160×120 の PNG）が 出る。ほかの レジェンドは 色の マークの まま', trialLeg.length >= 1 && legArt.some((a) => TRIAL_IDS.includes(a.id)) && legArt.every(artOk), JSON.stringify({ trialLeg, legArt: [...new Map(legArt.map((a) => [a.id, a])).values()] }));
+const artOk = (a) => a.img === 'data:image/png;base64, 160x120 true'; // 出る レジェンドは ぜんぶ イラスト つき（とくべつ枠 20まい・中身の レジェンド 22まい）
+check('①b おためしの 大きい リビール：とくべつ枠の レジェンド（イラスト つき 20まい）は イラスト（160×120 の PNG）が 出る。中身から 出た レジェンドも イラスト つき', trialLeg.length >= 1 && legArt.some((a) => TRIAL_IDS.includes(a.id)) && legArt.every(artOk), JSON.stringify({ trialLeg, legArt: [...new Map(legArt.map((a) => [a.id, a])).values()] }));
 check('①b おためしの あけかた：ふつうより はで（くらく なる・光の すじ・かみふぶき）。はじめての おためしは かならず レジェンド →「レジェンド ゲット！！」・ゆれは 0.3びょう', fx.lavish === 1 && fx.dark > 0 && fx.rays > 0 && fx.cf > 0 && fx.big > 0 && fx.legend > 0 && fx.shake === '0.3s', JSON.stringify(fx));
 check('①b おためしの きろく：1パックめ・レジェンドが 出た（miss 0）・出た 8まいは trial.got に（パックの 解放には かぞえない）。パックの 解放は かわらない', sT.trial?.n === 1 && sT.trial.miss === 0 && Object.values(sT.trial.got).reduce((t, x) => t + x, 0) === 8 && Object.keys(sT.packs || {}).length === 0, JSON.stringify(sT.trial));
 check('①b おためしで 買う：コインが 100 へって、カードが 8まい ふえる（ほんものの コレクションに 入る）。あけおわると おためしの 画面に もどる', sT.pts === 100 && count(sT) === 22 && sT.opened === 1 && await page.locator('.pop-trial').count() === 1 && /200コイン − 100コイン ＝ 100コイン/.test(trialT.replace(/\s/g, ' ')) && (await text('#pb-pts')) === '100', `${trialT.slice(0, 60)}・${sT.pts}・${count(sT)}`);
@@ -264,7 +266,7 @@ check('④b コレクション：もって いる カード（おためしで �
 await sheetClick('とじる');
 // コレクションの 大きい 表示：おためしの レジェンドは イラスト、イラストの ない カードは 今までどおり 色の マーク
 const zArt = async (id) => { await page.click(`.oripa-zukan .ml-item[data-card="${id}"]`); await page.waitForTimeout(300); const r = await page.evaluate(() => { const im = document.querySelector('#sheet:not([hidden]) .fcard .fc-art img'); const art = document.querySelector('#sheet:not([hidden]) .fcard .fc-art'); return { img: im ? im.naturalWidth + 'x' + im.naturalHeight : '', emb: art ? art.querySelectorAll('svg, .emb').length + art.textContent.trim().length : 0, has: art?.classList.contains('has-img') }; }); await sheetClick('とじる'); return r; };
-const plainId = await page.locator('.oripa-zukan .ml-item').evaluateAll((xs, L) => xs.map((x) => x.dataset.card).find((id) => !L.includes(id)), TRIAL_IDS);
+const plainId = await page.locator('.oripa-zukan .ml-item').evaluateAll((xs, L) => xs.map((x) => x.dataset.card).find((id) => !L.includes(id)), [...TRIAL_IDS, ...POOL_ART_IDS]);
 const zl = await zArt(trialLeg[0]), zp = await zArt(plainId);
 check('④b コレクションで 大きく 見る：おためしの レジェンドは イラスト（160×120）、イラストの ない カードは 色の マークの まま', zl.img === '160x120' && zl.has && !zp.img && !zp.has && zp.emb > 0, JSON.stringify({ id: trialLeg[0], zl, plainId, zp }));
 await page.click('[data-back]'); await page.locator('main.tcg-menu').waitFor();

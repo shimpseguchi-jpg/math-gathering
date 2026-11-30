@@ -129,9 +129,12 @@ for (const m of ['add', 'sub', 'mix']) {
   check('イラストの 表：ぜんぶ PNG（160×120）として よめる', badPng.length === 0, badPng.join(' ') || `${keys.length}まい OK`);
   const noArt = keys.filter((id) => !fullCard(BY_ID[id]).includes(`<div class="fc-art has-img"><img src="${CARD_ART[id]}"`));
   check('大きい カード表示：イラストの 表の カードは ぜんぶ じぶんの イラストを つかう', noArt.length === 0, noArt.join(' ') || `${keys.length}まい OK`);
+  // おためしパックの 中身（みならい・第1弾・第2弾）の レジェンドは ぜんぶ イラスト つき（4だんめ 14まい ＋ おためしレジェンドの 本編 8まい）
+  const poolL = trialPack().ids.filter((id) => BY_ID[id].rar === 'L'), poolMiss = poolL.filter((id) => !CARD_ART[id]);
+  check('イラストの 表：おためしパックの 中身の レジェンドは ぜんぶ イラスト つき', poolMiss.length === 0 && poolL.length === 22, `${poolL.length}まい・たりない：${poolMiss.join(' ') || 'なし'}`);
   // 番外編（FGO・スターレイル・ゼンゼロ・まほよ）の レジェンドは ぜんぶ イラスト つき（2だんめ 45まい・3だんめ 15まい）
   const exL = Object.values(BY_ID).filter((d) => d.rar === 'L' && /^(FG|SR|ZZ|MY)\d/.test(d.id)), exMiss = exL.filter((d) => !CARD_ART[d.id]).map((d) => d.id);
-  check('イラストの 表：番外編の レジェンドは ぜんぶ イラスト つき', exMiss.length === 0 && exL.length === 72 && keys.length === 80, `番外編 ${exL.length}まい・表 ${keys.length}まい・たりない：${exMiss.join(' ') || 'なし'}`);
+  check('イラストの 表：番外編の レジェンドは ぜんぶ イラスト つき', exMiss.length === 0 && exL.length === 72 && keys.length === 94, `番外編 ${exL.length}まい・表 ${keys.length}まい・たりない：${exMiss.join(' ') || 'なし'}`);
   const others = Object.values(BY_ID).filter((d) => !CARD_ART[d.id]), changed = others.filter((d) => { const h = fullCard(d); return /has-img|<img/.test(h) || !/<div class="fc-art">/.test(h); });
   check('イラストの ない カード（のこり ぜんぶ）は 今までどおり 色の マーク', changed.length === 0 && others.length > 100, `${others.length}まい・かわった：${changed.map((d) => d.id).join(' ') || 'なし'}`);
 }
