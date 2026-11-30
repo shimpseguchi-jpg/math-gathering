@@ -349,5 +349,38 @@ check('パック＆バトル：まほよパックが ショップに ある（10
   check('リン（ゼンゼロ 第2弾が 中心）：ブレイクカウンターが たまる・属性異常が つく', R.ex_rin.hit[0] >= 15 && R.ex_rin.hit[1] >= 15, show);
   check('きめわざと ピンチの セリフが たたかいの 中で 出る（8人とも）', Object.values(R).every((r) => r.sig >= 3 && r.low >= 1), show);
 }
+// ---- 「つよい」版（2026-11-30）：3回 かつと えらべる・とくせい・デッキの 入れかえ・つよい プール・＋80P（ボス ＋150P）----
+{
+  const P = await import('../js/data/packbattle.js');
+  const { ANTE_POOLS_STRONG, ANTE_POOLS, STRONG_SWAPS } = await import('../js/data/antepools.js');
+  const { fight } = await import('../js/engine/run.js');
+  const keys = Object.keys(ANTE_POOLS);
+  const shape = (ids) => ids.map((id) => BY_ID[id]?.rar).join('');
+  check('つよい版の プール：39人 ぜんいん C6・U7・R3・L2（18しゅるい・かさなり なし・パックに ある カード）', keys.every((k) => { const ids = ANTE_POOLS_STRONG[k]; return ids && shape(ids) === 'CCCCCCUUUUUUURRRLL' && new Set(ids).size === 18 && ids.every((id) => !BY_ID[id].noPack); }));
+  check('つよい版の プール：レジェンドの 1まいめは ふつうと おなじ かんばん', keys.every((k) => ANTE_POOLS_STRONG[k][16] === ANTE_POOLS[k][17]));
+  check('つよい版の とくせい：39人 ぜんいん（ctr か tok。ライフは ふやさない）', keys.every((k) => ['ctr', 'tok'].includes(P.PB_PASSIVE[k]?.kind) && !/ライフ ＋/.test(P.PB_PASSIVE[k].text)));
+  const f1 = P.foesOf(0, 1)[0], b = { [f1.key]: 2 };
+  check('つよい版は 3回 かつと えらべる（2回では だめ・むげんの たたかいは だめ）', !P.strongOk(b, f1) && P.strongOk({ [f1.key]: 3 }, f1) && !P.strongOk({ endless: 9 }, { ...P.endlessAt(0, 1), key: 'endless' }));
+  const bossF = P.foesOf(5, 1)[4];
+  check('つよい版の ごほうび：＋80P（ボス ＋150P）。ふつうは ＋50P（ボス ＋100P）', P.battleGain(P.strongFoe(f1)).base === 80 && P.battleGain(P.strongFoe(bossF)).base === 150 && P.battleGain(f1).base === 50 && P.battleGain(bossF).base === 100);
+  check('つよい版の アンティは つよい プールから', P.antePool(P.strongFoe(f1)).every((d) => ANTE_POOLS_STRONG.kh1.includes(d.id)) && P.antePool(P.strongFoe(f1)).length === 18);
+  const sw = Object.entries(STRONG_SWAPS);
+  check('つよい版の デッキ：デッキで たたかう 21人（ステージ 1・ギルド・番外編）に 入れかえが ある（1〜3くみ）。入れかえても まい数は おなじ・ぬく カードは もとの デッキに ある', sw.length === 21 && sw.every(([k, v]) => v.length >= 1 && v.length <= 3 && v.every(([o, i]) => BY_ID[o] && BY_ID[i])));
+  // とくせいが うごく（AI どうし）・ライフは ふえない
+  const deck = P.PB_STARTER.cards.map((id) => BY_ID[id]);
+  let fired = 0, tried = 0;
+  for (let si = 0; si < 7; si++) for (const f of P.foesOf(si, 1)) {
+    const sf = P.strongFoe(f), s = await fight(deck, null, { floor: P.pbFloor(sf), diff: sf.diff, seed: 3, buff: sf.buff, life: 60, maxTurns: 8 });
+    if ((s.E.pbPassive || 0) >= 1) fired++;
+    if ((s.E.pbTurns || 0) >= 1) tried++;
+  }
+  check('つよい版の とくせいが あいての ターンの はじめに うごく（ステージ 1〜7 の ぜんいんで ためす。クリーチャーが いない ときの ＋1/＋1カウンター だけ なにも しない）', tried === 38 && fired >= 36, `${fired} / ${tried}`);
+}
+// ---- 顔グラ（2026-11-30）：39まい ぜんぶ 96×96 の PNG で、色の プロファイル（iCCP）が ない（Android の 一部で こわれた 画像に なった）----
+{
+  const { PB_FACES } = await import('../js/data/pbfaces.js');
+  const info = Object.entries(PB_FACES).map(([k, v]) => { const b = Buffer.from(v.split(',')[1], 'base64'), ch = []; for (let i = 8; i < b.length;) { const n = b.readUInt32BE(i); ch.push(b.toString('ascii', i + 4, i + 8)); i += 12 + n; } return { k, w: b.readUInt32BE(16), h: b.readUInt32BE(20), ch }; });
+  check('顔グラ：39まい・96×96・iCCP なし（IHDR・PLTE・IDAT・IEND だけ）', info.length === 39 && info.every((x) => x.w === 96 && x.h === 96 && !x.ch.includes('iCCP') && x.ch.every((c) => ['IHDR', 'PLTE', 'tRNS', 'IDAT', 'IEND'].includes(c))), JSON.stringify(info.filter((x) => x.ch.includes('iCCP')).map((x) => x.k)));
+}
 console.log(fails ? `FAILED: ${fails} / ${n}` : `ALL OK（${n}）`);
 process.exit(fails ? 1 : 0);

@@ -1943,3 +1943,33 @@ body[data-mat]:not([data-mat="plain"]):has(.battle) .zone { backdrop-filter: blu
   .pb-pool-btn b svg, .pb-pool-btn b img { width: 16px; height: 16px; }
   .pb-pool-btn small { font-size: 12px; }
 }
+/* ---- カットイン（イラストの ある カードが 場に 出た とき。2026-11-30） ---- */
+.cutin { position: fixed; inset: 0; z-index: 400; display: grid; place-items: center; background: rgba(0, 0, 0, 0.35); cursor: pointer; }
+.cutin .ci-band { position: relative; display: flex; align-items: center; gap: 12px; width: 100%; height: min(34vh, 260px); padding: 0 4vw; box-sizing: border-box; overflow: hidden; }
+.cutin.own .ci-band { background: linear-gradient(100deg, #fff4b0, #f8d038 40%, #ffb000); box-shadow: 0 0 0 4px #fff8d0, 0 0 40px rgba(255, 208, 56, 0.9); color: #3a2000; }
+.cutin.foe .ci-band { background: linear-gradient(100deg, #2a0030, #7a0c2e 45%, #3a0a5a); box-shadow: 0 0 0 4px #b0174a, 0 0 40px rgba(160, 20, 80, 0.85); color: #ffe0ec; flex-direction: row-reverse; }
+.cutin .ci-art { height: 100%; aspect-ratio: 4 / 3; max-width: 55%; overflow: hidden; flex: none; }
+.cutin .ci-art img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.cutin.foe .ci-art img { transform: scaleX(-1); }
+.cutin .ci-name { flex: 1; min-width: 0; margin: 0; font-weight: 900; font-size: clamp(16px, 4.6vw, 38px); line-height: 1.3; display: flex; flex-direction: column; text-shadow: 0 2px 0 rgba(0, 0, 0, 0.2); }
+.cutin .ci-name small { font-size: 0.45em; opacity: 0.85; }
+.cutin.move.own .ci-band { animation: ci-in-l 1.2s ease-out both; }
+.cutin.move.foe .ci-band { animation: ci-in-r 1.2s ease-out both; }
+@keyframes ci-in-l { 0% { transform: translateX(-110%); } 22%, 80% { transform: translateX(0); } 100% { transform: translateX(110%); } }
+@keyframes ci-in-r { 0% { transform: translateX(110%); } 22%, 80% { transform: translateX(0); } 100% { transform: translateX(-110%); } }
+.cutin.still .ci-band { animation: ci-fade 1.2s ease both; }
+@keyframes ci-fade { 0% { opacity: 0; } 20%, 80% { opacity: 1; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .cutin .ci-band { animation: ci-fade 1.2s ease both !important; } }
+/* たたかいの カードの くわしく：イラスト（バインダーと おなじ 4：3） */
+.detail-art { margin: 6px 0 8px; border-radius: 10px; overflow: hidden; aspect-ratio: 4 / 3; }
+.detail-art img { width: 100%; height: 100%; object-fit: cover; display: block; }
+/* ---- 「つよい」版（3回 かつと えらべる。2026-11-30） ---- */
+.pb-foe-row:has(.pb-mode) { flex-wrap: wrap; }
+.pb-mode { display: flex; flex: 1 1 100%; gap: 0; margin: 2px 0 0; }
+.pb-mode button { flex: 1; min-height: 40px; border: 2px solid #8a6bd6; background: #1b1438; color: #d8ccff; font: inherit; font-weight: 800; cursor: pointer; }
+.pb-mode button:first-child { border-radius: 10px 0 0 10px; } .pb-mode button:last-child { border-radius: 0 10px 10px 0; }
+.pb-mode button.on { background: #6a3fd6; color: #fff; }
+.pb-mode button[data-mode="s"].on { background: linear-gradient(135deg, #b0174a, #5a0c8a); border-color: #ff6b9a; color: #fff; }
+.pb-char.strong { box-shadow: inset 0 0 0 3px #ff6b9a; }
+.pb-strong-note { color: #ff9ec0; font-weight: 700; }
+.pb-pool-btn.strong { border-color: #ff6b9a; }

@@ -8,7 +8,7 @@ import { BY_ID, BASICS } from '../data/cards.js';
 import { CATS, QUIZ_SECONDS } from '../data/quiz.js';
 import {
   PB, PB_NAME, PB_STAGES, PB_STARTER, PB_TREE, quizGain, battleGain, deckProblems,
-  foesOf, foeFloor, towerFloor, guildFloor, topStage, endlessAt, PB_SIG, PB_PAL, SIG_COPIES, PB_MAIN, ghostDeck, antePick, antePool, capOf, deckMaxOf, packsFor, migrateProgress,
+  foesOf, pbFloor, strongOk, strongFoe, PB_PASSIVE, topStage, endlessAt, PB_SIG, PB_PAL, SIG_COPIES, PB_MAIN, ghostDeck, antePick, antePool, capOf, deckMaxOf, packsFor, migrateProgress,
   PB_UNLOCK, packOpen, unlockWins, unlockStage,
 } from '../data/packbattle.js';
 import { HARD_TIERS, hardSession } from '../data/quiz2.js';
@@ -469,6 +469,9 @@ function build(deck) {
 // ---- ④ バトル：ステージの 中の あいてを えらんで たたかう。ぜんいんを PB.need 回ずつ たおすと つぎの ステージが ひらく ----
 let VIEW = null; // 見て いる ステージ（PB_STAGES.length ＝ むげんの たたかい）
 let SWIPED = 0; // さいごに スワイプした とき（すぐ あとの タップを むしする）
+// 「つよい」版を えらんで いる あいて（キー → 1）。3回 かつと えらべる（2026-11-30）
+const MODE = new Map();
+const withMode = (f) => (f && strongOk(S.beat, f) && MODE.get(f.key) ? strongFoe(f) : f);
 const sigN = (f) => (f.boss ? SIG_COPIES.boss : SIG_COPIES.foe) + (f.plus || 0);
 // デッキで たたかう あいての こうげきの くせ（enemies.js の pvp の style）
 const AI_WORD = { rush: 'こうげきできる 子は ぜんぶ こうげき', guard: '数で かって いる ときだけ こうげき', '': 'ようすを 見て こうげき' };
@@ -480,18 +483,22 @@ function arena() {
   VIEW = Math.max(0, Math.min(pages - 1, VIEW));
   const endless = VIEW >= N, locked = !endless && VIEW > t, done = !endless && VIEW < t;
   const stars = (n) => `${'★'.repeat(Math.min(n, PB.need))}${'☆'.repeat(Math.max(0, PB.need - n))}${n > PB.need ? `（${n}回）` : ''}`;
-  const foeRow = (f) => {
+  const foeRow = (f0) => {
+    const f = withMode(f0), can = strongOk(S.beat, f0);
     const n = beatOf(f), c = f.char, place = foePlace(f);
-    const face = PB_FACES[f.kihon ? c.id : f.floorId]; // 顔グラ（この 画面 だけ。ない あいては いままで どおり ばんごう）
-    return `<li class="pb-foe-row"><button type="button" class="st-ep pb-char ${locked ? 'lock' : n >= PB.need ? 'done' : 'open'}" data-foe="${esc(f.key)}" ${ok && !locked ? '' : 'disabled'}>
-    <b>${face ? `<img class="pb-face" src="${face}" alt="" width="96" height="96">` : f.k + 1}</b><span><i class="st-title">${ruby(c.who)}${f.boss ? '<em class="pb-boss">ボス</em>' : ''}</i>
+    // 顔グラ（この 画面 だけ。ない あいては いままで どおり ばんごう）。よみこめない とき（onerror）も ばんごうに もどす（こわれた 画像の しるしを 出さない。2026-11-30）
+    const face = PB_FACES[f.kihon ? c.id : f.floorId];
+    return `<li class="pb-foe-row ${f.strong ? 'strong' : ''}"><button type="button" class="st-ep pb-char ${locked ? 'lock' : n >= PB.need ? 'done' : 'open'} ${f.strong ? 'strong' : ''}" data-foe="${esc(f.key)}" ${ok && !locked ? '' : 'disabled'}>
+    <b>${face ? `<img class="pb-face" src="${face}" alt="" width="96" height="96" data-n="${f.k + 1}" onerror="this.replaceWith(document.createTextNode(this.dataset.n))">` : f.k + 1}</b><span><i class="st-title">${ruby(c.who)}${f.boss ? '<em class="pb-boss">ボス</em>' : ''}</i>
       <small class="pb-line">${ruby(`「${c.line}」`)}</small>
       <small class="pb-kind">${pips([...c.cols])}<span>${ruby(`${c.theme}・${c.style}${place ? `（${place}）` : ''}`)}</span></small>
       ${f.kihon ? '' : `<small class="pb-sig">${ruby(f.ghost
     ? `じぶんの デッキ（カード ${ghostDeck(f).ids.length}まい${ghostDeck(f).ids.length < 20 ? ' ＋ きほんカード' : ''}）で たたかう。${AI_WORD[ghostDeck(f).ai]}。きまり：${ghostDeck(f).rule}`
     : `きめわざ「${PB_SIG[f.floorId].def.name}」×${sigN(f)}：${PB_SIG[f.floorId].text}。なかま「${PB_PAL[f.floorId].def.name}」×${sigN(f)}：${PB_PAL[f.floorId].text}${f.buff ? '。ボスは 本気（ほんき）：クリーチャー ＋1/＋1' : ''}${f.lifeBonus ? `。てごわいので きみの ライフ ＋${f.lifeBonus}` : ''}`)}</small>`}
-      <small>かった 回数 ${stars(n)}　＋${battleGain(f).base}P</small></span>
-    <em>${locked ? 'まだ' : n >= PB.need ? 'クリア' : `あと ${PB.need - n}回`}</em></button>${poolBtn(f)}</li>`;
+      ${f.strong ? `<small class="pb-strong-note">${ruby(`つよい：デッキが つよく なり、${PB_PASSIVE[anteKeyOf(f)].text}（ライフは おなじ）`)}</small>` : ''}
+      <small>かった 回数 ${stars(n)}${S.strongWins?.[f.key] ? `（つよい ${S.strongWins[f.key]}回）` : ''}　＋${battleGain(f).base}P</small></span>
+    <em>${locked ? 'まだ' : f.strong ? 'つよい' : n >= PB.need ? 'クリア' : `あと ${PB.need - n}回`}</em></button>${poolBtn(f)}
+    ${can ? `<div class="pb-mode" role="group" aria-label="むずかしさ"><button type="button" class="${f.strong ? '' : 'on'}" data-mode="n" data-key="${esc(f.key)}" aria-pressed="${!f.strong}">ふつう</button><button type="button" class="${f.strong ? 'on' : ''}" data-mode="s" data-key="${esc(f.key)}" aria-pressed="${!!f.strong}">つよい</button></div>` : ''}</li>`;
   };
   const E = endless ? endlessAt(S.endless, S.seed) : null;
   const left = endless || locked ? 0 : stageLeft(VIEW);
@@ -537,13 +544,14 @@ function arena() {
     if (b.dataset.go === 'deck') return deckList();
     if (b.dataset.step) return step(+b.dataset.step);
     if (b.dataset.stage != null) { VIEW = +b.dataset.stage; return arena(); }
-    if (b.dataset.pool) return poolSheet(b.dataset.pool === 'endless' ? endlessAt(S.endless, S.seed) : foesOf(VIEW, S.seed).find((f) => f.key === b.dataset.pool));
-    if (b.dataset.foe) return fight(b.dataset.foe === 'endless' ? endlessAt(S.endless, S.seed) : foesOf(VIEW, S.seed).find((f) => f.key === b.dataset.foe));
+    if (b.dataset.mode) { if (b.dataset.mode === 's') MODE.set(b.dataset.key, 1); else MODE.delete(b.dataset.key); return arena(); }
+    if (b.dataset.pool) return poolSheet(b.dataset.pool === 'endless' ? endlessAt(S.endless, S.seed) : withMode(foesOf(VIEW, S.seed).find((f) => f.key === b.dataset.pool)));
+    if (b.dataset.foe) return fight(b.dataset.foe === 'endless' ? endlessAt(S.endless, S.seed) : withMode(foesOf(VIEW, S.seed).find((f) => f.key === b.dataset.foe)));
   };
 }
 // ---- 報酬プール（2026-11-30）：たたかう まえに、その あいてに かつと もらえる かもしれない 18しゅるいを レアどごとに 見る ----
 // レジェンドは 目立たせる。どの カードにも いま もって いる まい数（4まい もって いたら「＋20P に かわる」）
-const poolBtn = (f) => `<button type="button" class="pb-pool-btn" data-pool="${esc(f.key)}" aria-label="${esc(f.char.who)}の ほうしゅう"><b>${ICON.zukan}</b><small>ほうしゅう</small></button>`;
+const poolBtn = (f) => `<button type="button" class="pb-pool-btn ${f.strong ? 'strong' : ''}" data-pool="${esc(f.key)}" aria-label="${esc(f.char.who)}の ほうしゅう"><b>${ICON.zukan}</b><small>ほうしゅう</small></button>`;
 const RAR_ORDER = [['L', 'レジェンド'], ['R', 'レア'], ['U', 'アンコモン'], ['C', 'コモン']];
 async function poolSheet(f) {
   if (!f) return;
@@ -551,7 +559,7 @@ async function poolSheet(f) {
   const cell = (d) => { const n = own(d.id), full = n >= MAX_COPY; return `<div class="pp-card ${d.rar === 'L' ? 'legend' : ''} ${n ? 'have' : 'none'}" data-pp="${esc(d.id)}">${cardFace(d)}<b class="pp-n ${full ? 'full' : ''}">${full ? `${MAX_COPY}まい` : `×${n}`}</b></div>`; };
   const body = RAR_ORDER.map(([r, label]) => { const xs = pool.filter((d) => d.rar === r); return xs.length ? `<section class="pp-sec pp-${r}"><h4>${label}<small>${xs.length}しゅるい</small></h4><div class="pp-grid">${xs.map(cell).join('')}</div></section>` : ''; }).join('');
   await sheet(`<p class="pp-note">${(`かつと この ${pool.length}しゅるいの どれか 1まい（どれも おなじ 出やすさ）。${MAX_COPY}まい もって いる カードが 出たら ＋${PB.anteDupe}P に かわる。カードの 下の 数は いま もって いる まい数。`)}</p><div class="pp-pool" data-foe="${esc(anteKeyOf(f))}">${body}</div>`,
-    [{ label: 'とじる', value: 0, kind: 'primary' }], { title: `${ruby(f.char.who)}の ほうしゅう`, cls: 'pp-sheet' });
+    [{ label: 'とじる', value: 0, kind: 'primary' }], { title: `${ruby(f.char.who)}${f.strong ? '（つよい）' : ''}の ほうしゅう`, cls: `pp-sheet ${f.strong ? 'pp-strong' : ''}` });
 }
 const anteKeyOf = (f) => (f.kihon ? f.kihon.id : f.floorId);
 // アンティ：かって もらった カードを 大きく 見せる（くらい 画面の まんなかに カード、下の まどに「〇〇を てに いれた！」）
@@ -561,13 +569,14 @@ const anteShow = (d, dupe) => sheet(`<div class="ante-card ${d.rar === 'L' ? 'le
   [{ label: 'つぎへ', value: 1, kind: 'primary' }], { title: 'アンティ：かって もらった カード', cls: 'ante', dismiss: false });
 function fight(f) {
   if (!f || deckInfo().problems.length) return arena();
-  const label = f.endless != null ? `むげん ${f.endless + 1}：${foeName(f)}` : `ステージ ${f.si + 1}：${foeName(f)}`;
+  const label = f.endless != null ? `むげん ${f.endless + 1}：${foeName(f)}` : `ステージ ${f.si + 1}：${foeName(f)}${f.strong ? '（つよい）' : ''}`;
   startBattle({
-    deck: playDeck(), floor: f.kihon ? foeFloor(f) : f.ghost ? guildFloor(f) : towerFloor(f), diff: f.diff, floorName: label, buff: f.buff,
+    deck: playDeck(), floor: pbFloor(f), diff: f.diff, floorName: label, buff: f.buff,
     life: f.lifeBonus ? 20 + f.lifeBonus : null, // とくに むずかしい あいて：ライフを 多く して はじめる
     extraNote: [f.buff ? `${f.lap ? `${f.lap}しゅうめ：` : 'ボスは 本気（ほんき）：'}てきの クリーチャーは ＋${f.buff}/＋${f.buff}` : '', f.lifeBonus ? `てごわい あいて なので、きみの ライフは ${20 + f.lifeBonus}から` : '',
       PB_SIG[f.floorId] && !f.kihon && !f.ghost ? `きめわざ「${PB_SIG[f.floorId].def.name}」：${PB_SIG[f.floorId].text}` : '',
-      PB_PAL[f.floorId] && !f.kihon && !f.ghost ? `なかま「${PB_PAL[f.floorId].def.name}」：${PB_PAL[f.floorId].text}` : ''].filter(Boolean).join('。'),
+      PB_PAL[f.floorId] && !f.kihon && !f.ghost ? `なかま「${PB_PAL[f.floorId].def.name}」：${PB_PAL[f.floorId].text}` : '',
+      f.strong ? `つよい あいて：デッキが つよく なって いる。${PB_PASSIVE[anteKeyOf(f)].text}` : ''].filter(Boolean).join('。'),
     quit: { label: 'ホームへ もどる', note: 'たたかいを やめて もどる？ ポイントと カードは そのまま。この てきには また いどめるよ。', go: home },
     onEnd: async (r) => {
       S = load();
@@ -582,6 +591,7 @@ function fight(f) {
       const opened = !S.open && tutorialOk() && S.active === STARTER_ID; // きそデッキで 1たい たおした：ショップと デッキが あく
       S.wins++; S.pts += g.total; S.earned += g.total; S.lost = 0; S.gp += PB.gpWin; if (opened) S.open = 1;
       if (f.endless != null) S.endless++; else S.beat[f.key] = beatOf(f) + 1;
+      if (f.strong) S.strongWins = { ...(S.strongWins || {}), [f.key]: (S.strongWins?.[f.key] || 0) + 1 }; // 「つよい」版に かった 回数（かった 回数・パックの ひらきは ふつうと おなじ S.beat にも 入る）
       // アンティ：あいての ステージの カードを 1まい。もう 4まい もって いたら ポイントに
       const card = antePick(f, Math.random), dupe = own(card.id) >= MAX_COPY;
       if (dupe) { S.pts += PB.anteDupe; S.earned += PB.anteDupe; } else { S.cards[card.id] = own(card.id) + 1; S.fresh = 1; }
@@ -591,7 +601,7 @@ function fight(f) {
       save();
       if (!SOLO && !dupe) zukanPack([card]);
       await sheet(`<p><b>${ruby(foeName(f))}</b>を たおした！</p>
-        <p class="what">${f.boss ? 'ボスを たおした' : 'かった'} ＋${g.base}P${g.exact ? `　ぴったり ${Math.min(PB.exactMax, r.exact)}回 ＋${g.exact}P` : ''}</p>
+        <p class="what">${f.strong ? 'つよい あいてに ' : ''}${f.boss ? 'ボスを たおした' : 'かった'} ＋${g.base}P${g.exact ? `　ぴったり ${Math.min(PB.exactMax, r.exact)}回 ＋${g.exact}P` : ''}</p>
         <p class="cs-math">${before}P ＋ ${g.total}P ＝ <b>${before + g.total}</b>P</p>
         <p class="what">せいちょうポイント ＋${PB.gpWin}${cleared ? `　ステージ クリア ＋${PB.gpStage * (now - was)}` : ''}（いま ${S.gp}）</p>`,
         [{ label: 'つぎへ', value: 1, kind: 'primary' }], { title: 'かった！', dismiss: false });

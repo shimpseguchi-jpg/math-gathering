@@ -1,4 +1,5 @@
 // 画面の部品：カードの見た目・ルビ・下から出るシート
+import { CARD_ART } from '../data/cardart.js'; // カードID → イラスト（単体版は まだ から。たたかいの くわしくに 出す）
 import { LORE } from '../data/lore.js';
 import { CARD_TEXT, ENEMY_TEXT, plainName } from '../data/texts.js';
 import { colorsOf, pt, basePT as rawPT, hasKw, isCreature, COLOR_JA, ANOM_JA } from '../engine/game.js';
@@ -276,6 +277,7 @@ function detailOne(def, o = {}) {
       <h2>${o.back ? `<small class="detail-back">${ruby('うら')}</small>` : ''}${ruby(i.name)}</h2>
       ${enemy || o.back ? '' : `<span class="cost big">${esc(costLabel(def))}</span>`}
     </div>
+    ${CARD_ART[def.id] ? `<div class="detail-art"><img src="${CARD_ART[def.id]}" alt="" draggable="false"></div>` : ''}
     ${enemy ? '' : colorRow(def)}
     <div class="detail-type">${richType(i.type)} ${pts}</div>
     <p class="detail-text">${richText(i.text) || '（とくべつなのうりょくはない）'}</p>

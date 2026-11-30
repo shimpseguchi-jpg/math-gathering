@@ -12,6 +12,7 @@ import { spOf, spMax } from '../data/set11.js';
 const spDots = (s) => { const n = Math.min(spOf(s), spMax(s)); return `<b>${n}</b> ${'●'.repeat(n)}${'○'.repeat(spMax(s) - n)}`; };
 import '../data/ravnica.js'; // ラヴニカの 塔の 階を FLOORS に 入れる
 import '../data/strixhaven.js'; // ストリクスヘイヴンの 塔の 階も
+import { cutIn, hasArt, cutClear } from './cutin.js';
 import { permFace, cardFace, detail, permState, loreHtml, speak as speak0, sheet as sheet0, esc, ruby, noRuby, info, pickMany as pickMany0, divideSheet as divideSheet0, numberSheet as numberSheet0, byColorCost, toast as toast0, COLOR_NAME } from './view.js';
 import { makeTutorial } from './tutorial.js';
 import { LORE } from '../data/lore.js';
@@ -94,7 +95,8 @@ const isSpell = (d) => d.types.includes('instant') || d.types.includes('sorcery'
 
 export function startBattle(o) {
   const floor = o.floor || FLOORS[o.floorId]();
-  B = { mode: 'main', phase: 1, combatDone: false, busy: false, onEnd: o.onEnd, quit: o.quit, floorName: o.floorName, sel: new Map(), atk: [], blocks: new Map(), blockMap: new Map(), seen: 0, lore: new Set() };
+  B = { mode: 'main', phase: 1, combatDone: false, busy: false, onEnd: o.onEnd, quit: o.quit, floorName: o.floorName, sel: new Map(), atk: [], blocks: new Map(), blockMap: new Map(), seen: 0, lore: new Set(), cutSeen: new Set() };
+  cutClear();
   B.s = newGame({ deck: o.deck, floor, diff: o.diff, seed: o.seed ?? Math.floor(Math.random() * 1e9), ai: humanAI(), log: true, emblem: o.emblem, bless: o.bless, buff: o.buff, cmd: o.cmd, cmdOpt: o.cmdOpt, life: o.life });
   // チュートリアル（o.tutorial：ボタンを しぼる）・ストーリーの コーチ（o.coach：ことばだけ。どの そうさも できる）
   if (o.tutorial || o.coach) B.tut = makeTutorial(o.coach, { lock: !o.coach || !!o.coachLock }); // coachLock：ストーリーでも 光って いる ところ だけ（1-2）
@@ -1573,6 +1575,12 @@ function render0() {
   if (B.left) return; // メニューへ もどった あと
   const s = B.s;
   if (s.aimQ?.length && !B.aiming && !s.over) { B.aiming = true; setTimeout(drainAim, 0); }
+  // イラストの ある カードが 場に 出た：カットイン（1バトルで おなじ がわの おなじ カードは 1回。リアルタイムの あいても あいての 色）
+  if (!B.tut) for (const side of ['P', 'E']) for (const p of s[side].bf) {
+    const foe = s.swapped ? side === 'P' : side === 'E'; // あいての ターンの とちゅう（場を 入れかえて いる）でも ほんとうの もちぬし
+    const k = `${foe ? 'E' : 'P'}:${p.def.id}`;
+    if (hasArt(p.def) && !B.cutSeen.has(k)) { B.cutSeen.add(k); cutIn(p.def, foe); }
+  }
   // キャラクターが 場に 出た：とくべつな ルールの てきは ポップアップ。「とき」が「出た」の キャラは ふきだし
   for (const p of [...s.P.bf, ...s.E.bf]) {
     const l = LORE[p.def.id];

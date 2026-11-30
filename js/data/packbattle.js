@@ -5,7 +5,7 @@ import { RAV_SLOTS, RAV_KIT } from './ravnica.js';
 import { PB_NEW, NEW_CHARS, NEW_SIG, NEW_PAL, PB_LINES, PB_LOW } from './pbfoes.js';
 import { fillDeck } from './kihon.js';
 import { POOL1 } from './pool1.js';
-import { ANTE_POOLS } from './antepools.js';
+import { ANTE_POOLS, ANTE_POOLS_STRONG, STRONG_SWAPS } from './antepools.js';
 import { SETS } from './cards.js';
 import { BY_ID } from './cards.js';
 import { seeded } from '../engine/rng.js';
@@ -21,6 +21,7 @@ export const PB = {
   pack: 100, // パック 1つ（8まい：コモン 4・アンコモン 3・レア 1。レジェンドは ときどき）
   win: 50, // てきを たおした
   boss: 100, // 段（だん）の さいごの てき（ボス）を たおした
+  winStrong: 80, bossStrong: 150, // 「つよい」版（3回 かつと ひらく。2026-11-30）に かった
   exact: 10, exactMax: 5, // ぴったり 1回ごと（1回の たたかいで 5回ぶんまで）
   minCards: 6, // デッキに いる カード（きほんカードは のぞく）。パック 2つで かならず とどく 数（AI の おまかせで 6〜12まい）
   deckBase: 3, deckMax: 5, // のこせる デッキの 数：はじめは 3こ。せいちょうの「デッキの わく」で 5こまで
@@ -53,7 +54,7 @@ export const PB_STARTER = {
 export const quizGain = (right, streak, tier = 0) => (right ? (PB.quizTier[tier] ?? PB.quiz) + (streak > 0 && streak % PB.streakEvery === 0 ? PB.streakBonus : 0) : 0);
 // たたかい：かった ときの ポイント { base, exact, total }。stage：あいて（boss なら ボスの ポイント）
 export function battleGain(stage, exact = 0) {
-  const base = stage.boss ? PB.boss : PB.win;
+  const base = stage.strong ? (stage.boss ? PB.bossStrong : PB.winStrong) : stage.boss ? PB.boss : PB.win;
   const ex = Math.min(PB.exactMax, Math.max(0, exact)) * PB.exact;
   return { base, exact: ex, total: base + ex };
 }
@@ -255,7 +256,8 @@ export const PB_EX = {
 // デッキで たたかう あいて（ギルドの リーダー・番外編の 挑戦者）の データ：{ ids（その むずかしさの デッキ）, life, ai, rule }
 export function ghostDeck(f) {
   const g = PB_GUILD[f.floorId], x = PB_EX[f.floorId], hard = f.diff === 'hard';
-  return g ? { ids: [...g.ids, ...(hard ? g.hard : [])], life: g.life[hard ? 1 : 0], ai: g.ai, rule: g.rule } : { ids: x.ids, life: x.life, ai: x.ai, rule: x.rule };
+  const D = g ? { ids: [...g.ids, ...(hard ? g.hard : [])], life: g.life[hard ? 1 : 0], ai: g.ai, rule: g.rule } : { ids: x.ids, life: x.life, ai: x.ai, rule: x.rule };
+  return f.strong ? { ...D, ids: strongIds(f, D.ids) } : D;
 }
 // ギルドの リーダー・番外編の 挑戦者の たたかう ばしょ。o.life・o.ids：しらべ用（ちょうせい）
 export function guildFloor(f, o = {}) {
@@ -292,7 +294,7 @@ export function towerFloor(f, o = {}) {
     for (let i = 0; i < n; i++) put(s, E, sigDef);
     if (!q) return;
     // なかま：ふつうの 手下の 小さい ほうから 入れかえる（swap）。入れかえる ものが なければ 足す
-    const plain = q.swap ? s.E.lib.filter((c) => isPlain(c.def)).sort((a, b) => a.def.pow + a.def.tou - b.def.pow - b.def.tou).slice(0, n) : [];
+    const plain = q.swap || f.strong ? s.E.lib.filter((c) => isPlain(c.def)).sort((a, b) => a.def.pow + a.def.tou - b.def.pow - b.def.tou).slice(0, n) : [];
     for (const c of plain) s.E.lib[s.E.lib.indexOf(c)] = E.card(q.def);
     for (let i = plain.length; i < n; i++) put(s, E, q.def);
   } };
@@ -314,7 +316,7 @@ export function towerFloor(f, o = {}) {
   return floor;
 }
 // ステージ 1 の あいての たたかう ばしょ（てきも デッキで たたかう）
-export const foeFloor = (f) => pvp({ deck: fillDeck(f.char.ids), name: f.char.who, life: f.char.life, first: 'P', style: f.char.ai });
+export const foeFloor = (f) => pvp({ deck: fillDeck(f.strong ? strongIds(f, f.char.ids) : f.char.ids), name: f.char.who, life: f.char.life, first: 'P', style: f.char.ai });
 // テーロスがわ（ステージ 2・3・6）は きまった 5人ずつ（2026-11-21。まえは 10人が 3つの ステージに くりかえし 出た）。ラヴニカ（4・5）は 2〜3人から セーブごとに えらぶ まま
 // ステージ 2 の ボスは たからの 山の ドラゴン（2026-11-22。さいごに ならぶ）。noBoss：ボスの いない ステージ（いまは ない）。id は セーブの かった 回数の なまえに つかう ので かえない（th-h は いまは「しゅうまつの しま」）
 // アンティ（かつと もらう 1まい）は あいてごとの 報酬プール（js/data/antepools.js。下の antePick）
@@ -394,11 +396,57 @@ export function endlessAt(n, seed = 1) {
   return { ...f, key: 'endless', endless: n, lap, buff: lap + (f.buff || 0) };
 }
 
+// ---- 「つよい」版（2026-11-30）：その あいてに PB.need 回 かつと えらべる。ステージ 1〜7 の ぜんいん（むげんの たたかいは ふつう だけ）
+// ライフは ふやさない・かいふく しない。① デッキを つよく：デッキで たたかう あいては よわい カードを テーマの つよい カードと 入れかえ（STRONG_SWAPS。その カードは ぜんぶ）、
+//   とうの しくみで たたかう あいては きめわざと なかまを 1まいずつ 多く して、なかまを ふつうの 手下と 入れかえる ② あいて ごとの とくせい（PB_PASSIVE）を 1つ
+// かった 回数・パックの ひらきは ふつうと おなじ（S.beat の おなじ キー）。ごほうび：＋80P（ボス ＋150P）、プールは ANTE_POOLS_STRONG（コモン 6・アンコモン 7・レア 3・レジェンド 2）
+export const strongOk = (beat, f) => f.endless == null && (beat[f.key] || 0) >= PB.need;
+export const strongFoe = (f) => ({ ...f, strong: true, plus: (f.plus || 0) + (f.kihon || f.ghost ? 0 : 1) });
+export function strongIds(f, ids) {
+  const sw = new Map(STRONG_SWAPS[anteKey(f)] || []);
+  return ids.map((id) => sw.get(id) || id);
+}
+// とくせい：ctr ＝ ターンの はじめに、いちばん 小さい クリーチャー 1体に ＋1/＋1カウンター。tok ＝ ターンの はじめに トークンが 1体（3体まで）
+const ctr = { kind: 'ctr', text: 'ターンの はじめに、いちばん 小さい クリーチャー 1体に ＋1/＋1カウンター' };
+// tok の pal：こうげきの ない 階（ハイドラ など）でも なかまと して こうげきする
+const tok = (name, pow, tou, kw = []) => ({ kind: 'tok', def: KIT.ecr(name, pow, tou, [], kw, { attacks: true, pal: true, pbTok: true }), text: `ターンの はじめに ${name}（${pow}/${tou}${kw.includes('flying') ? ' 飛行（ひこう）' : ''}${kw.includes('haste') ? ' 速攻（そっこう）' : ''}）が 1体 出る（3体まで）` });
+export const PB_PASSIVE = {
+  kh1: tok('ゴブリンの こぶん', 1, 1, ['haste']), pb2: ctr, kh2: tok('そらの ことり', 1, 1, ['flying']), pb1: ctr, kh3: ctr,
+  hydra: tok('ぬまの ちびハイドラ', 2, 2), clock: ctr, horde: tok('ミノタウルスの へいし', 2, 1), factory: ctr, dragon: ctr,
+  slime: tok('ちびスライム', 1, 1), twins: ctr, xenagos: tok('おどる サテュロス', 2, 1, ['haste']), gorgon: ctr, erebos: ctr,
+  boros: tok('ボロスの へいし', 1, 1), selesnya: ctr, simic: ctr, izzet: tok('イゼットの ちびドラゴン', 1, 1, ['flying']), golgari: tok('ちかの 虫', 1, 1), azorius: ctr, rakdos: tok('ラクドスの デビル', 1, 1, ['haste']), orzhov: tok('せいどうの 霊', 1, 1, ['flying']), gruul: ctr, dimir: ctr, jace: ctr,
+  harisen: tok('ちびハリセン', 1, 1, ['haste']), kameron: tok('とげ甲羅の こガメ', 2, 2), konkon: ctr, rirara: tok('セイレーンの ことり', 1, 1, ['flying']), owaron: tok('ドラゴンの こども', 1, 1, ['flying']),
+  ex_touko: ctr, ex_fgo: tok('英霊の かげ', 1, 1, ['flying']), ex_hoshi: ctr, ex_kyuu: ctr, ex_akira: ctr, ex_rin: tok('ボンプ', 1, 1), ex_aoko: tok('使い魔（つかいま）', 1, 1), ex_alice: tok('プロイ', 1, 1),
+};
+export function strongPassive(s, E, P) {
+  if (!P || s.over) return;
+  s.E.pbTurns = (s.E.pbTurns || 0) + 1; // とくせいを ためした 回数（クリーチャーが いない ときの ctr は なにも しない）
+  if (P.kind === 'ctr') {
+    const cs = E.creatures(s, 'E'); if (!cs.length) return;
+    const v = (p) => (typeof p.def.pow === 'number' ? p.def.pow : 1) + (typeof p.def.tou === 'number' ? p.def.tou : 1) + (p.ctr || 0) * 2;
+    const t = [...cs].sort((a, b) => v(a) - v(b))[0];
+    E.addCounters(s, t, 1); E.L(s, `つよい あいて：${t.def.name}に ＋1/＋1カウンター`);
+  } else if (P.kind === 'tok' && E.creatures(s, 'E').filter((p) => p.def.pbTok).length < 3) {
+    E.token(s, 'E', P.def); E.L(s, `つよい あいて：${P.def.name}が 出た`);
+  }
+  s.E.pbPassive = (s.E.pbPassive || 0) + 1;
+}
+// 「つよい」版の たたかう ばしょ：あいての ターンの はじめに とくせい
+export function strongFloor(f, floor) {
+  const P = PB_PASSIVE[anteKey(f)];
+  return { ...floor, strong: true, async enemyTurn(s, E) { strongPassive(s, E, P); if (s.over) return; return floor.enemyTurn(s, E); } };
+}
+// あいての たたかう ばしょ（ふつう・つよい）
+export function pbFloor(f) {
+  const base = f.kihon ? foeFloor(f) : f.ghost ? guildFloor(f) : towerFloor(f);
+  return f.strong ? strongFloor(f, base) : base;
+}
+
 // ---- アンティ：かつと、その あいての 報酬プール（18しゅるい）から 1まい もらう（2026-11-30）----
 // プールは あいてごと（js/data/antepools.js。tools/gen_antepools.mjs の したがき）：コモン 10・アンコモン 5・レア 2・レジェンド 1。18しゅるいから どれも おなじ 出やすさ。
 // ステージ 1〜7・むげんの たたかいの ぜんいん。キーは あいての なまえ（ステージ 1 は kihon の id、ほかは floorId）
 export const anteKey = (foe) => (foe.kihon ? foe.kihon.id : foe.floorId);
-export const antePool = (foe) => (ANTE_POOLS[anteKey(foe)] || []).map((id) => BY_ID[id]).filter(Boolean);
+export const antePool = (foe) => ((foe.strong ? ANTE_POOLS_STRONG : ANTE_POOLS)[anteKey(foe)] || []).map((id) => BY_ID[id]).filter(Boolean);
 // → もらう カード。rng は 0〜1 の 数を かえす 関数
 export function antePick(foe, rng) {
   const pool = antePool(foe);

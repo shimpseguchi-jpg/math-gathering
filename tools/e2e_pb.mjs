@@ -695,6 +695,90 @@ if ((await state()).wins > exB0.wins) {
 }
 check(`ステージ 7 の ボス（有珠）に かつ：ボスの ポイント（＋${PB.boss}P いじょう）・かった 回数 1・アンティは 有珠の 報酬プール（「魔法使いの夜」の カード）から`, !!exWin && /ボスを たおした/.test(exWin.won) && exWin.pts >= PB.boss && exWin.beat === 1 && !!exWin.ante && (exWin.newIds.length === 0 || exWin.newIds.every((id) => /^MY\d\d$/.test(id) && POOLS.ex_alice.includes(id))), JSON.stringify(exWin || {}).slice(0, 300));
 await page.reload(); await page.click('[data-go=pb]');
+// ---- 「つよい」版（2026-11-30）：3回 かつと えらべる・とくせい・デッキの 入れかえ・つよい プール（C6/U7/R3/L2）・＋80P（ボス ＋150P）----
+{
+  const POOLS_S = await page.evaluate(async () => (await import('./js/data/antepools.js')).ANTE_POOLS_STRONG);
+  const NEED_S = await page.evaluate(async () => (await import('./js/data/antepools.js')).ANTE_NEED_STRONG);
+  const rar = (ids) => page.evaluate(async (ids) => { const { BY_ID } = await import('./js/data/cards.js'); return ids.map((id) => BY_ID[id]?.rar).join(''); }, ids);
+  let shapeOk = Object.keys(POOLS_S).length === 39 && NEED_S.C === 6 && NEED_S.U === 7 && NEED_S.R === 3 && NEED_S.L === 2;
+  for (const [k, ids] of Object.entries(POOLS_S)) { const r = await rar(ids); if (r !== 'CCCCCCUUUUUUURRRLL' || new Set(ids).size !== 18) { shapeOk = false; console.log('bad strong pool', k, r); } }
+  check('つよい版の プール：39人 ぜんいん コモン 6・アンコモン 7・レア 3・レジェンド 2（18しゅるい・かさなり なし）', shapeOk);
+  // まだ 1回 しか かって いない（有珠）：つよい は えらべない
+  await page.click('.pb-steps [data-go=battle]'); await page.click('.pb-dot[data-stage="6"]'); await page.waitForTimeout(200);
+  const m0 = { modes: await page.locator('.pb-mode').count() };
+  await page.click('[data-back]');
+  await edit("s.beat['ex:7'] = 3; s.beat['ex:6'] = 2;");
+  await page.click('.pb-steps [data-go=battle]'); await page.click('.pb-dot[data-stage="6"]'); await page.waitForTimeout(200);
+  const rowMode = (n) => page.locator('.pb-foe-row').nth(n).locator('.pb-mode').count();
+  const m1 = { alice: await rowMode(7), aoko: await rowMode(6), all: await page.locator('.pb-mode').count(), t0: (await page.locator('.pb-foe-row').nth(7).innerText()).replace(/\s+/g, ' ') };
+  await page.locator('.pb-foe-row').nth(7).locator('[data-mode="s"]').click(); await page.waitForTimeout(200);
+  const m2 = { t: (await page.locator('.pb-foe-row').nth(7).innerText()).replace(/\s+/g, ' '), strong: await page.locator('.pb-foe-row').nth(7).locator('.pb-char.strong').count() };
+  await shot('40_strong_row');
+  check('つよい版：3回 かつまでは「ふつう」だけ（2回の 青子・1回の 有珠には えらぶ ボタンが ない）。3回 かつと「ふつう／つよい」が えらべる。つよい を えらぶと とくせいの せつめいと ＋150P（ボス）', m0.modes === 0 && m1.alice === 1 && m1.aoko === 0 && m1.all === 1 && /＋100P/.test(m1.t0) && m2.strong === 1 && /＋150P/.test(m2.t) && /つよい：/.test(m2.t) && /プロイ/.test(m2.t), JSON.stringify({ m0, m1, m2 }));
+  // 戦う まえの ほうしゅう：つよい プール
+  await page.locator('.pb-foe-row').nth(7).locator('[data-pool]').click(); await page.waitForTimeout(300);
+  const ps = { title: await sheetTitle(), secs: await page.locator('#sheet .pp-sec').evaluateAll((xs) => xs.map((x) => `${x.querySelector('h4').childNodes[0].textContent.trim()}:${x.querySelectorAll('.pp-card').length}`).join(' ')), ids: await page.locator('#sheet .pp-card').evaluateAll((xs) => xs.map((x) => x.dataset.pp)) };
+  await shot('41_strong_pool');
+  await sheetClick('とじる');
+  check('つよい版：たたかう まえの「ほうしゅう」は つよい プール（レジェンド 2・レア 3・アンコモン 7・コモン 6）', /つよい/.test(ps.title) && ps.secs === 'レジェンド:2 レア:3 アンコモン:7 コモン:6' && ps.ids.length === 18 && ps.ids.every((id) => POOLS_S.ex_alice.includes(id)), JSON.stringify(ps));
+  // 「ふつう」に もどすと ふつうの プール
+  await page.locator('.pb-foe-row').nth(7).locator('[data-mode="n"]').click(); await page.waitForTimeout(150);
+  await page.locator('.pb-foe-row').nth(7).locator('[data-pool]').click(); await page.waitForTimeout(300);
+  const psN = await page.locator('#sheet .pp-card').count(); const tN = await sheetTitle(); await sheetClick('とじる');
+  check('つよい版：「ふつう」に もどすと ふつうの プール（18しゅるい：1/2/5/10）', psN === 18 && !/つよい/.test(tN), tN);
+  // つよい 有珠に かつ（あいてを よわく して）：＋150P・アンティは つよい プールから・かった 回数は ふつうと おなじ ところ（4回）・つよい 1回
+  await page.locator('.pb-foe-row').nth(7).locator('[data-mode="s"]').click(); await page.waitForTimeout(150);
+  await page.evaluate(async () => { const m = await import('./js/data/packbattle.js'); m.PB_EX.ex_alice.life = 1; m.PB_EX.ex_alice.ids.length = 0; });
+  const sB0 = await state(); let sWin = null;
+  for (let t = 0; t < 6 && (await state()).wins === sB0.wins; t++) {
+    if (t) { await sheetClick('ホームへ'); await page.click('.pb-steps [data-go=battle]'); await page.click('.pb-dot[data-stage="6"]'); await page.locator('.pb-foe-row').nth(7).locator('[data-mode="s"]').click(); }
+    await page.locator('.pb-foe-row').nth(7).locator('[data-foe]').click(); await page.waitForTimeout(500);
+    const goal = await page.locator('#sheet .sheet-body').innerText().catch(() => '');
+    if (!sWin) sWin = { goal: goal.replace(/\s+/g, ' ') };
+    await battle(false);
+  }
+  if ((await state()).wins > sB0.wins) {
+    const seen = await afterWin(), a1 = await state();
+    Object.assign(sWin, { won: seen.find((w) => /かった！/.test(w.title))?.text || '', pts: a1.pts - sB0.pts, beat: a1.beat['ex:7'], sw: a1.strongWins?.['ex:7'], newIds: Object.keys(a1.cards).filter((id) => (a1.cards[id] || 0) > (sB0.cards[id] || 0)), ante: seen.find((w) => /アンティ/.test(w.title))?.text || '' });
+  }
+  check('つよい版に かつ：ボスは ＋150P（ぴったりの ボーナスは べつ）・アンティは つよい プールから・かった 回数は ふつうと いっしょに ふえる（3 → 4）・つよい 1回。かちかたの まどに とくせい', !!sWin?.won && /つよい あいてに ボスを たおした ＋150P/.test(sWin.won) && sWin.pts >= 150 && sWin.pts < 150 + 60 && sWin.beat === 4 && sWin.sw === 1 && (sWin.newIds.length === 0 || sWin.newIds.every((id) => POOLS_S.ex_alice.includes(id))) && /つよい あいて：/.test(sWin.goal), JSON.stringify(sWin || {}).slice(0, 400));
+  await page.reload(); await page.click('[data-go=pb]');
+  // とくせいが うごく・デッキの 入れかえ（AI どうしで 1回 たたかって しらべる）
+  const pv = await page.evaluate(async () => {
+    const m = await import('./js/data/packbattle.js'), { fight } = await import('./js/engine/run.js'), { BY_ID } = await import('./js/data/cards.js'), { STRONG_SWAPS } = await import('./js/data/antepools.js');
+    const deck = m.PB_STARTER.cards.map((id) => BY_ID[id]);
+    const f = m.foesOf(0, 1)[0], sf = m.strongFoe(f); // ゴブリンの ガブ
+    const s = await fight(deck, null, { floor: m.pbFloor(sf), diff: sf.diff, seed: 7, maxTurns: 12 });
+    const s0 = await fight(deck, null, { floor: m.pbFloor(f), diff: f.diff, seed: 7, maxTurns: 12 });
+    const ids = m.strongIds(sf, f.char.ids), sw = STRONG_SWAPS.kh1;
+    // とうの あいて（ハイドラ）：きめわざと なかまが 1まいずつ 多い
+    const h = m.foesOf(1, 1)[0], hs = m.strongFoe(h);
+    return { passive: s.E.pbPassive || 0, logs: s.logs.filter((l) => /つよい あいて：/.test(l)).length, toks: [...s.E.bf, ...s.E.gy].filter((p) => p.def.pbTok).length, normalPassive: s0.E.pbPassive || 0,
+      swapped: sw.every(([o, i]) => !ids.includes(o) && ids.includes(i)) && ids.length === f.char.ids.length, plus: [h.plus || 0, hs.plus], life: [s.E.life0 ?? null] };
+  });
+  check('つよい版の とくせい：あいての ターンの はじめに うごく（ガブ：ゴブリンの こぶんが 出る）。ふつうでは うごかない。デッキの よわい カードが テーマの カードに 入れかわる（まい数は おなじ）。とうの あいては きめわざと なかまが 1まいずつ 多い', pv.passive >= 1 && pv.toks >= 1 && pv.normalPassive === 0 && pv.swapped && pv.plus[1] === pv.plus[0] + 1, JSON.stringify(pv));
+}
+
+// ---- 顔グラ（2026-11-30）：どの ステージの どの あいても 顔グラが よみこめる（naturalWidth 96）。よみこめない ときは ばんごうに もどる ----
+{
+  await page.click('.pb-steps [data-go=battle]');
+  const faces = [];
+  for (let si = 0; si < 7; si++) {
+    await page.click(`.pb-dot[data-stage="${si}"]`); await page.waitForTimeout(200);
+    await page.waitForFunction(() => [...document.querySelectorAll('img.pb-face')].every((i) => i.complete), null, { timeout: 5000 }).catch(() => {});
+    faces.push(...await page.evaluate((si) => [...document.querySelectorAll('.pb-foe-row')].map((r) => { const im = r.querySelector('img.pb-face'); return { si: si + 1, img: !!im, w: im?.naturalWidth || 0, h: im?.naturalHeight || 0 }; }), si));
+  }
+  const all = await page.evaluate(async () => { const { PB_FACES } = await import('./js/data/pbfaces.js'); const r = []; for (const [k, v] of Object.entries(PB_FACES)) { const im = new Image(); im.src = v; try { await im.decode(); } catch { /* */ } r.push([k, im.naturalWidth, im.naturalHeight]); } return r; });
+  check('顔グラ：ステージ 1〜7 の あいての 画面で、どの あいても 顔グラが よみこめる（96×96）', faces.length === 38 && faces.every((f) => f.img && f.w === 96 && f.h === 96), JSON.stringify(faces.filter((f) => !(f.img && f.w === 96))));
+  check('顔グラ：39まい ぜんぶ（ラヴニカの えらばれかた ちがいも）よみこめる（96×96）', all.length === 39 && all.every(([, w, h]) => w === 96 && h === 96), JSON.stringify(all.filter(([, w]) => w !== 96)));
+  // よみこめない 画像（こわれた データ）：こわれた 画像の しるしを 出さず、まえの ばんごうに もどる
+  await page.click('.pb-dot[data-stage="0"]'); await page.waitForTimeout(200);
+  await page.evaluate(() => { const im = document.querySelector('.pb-foe-row img.pb-face'); im.src = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGAAAABgCAMAAADVRocKAAAA'; });
+  await page.waitForTimeout(500);
+  const fb = await page.evaluate(() => { const b = document.querySelector('.pb-foe-row .pb-char > b'); return { img: !!b.querySelector('img'), text: b.textContent.trim(), broken: [...document.querySelectorAll('img.pb-face')].filter((i) => i.complete && !i.naturalWidth).length }; });
+  check('顔グラ：よみこめない ときは ばんごう（1）に もどる（こわれた 画像の しるしは 出ない）', !fb.img && fb.text === '1' && fb.broken === 0, JSON.stringify(fb));
+  await page.click('[data-back]');
+}
 
 // ---- パックの ひらきかた（v7 → v8）：まえの セーブの うつしかえ ----
 // 「パック」の 枝を 2つ とって いた・第5弾と まほよの カードを もって いる・みならい（きそデッキ）の わらの 魔女 C18（第3弾の カードでも ある）は かぞえない
@@ -797,6 +881,70 @@ const startMy = async (hand, mine, foes) => { await page.reload(); await page.wa
 }, [hand, mine, foes]); };
 const mp = () => page.evaluate(() => { const s = window.__s, a = s.P.bf.find((p) => p.def.id === 'MY01'); return { mp: a?.mp || 0, life: s.E.life, foes: s.E.bf.map((p) => `${p.def.name}:${p.dmg}`).join(), q: s.aimQ?.length || 0, hand: s.P.hand.length }; });
 const pickSheet = async (label) => { await page.locator('#sheet:not([hidden]) .pick-list').waitFor({ timeout: 5000 }); const t = (await page.locator('#sheet .sheet-title').innerText()).replace(/\s+/g, ' '); await page.locator('#sheet .pick', { hasText: label }).first().click(); await page.click('#sheet [data-ok]'); await page.waitForTimeout(250); return t; };
+// ---- カットイン（イラストの ある カードが 場に 出た とき。2026-11-30）----
+// 単体版（この ブランチ）は イラストが まだ ない（js/data/cardart.js が から）：カットインが 出ない ことだけ しらべる
+const ART_N = await page.evaluate(async () => Object.keys((await import('./js/data/cardart.js')).CARD_ART).length);
+if (ART_N) {
+  const startCut = async (mine, foes, hand = []) => { await page.reload(); await page.waitForTimeout(900); return page.evaluate(async ([mine, foes, hand]) => {
+    window.__cutLog = [];
+    const b = await import('./js/ui/battle.js'), { BY_ID, BASICS } = await import('./js/data/cards.js'), { pvp } = await import('./js/data/enemies.js');
+    b.startBattle({ deck: Array(20).fill(BASICS.G), floor: pvp({ deck: Array(20).fill(BASICS.C), first: 'P', life: 20, name: 'テスト' }), diff: 'easy', floorName: 'カットインの テスト', onEnd: () => {}, quit: { label: 'やめる', note: '', go: () => location.reload() },
+      setup: (s, api) => {
+        s.P.hand = hand.map((id) => api.card(BY_ID[id]));
+        s.P.mana = [...'GGGGGGGG'].map((c) => ({ ...api.card(BASICS[c]), tapped: false }));
+        for (const id of mine) { const p = api.enter(s, 'P', BY_ID[id]); p.sick = false; }
+        for (const id of foes) api.enter(s, 'E', BY_ID[id]);
+        s.E.hand = []; window.__s = s;
+      } });
+  }, [mine, foes, hand]); };
+  const cutNow = () => page.evaluate(() => { const c = document.getElementById('cutin'); if (!c) return null; const band = c.querySelector('.ci-band'), img = c.querySelector('.ci-art img'), bs = getComputedStyle(band); return { id: c.dataset.card, cls: c.className, tf: getComputedStyle(img).transform, bg: bs.backgroundImage, anim: bs.animationName, dur: bs.animationDuration, w: img.naturalWidth, name: c.querySelector('.ci-name').innerText.replace(/\s+/g, ' ') }; });
+  // じぶん：ポルクラノス（イラスト あり）×2・森の ちいさな エルフ（なし）。あいて：金づかいの ドラゴン（あり）
+  await startCut(['G17', 'G17', 'G01'], ['R37']);
+  await page.locator('#cutin').waitFor({ timeout: 5000 });
+  const c1 = await cutNow();
+  const t0 = Date.now(); await page.locator('#cutin').click(); // タップで とばす → つぎ（あいての カード）
+  await page.waitForFunction(() => document.getElementById('cutin')?.dataset.card === 'R37', null, { timeout: 3000 });
+  const skipMs = Date.now() - t0, c2 = await cutNow();
+  await shot('31_cutin_foe');
+  await page.waitForFunction(() => !document.getElementById('cutin'), null, { timeout: 4000 }); const autoMs = await page.evaluate(() => window.__cutLog.find((x) => x.id === 'R37').ms);
+  // もう いちど 描いても（場の カードを タップ → とじる）、おなじ カードは 出ない
+  await page.locator('.zone.mine .perm', { hasText: 'ポルクラノス' }).first().click(); await page.waitForTimeout(300);
+  const det = await page.evaluate(() => { const im = document.querySelector('#sheet:not([hidden]) .detail-art img'); return { w: im?.naturalWidth || 0, h: im?.naturalHeight || 0, box: im ? Math.round(im.getBoundingClientRect().width) : 0 }; });
+  await shot('32_detail_art');
+  await page.locator('#sheet:not([hidden]) .sheet-actions button').first().click().catch(() => {}); await page.waitForTimeout(300);
+  await page.locator('.zone.mine .perm', { hasText: 'エルフ' }).first().click().catch(() => {}); await page.waitForTimeout(300);
+  const detNo = await page.locator('#sheet:not([hidden]) .detail-art').count();
+  await page.locator('#sheet:not([hidden]) .sheet-actions button').first().click().catch(() => {}); await page.waitForTimeout(300);
+  const log1 = await page.evaluate(() => window.__cutLog);
+  check('カットイン：イラストの ある カードが 場に 出ると、よこ長の 帯が すべりこむ（じぶん：金色・絵は そのままの むき。カードの 名前）', !!c1 && c1.id === 'G17' && /own/.test(c1.cls) && /move/.test(c1.cls) && c1.tf === 'none' && /248, 208, 56|255, 176, 0/.test(c1.bg) && c1.anim === 'ci-in-l' && c1.dur === '1.2s' && c1.w > 0 && /ポルクラノス/.test(c1.name), JSON.stringify(c1));
+  check('カットイン：タップで とばせる（すぐ つぎへ）。あいての カードは 絵を 左右 はんてん・こい 赤と 紫。やく 1.2びょうで きえる', skipMs < 700 && !!c2 && /foe/.test(c2.cls) && /matrix\(-1, 0, 0, 1/.test(c2.tf) && /122, 12, 46|42, 0, 48/.test(c2.bg) && c2.anim === 'ci-in-r' && autoMs >= 1150 && autoMs < 1500 && /あいての カード/.test(c2.name), JSON.stringify({ skipMs, autoMs, c2 }));
+  check('カットイン：1バトルで おなじ カードは 1回（2まい 出ても・描きなおしても）。イラストの ない カードは 出ない', log1.map((x) => `${x.id}:${x.foe ? 'E' : 'P'}`).join() === 'G17:P,R37:E', JSON.stringify(log1));
+  check('たたかいの カードの くわしく：イラストを 大きく（バインダーと おなじ 4：3）。イラストの ない カードは いままで どおり', det.w > 0 && det.box >= 200 && detNo === 0, JSON.stringify({ det, detNo }));
+  // あとから 出た カード（手札から となえる）でも 出る
+  await startCut([], [], ['G17']);
+  await page.locator('.battle').waitFor(); await page.waitForTimeout(400);
+  const before = (await page.evaluate(() => window.__cutLog)).length;
+  await page.locator('[data-hand="0"]').click(); await page.waitForTimeout(300);
+  if (await page.locator('#sheet:not([hidden]) .sheet-actions button').count()) await page.locator('#sheet:not([hidden]) .sheet-actions button').first().click();
+  await page.locator('#cutin').waitFor({ timeout: 5000 }).catch(() => {});
+  const log2 = await page.evaluate(() => window.__cutLog);
+  check('カットイン：手札から となえて 場に 出た ときも 出る（ポルクラノス）', before === 0 && log2.some((x) => x.id === 'G17' && !x.foe), JSON.stringify(log2));
+  // うごきを へらす せってい：うごかさず ふわっと
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await startCut(['W26'], []);
+  await page.locator('#cutin').waitFor({ timeout: 5000 });
+  const c3 = await cutNow();
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  check('カットイン：うごきを へらす せってい では すべりこまず、ふわっと 出て きえる だけ', !!c3 && /still/.test(c3.cls) && c3.anim === 'ci-fade', JSON.stringify(c3));
+  await page.waitForFunction(() => !document.getElementById('cutin'), null, { timeout: 4000 }).catch(() => {});
+} else {
+  await page.reload(); await page.waitForTimeout(900);
+  await page.evaluate(async () => { window.__cutLog = []; const b = await import('./js/ui/battle.js'), { BY_ID, BASICS } = await import('./js/data/cards.js'), { pvp } = await import('./js/data/enemies.js');
+    b.startBattle({ deck: Array(20).fill(BASICS.G), floor: pvp({ deck: Array(20).fill(BASICS.C), first: 'P', life: 20, name: 'テスト' }), diff: 'easy', floorName: 'カットインの テスト', onEnd: () => {}, quit: { label: 'やめる', note: '', go: () => location.reload() },
+      setup: (s, api) => { for (const id of ['G17', 'R37']) api.enter(s, 'P', BY_ID[id]); s.E.hand = []; } }); });
+  await page.locator('.battle').waitFor(); await page.waitForTimeout(1500);
+  check('カットイン：単体版は イラストが まだ ない ので 出ない（こわれない）', (await page.evaluate(() => (window.__cutLog || []).length)) === 0 && !(await page.locator('#cutin').count()));
+}
 await startMy(['MY47', 'MY47'], ['MY01'], [['てきA', 2, 2], ['てきB', 1, 3]]);
 await page.locator('.battle').waitFor();
 await page.locator('[data-hand="0"]').click(); await sheetClick('使う');
