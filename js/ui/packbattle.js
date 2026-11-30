@@ -9,7 +9,7 @@ import { CATS, QUIZ_SECONDS } from '../data/quiz.js';
 import {
   PB, PB_NAME, PB_STAGES, PB_STARTER, PB_TREE, quizGain, battleGain, deckProblems,
   foesOf, foeFloor, towerFloor, guildFloor, topStage, endlessAt, PB_SIG, PB_PAL, SIG_COPIES, PB_MAIN, ghostDeck, antePick, capOf, deckMaxOf, packsFor, migrateProgress,
-  PB_UNLOCK, packOpen, unlockWins, unlockStage, PB_TREE_LEARN, learnUnitOpen, ORIPA_NAME, trialPick,
+  PB_UNLOCK, packOpen, unlockWins, unlockStage, PB_TREE_LEARN, learnUnitOpen, ORIPA_NAME, trialPick, trialPack,
 } from '../data/packbattle.js';
 import { HARD_TIERS, hardSession } from '../data/quiz2.js';
 import { PB_FACES } from '../data/pbfaces.js';
@@ -272,7 +272,6 @@ async function footTap(b, again) {
   }
   return false;
 }
-const trialPacks = () => packsFor().filter((p) => isOpen(p.id));
 function homeGuide() {
   if (!learnOk()) return 'まずは「がくしゅう」で けいさん しよう。1もん せいかいで 10コイン もらえるよ。';
   if (S.pts >= PB.pack && !S.opened) return `コインが ${PB.pack} たまったね！「パック（おためし）」で カードを あけて みよう。`;
@@ -310,32 +309,59 @@ function homeOripa() {
   };
 }
 // 「？？？」：パスワードを 入れる 画面（まちがえても なにも へらない）
+// 2026-11-30：OS の キーボードは 出さない。アプリの 中の アルファベット キーボード（a〜z・1もじ けす・けってい・やめる）で 入れる。
+// 入力らん（input）は つかわない ので、iPad でも キーボードが 立ち上がらない。パソコンの キーボードでも 打てる
+const GATE_KEYS = ['abcdefg', 'hijklmn', 'opqrstu', 'vwxyz'];
+let PW = '';
+const pwShow = () => { const o = app().querySelector('#pop-pw'); if (o) { o.textContent = PW; o.classList.toggle('empty', !PW); } };
+function gateTry() {
+  const v = PW.normalize('NFKC').trim().toLowerCase(); // ぜんかくの 文字・大文字・まえと うしろの くうはくも おなじに みる
+  if (!v) return;
+  PW = '';
+  if (v !== TCG_PASS) return gate(1);
+  S.tcg = 1; save();
+  return unlocked();
+}
+function gateType(k) {
+  if (k === 'del') PW = PW.slice(0, -1);
+  else if (PW.length < 20) PW += k;
+  pwShow();
+}
 function gate(err = 0) {
   lookPop(); document.title = `？？？｜${ORIPA_NAME}`;
+  PW = '';
   app().innerHTML = `<main class="zukan construct pb pop pop-gate">
     <p class="pop-mode">がくしゅうモード</p>
     <h2>？？？</h2>
     <p class="pb-guide">パスワードを 入れてね。せんせいに おしえて もらった ことばだよ。</p>
-    <form class="pop-pass" autocomplete="off">
-      <label for="pop-pw">パスワード</label>
-      <input id="pop-pw" type="text" inputmode="latin" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="20" placeholder="ここに 入れる">
+    <div class="pop-pass">
+      <p class="pop-pw-label">パスワード</p>
+      <p id="pop-pw" class="pop-pw empty" role="status" aria-live="polite" aria-label="パスワード"></p>
       ${err ? '<p class="pop-err" role="alert">あれれ？ ちがう みたい。もう いちど たしかめて 入れてね。</p>' : ''}
-      <button type="submit" class="btn primary" data-ok="1">ひらく</button>
-    </form>
-    <button type="button" class="btn ghost" data-back="1">ホームへ もどる</button>
+      <div class="pop-kb" role="group" aria-label="アルファベットの キーボード">
+        ${GATE_KEYS.map((r) => `<div class="pop-kb-row">${[...r].map((k) => `<button type="button" class="pop-key" data-key="${k}">${k}</button>`).join('')}${r === 'vwxyz' ? '<button type="button" class="pop-key pop-key-del" data-key="del" aria-label="1もじ けす">⌫<small>けす</small></button>' : ''}</div>`).join('')}
+      </div>
+      <div class="row-btns pop-kb-act"><button type="button" class="btn primary" data-ok="1">けってい</button><button type="button" class="btn ghost" data-back="1">やめる</button></div>
+    </div>
   </main>`;
-  const f = app().querySelector('.pop-pass'), inp = app().querySelector('#pop-pw');
-  f.onsubmit = (e) => {
-    e.preventDefault();
-    const v = inp.value.normalize('NFKC').trim().toLowerCase(); // ぜんかくの 文字・大文字も おなじに みる
-    if (!v) { inp.focus(); return; }
-    if (v !== TCG_PASS) return gate(1);
-    S.tcg = 1; save();
-    return unlocked();
+  app().onclick = (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.key) return gateType(b.dataset.key);
+    if (b.dataset.ok) return gateTry();
+    if (b.dataset.back) { PW = ''; return homeOripa(); }
   };
-  app().onclick = (e) => { const b = e.target.closest('button'); if (b?.dataset.back) homeOripa(); };
-  if (err) inp.focus();
 }
+// パソコンの キーボード（この 画面に いる とき だけ）
+if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('keydown', (e) => {
+  if (!ORIPA || e.ctrlKey || e.metaKey || e.altKey || !document.querySelector?.('main.pop-gate')) return;
+  const k = e.key.normalize('NFKC').toLowerCase();
+  if (/^[a-z]$/.test(k)) gateType(k);
+  else if (e.key === 'Backspace') gateType('del');
+  else if (e.key === 'Enter') gateTry();
+  else if (e.key === 'Escape') { PW = ''; homeOripa(); }
+  else return;
+  e.preventDefault();
+});
 // ひらいた！
 function unlocked() {
   lookPop();
@@ -350,28 +376,27 @@ function unlocked() {
   </main>`;
   app().onclick = (e) => { const b = e.target.closest('button'); if (!b) return; return b.dataset.go === 'tcg' ? tcgMenu() : homeOripa(); };
 }
-// パック（おためし）：ほんものの パックを 買う（ショップと おなじ ねだん・中身）。買えるのは ひらいて いる パック だけ
+// パック（おためし）：がくしゅうモードで 買える パックは「おためしパック」1しゅるい だけ（2026-11-30）。
+// 中身は みならいパック・第1弾・第2弾 を あわせた もの で こてい（js/data/packbattle.js の trialPack）。ほかの パックの ことは 出さない
 function trial() {
   HUB = 'home';
   lookPop(); document.title = `パック（おためし）｜${ORIPA_NAME}`;
-  const afford = S.pts >= PB.pack, ps = trialPacks();
-  const rows = ps.map((p) => { const st = packState(p); return `<li class="pop-pack ${st.done ? 'done' : ''}"><span><b>${ruby(p.name)}</b><small>もって いる ${st.have} / ${st.list.length}しゅるい</small></span>
-    <button type="button" class="btn ${st.done ? '' : 'primary'}" data-buy="${p.id}" ${st.done || !afford ? 'disabled' : ''}>${st.done ? 'コンプリート！' : 'あける'}<small>${st.done ? 'ぜんぶ 4まい' : `${PB.pack}コイン`}</small></button></li>`; }).join('');
+  const afford = S.pts >= PB.pack, p = trialPack(), st = packState(p);
   app().innerHTML = `<main class="zukan construct pb pop pop-trial">
     <p class="pop-mode">がくしゅうモード</p>
     <h2>パック（おためし）</h2>
     <p class="pop-coin">コイン <b id="pb-pts">${S.pts}</b></p>
     <p class="pb-guide">${ruby(`パック 1つ ${PB.pack}コインで、カードが 8まい 入って いる。あけた カードは ずっと きみの もの。TCGモードでも つかえるよ。`)}</p>
     ${afford ? '' : `<p class="pop-err">コインが あと <b>${PB.pack - S.pts}</b> たりない。「がくしゅう」で ためよう！</p><div class="row-btns"><button type="button" class="btn primary" data-learn="1">がくしゅうへ</button></div>`}
-    <ul class="pop-packs">${rows}</ul>
-    <p class="zk-note">${ps.length < packsFor().length ? `ほかの パック（あと ${packsFor().length - ps.length}しゅるい）は、TCGモードの「せいちょう」で ひらけるよ。` : ''}</p>
+    <ul class="pop-packs one"><li class="pop-pack trial-pack ${st.done ? 'done' : ''}"><span><b>${ruby(p.name)}</b><small>カード 8まい（1まいは とくべつ わく）・もって いる ${st.have} / ${st.list.length}しゅるい</small></span>
+      <button type="button" class="btn ${st.done ? '' : 'primary'}" data-buy="${p.id}" ${st.done || !afford ? 'disabled' : ''}>${st.done ? 'コンプリート！' : 'あける'}<small>${st.done ? 'ぜんぶ 4まい' : `${PB.pack}コイン`}</small></button></li></ul>
     <button type="button" class="btn ghost" data-back="1">ホームへ もどる</button>
   </main>`;
   app().onclick = (e) => {
     const b = e.target.closest('button'); if (!b || b.disabled) return;
     if (b.dataset.back) return homeOripa();
     if (b.dataset.learn) return learn();
-    if (b.dataset.buy) return buy(packById(b.dataset.buy), trial);
+    if (b.dataset.buy === 'trial') return buy(trialPack(), trial);
   };
 }
 // TCGの メニュー：おおきい 入口 4つ（せいちょう・デッキ・バトル・パック）＋ 小さい 入口（コレクション・もんだい）
@@ -544,7 +569,7 @@ const packById = (id) => packsFor().find((p) => p.id === id);
 const isOpen = (id) => packOpen(id, S);
 const packState = (p) => {
   const list = packCards(p), have = list.filter((id) => (S.cards[id] || 0) > 0).length, full = list.filter((id) => (S.cards[id] || 0) >= MAX_COPY).length;
-  const u = PB_UNLOCK[p.id], open = isOpen(p.id);
+  const u = PB_UNLOCK[p.id], open = p.trial ? true : isOpen(p.id);
   const wins = u ? Math.min(PB.need, unlockWins(p.id, S.beat, S.seed)) : 0;
   return { list, have, full, done: full === list.length, open, u, wins, left: PB.need - wins, canFight: u ? unlockStage(p.id) <= top() : true, stage: u ? unlockStage(p.id) + 1 : 0 };
 };
@@ -584,7 +609,7 @@ function shop() {
   };
 }
 async function buy(p, back = shop) {
-  if (!p || S.pts < PB.pack || !isOpen(p.id)) return back(); // ロックの パックは 買えない
+  if (!p || S.pts < PB.pack || (p.trial ? !(ORIPA && back === trial) : !isOpen(p.id))) return back(); // ロックの パックは 買えない（おためしパックは おためしの 画面 だけ）
   const ok = await sheet(c(`<p>${ruby(`${p.name}を あける？`)}</p><p class="cs-math">${S.pts}P − ${PB.pack}P ＝ <b>${S.pts - PB.pack}</b>P</p>`),
     [{ label: 'あける', value: 1, kind: 'primary' }, { label: 'やめる', value: 0 }], { title: back === shop ? 'ショップ' : 'パック（おためし）' });
   if (!ok) return back();

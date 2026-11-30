@@ -43,8 +43,11 @@ let asked = 0;
 // せいちょう・デッキ・バトル・パック（TCG）・コレクション・もんだいは TCGモードの メニューの 中。まだ ひらいて いなければ パスワードで ひらく
 const TCG_GO = ['grow', 'deck', 'battle', 'shop', 'zukan', 'quiz'];
 const toHome = async () => { if (await page.locator('main.tcg-menu').count()) await page.click('main.tcg-menu .oripa-back'); await page.locator('.oripa-doors').waitFor(); };
+// パスワードは アプリの 中の キーボードで 打つ（OS の キーボードは つかわない）
+const typePw = async (w) => { for (const k of w) await page.click(`.pop-kb [data-key="${k}"]`); };
+const pwText = async () => (await page.locator('#pop-pw').textContent()).trim();
 async function unlockTcg() {
-  await page.click('.oripa-doors [data-go=gate]'); await page.fill('#pop-pw', 'nozomi'); await page.click('[data-ok]');
+  await page.click('.oripa-doors [data-go=gate]'); await typePw('nozomi'); await page.click('[data-ok]');
   await page.locator('.pop-yay').waitFor(); await page.click('.pop-yay [data-go=home]'); await page.locator('.oripa-doors').waitFor();
 }
 async function go(x) {
@@ -93,8 +96,9 @@ check('① セーブ：この アプリ だけの キー。がくしゅうの �
 
 // ---- ①b パック（おためし）：がくしゅうモードで ほんものの パックを 買う ----
 await go('trial'); await page.locator('.pop-trial').waitFor(); await shot('01b_trial');
-check('①b パック（おためし）：買えるのは ひらいて いる パック（みならい・第1弾・第2弾）。1つ 100コイン。みためは ポップ', (await page.locator('[data-buy]').evaluateAll((xs) => xs.map((x) => x.dataset.buy).join())) === 'p1,s1,s2' && /100コイン/.test(await text('.pop-trial')) && (await page.evaluate(() => document.documentElement.dataset.theme)) === 'pop');
-await page.click('[data-buy=p1]'); const trialT = await text('#sheet .sheet-body'); await sheetClick('あける');
+const trialPool = /もって いる \d+ \/ (\d+)しゅるい/.exec(await text('.pop-trial'))?.[1];
+check('①b パック（おためし）：出るのは「おためしパック」1しゅるい だけ（ほかの パックの 行・ロックの 行・ほかの パックの ちゅうい書きは ない）。中身は みならい・第1弾・第2弾 あわせて 252しゅるい。1つ 100コイン。みためは ポップ', (await page.locator('[data-buy]').evaluateAll((xs) => xs.map((x) => x.dataset.buy).join())) === 'trial' && await page.locator('.pop-trial .pop-pack').count() === 1 && /おためしパック/.test(await text('.pop-trial .pop-pack')) && !/ほかの パック|ロック|せいちょう|第1弾|みならい/.test(await text('.pop-trial')) && await page.locator('.pop-trial .zk-note').count() === 0 && trialPool === '252' && /100コイン/.test(await text('.pop-trial')) && (await page.evaluate(() => document.documentElement.dataset.theme)) === 'pop', `${trialPool}・${(await text('.pop-trial')).slice(0, 120)}`);
+await page.click('[data-buy=trial]'); const trialT = await text('#sheet .sheet-body'); await sheetClick('あける');
 // おためしの あけかた：ふつうより はで（lavish）。レジェンドは くらく なって ため → 光の すじ・「レジェンド ゲット！！」・かみふぶき・ゆれ（4px・0.3びょう）
 const fx = { lavish: await page.locator('main.gacha.lavish').count(), dark: 0, big: 0, rays: 0, cf: 0, shake: '', legend: 0 }, legArt = [];
 for (let i = 0; i < 400 && await page.locator('.gacha').count(); i++) {
@@ -229,16 +233,25 @@ check('ホーム：がくしゅうの コインと せいちょうポイント�
 
 // ---- ④b 「？？？」：パスワードで TCGモードを ひらく ----
 await page.click('.oripa-doors [data-go=gate]'); await page.locator('.pop-gate').waitFor(); await shot('07a_gate');
-check('④b 「？？？」を おすと パスワードを 入れる 画面（入力らんと ボタン）', await page.locator('#pop-pw').count() === 1 && await page.locator('.pop-gate [data-ok]').count() === 1);
-await page.click('[data-ok]'); const emptyOk = await page.locator('.pop-err').count() === 0;
-await page.fill('#pop-pw', 'nozomu'); await page.click('[data-ok]'); await page.locator('.pop-err').waitFor(); await shot('07b_gate_err');
+const kbKeys = await page.locator('.pop-kb [data-key]').evaluateAll((xs) => xs.map((x) => x.dataset.key).join(''));
+const noOsKb = await page.evaluate(() => !document.querySelector('main.pop-gate input, main.pop-gate textarea, main.pop-gate select, main.pop-gate [contenteditable]') && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '') && !document.activeElement?.isContentEditable);
+check('④b 「？？？」を おすと パスワードの 画面：アプリの 中の キーボード（a〜z・1もじ けす）と「けってい」「やめる」。入力らん（input など）は ない ので OS の キーボードは 出ない', kbKeys === 'abcdefghijklmnopqrstuvwxyzdel' && noOsKb && await page.locator('#pop-pw').count() === 1 && await page.locator('.pop-gate [data-ok]').count() === 1 && /やめる/.test(await text('.pop-gate [data-back]')), kbKeys);
+await typePw('nozomx'); const t1 = await pwText(); await page.click('.pop-kb [data-key=del]'); const t2 = await pwText(); await typePw('i'); const t3 = await pwText();
+const noOsKb2 = await page.evaluate(() => !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '') && !document.activeElement?.isContentEditable);
+check('④b 打った 文字は その まま 見える。「けす」で 1もじ けせる。打って いる あいだも OS の キーボードは 出ない', t1 === 'nozomx' && t2 === 'nozom' && t3 === 'nozomi' && noOsKb2, `${t1}→${t2}→${t3}`);
+await page.click('.pop-gate [data-back]'); await page.locator('.oripa-doors').waitFor();
+check('④b 「やめる」で ホームに もどる（ひらかない・打った 文字は のこらない）', (await gos()) === 'learn,trial,gate' && !(await state()).tcg);
+await page.click('.oripa-doors [data-go=gate]'); await page.locator('.pop-gate').waitFor();
+const t4 = await pwText(); await page.click('[data-ok]'); const emptyOk = await page.locator('.pop-err').count() === 0 && t4 === '';
+await typePw('nozomu'); await page.click('[data-ok]'); await page.locator('.pop-err').waitFor(); await shot('07b_gate_err');
 const errT = await text('.pop-err'), sE = await state();
-check('④b まちがえると やさしい ことばで 出る（へる ものは ない・ひらかない）。からっぽでは なにも おきない', emptyOk && /ちがう みたい/.test(errT) && !sE.tcg && sE.pts === s.pts && sE.gp === s.gp && await page.locator('#pop-pw').count() === 1, errT);
+check('④b まちがえると やさしい ことばで 出る（へる ものは ない・ひらかない）。からっぽでは なにも おきない', emptyOk && /ちがう みたい/.test(errT) && !sE.tcg && sE.pts === s.pts && sE.gp === s.gp && await page.locator('#pop-pw').count() === 1 && (await pwText()) === '', errT);
 await page.click('.pop-gate [data-back]'); await page.locator('.oripa-doors').waitFor();
 check('④b まちがえた あとも ホームに もどれる（？？？の まま）', (await gos()) === 'learn,trial,gate');
-await page.click('.oripa-doors [data-go=gate]'); await page.fill('#pop-pw', ' Nozomi '); await page.click('[data-ok]'); await page.locator('.pop-yay').waitFor(); await shot('07c_yay');
+// パソコンの キーボード：大文字・くうはくは きにしない（Enter で けってい）
+await page.click('.oripa-doors [data-go=gate]'); await page.locator('.pop-gate').waitFor(); await page.keyboard.type(' NoZomI '); const tK = await pwText(); await page.keyboard.press('Enter'); await page.locator('.pop-yay').waitFor(); await shot('07c_yay');
 const yayT = await text('.pop-yay');
-check('④b あって いると「TCGモードが ひらいたよ！」の おいわい（大文字・まえうしろの すきまは きにしない）', /TCGモードが ひらいたよ/.test(yayT) && /パスワード、せいかい/.test(yayT) && (await state()).tcg === 1, yayT.slice(0, 80));
+check('④b あって いると「TCGモードが ひらいたよ！」の おいわい（パソコンの キーボードの 大文字・まえうしろの すきまは きにしない）', tK === 'nozomi' && /TCGモードが ひらいたよ/.test(yayT) && /パスワード、せいかい/.test(yayT) && (await state()).tcg === 1, yayT.slice(0, 80));
 await page.click('.pop-yay [data-go=home]'); await page.locator('.oripa-doors').waitFor();
 check('④b ホーム：「？？？」が「TCGモード」の パネルに かわる', (await gos()) === 'learn,trial,tcg' && /TCGモード/.test(await text('[data-go=tcg]')));
 await page.reload(); await page.locator('.oripa-doors').waitFor();
@@ -332,6 +345,11 @@ s3.pts -= 100;
 check('⑦ もう 1パック：また 100コイン へって 8まい ふえる', (await state()).pts === s3.pts && count(await state()) === count(s) + 16);
 await page.click('[data-back]');
 check('⑦ TCGの メニュー：コインが へって いる。あたらしい カードが 入ったら「デッキ」が つぎ', (await text('#pb-pts')) === String(s3.pts) && (await page.evaluate(() => document.querySelector('.pb-steps .next')?.dataset.go)) === 'deck');
+// TCGモードで 第3弾を ひらいた あとも、おためしは「おためしパック」1しゅるい・中身は 252しゅるいの まま（ふえない）
+await toHome(); await go('trial'); await page.locator('.pop-trial').waitFor();
+const trialPool2 = /もって いる \d+ \/ (\d+)しゅるい/.exec(await text('.pop-trial'))?.[1];
+check('⑦ TCGで ほかの パック（第3弾）を ひらいても、おためしは「おためしパック」1しゅるいの まま。中身も ふえない（252しゅるい）', (await state()).packs?.s3 && (await page.locator('[data-buy]').evaluateAll((xs) => xs.map((x) => x.dataset.buy).join())) === 'trial' && trialPool2 === '252' && !/第3弾/.test(await text('.pop-trial')), trialPool2);
+await page.click('.pop-trial [data-back]'); await page.locator('.oripa-doors').waitFor(); await page.click('.oripa-doors [data-go=tcg]'); await page.locator('main.tcg-menu').waitFor();
 
 // ---- ⑧ デッキ ----
 await go('deck');

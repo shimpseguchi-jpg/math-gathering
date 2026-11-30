@@ -1,7 +1,7 @@
 // がくしゅう（合体版「さんすうオリパ」）の もんだいづくりの テスト：node tools/learntest.mjs
 // たくさん つくって、きまり（docs/SANSU_ORIPA.md 2章 ＝ けいさんオリパと おなじ）を まもって いるか しらべる
 import { newQ, genTri, promote, sfTier, mult, TRI_PATS, NUM_MAX, TRI_START, WORD_TRI_OK, THREE_DIGIT_COMBO, TM, SF_COMBO, UNITS, LEARN_GP, CLEAR_OK, LEARN_COIN } from '../js/data/learn.js';
-import { PB, PB_TREE, PB_TREE_LEARN, learnUnitOpen, packsFor, ORIPA_NAME, TRIAL_LEGENDS, TRIAL, trialPick } from '../js/data/packbattle.js';
+import { PB, PB_TREE, PB_TREE_LEARN, learnUnitOpen, packsFor, ORIPA_NAME, TRIAL_LEGENDS, TRIAL, trialPick, trialPack, TRIAL_FROM, packOpen } from '../js/data/packbattle.js';
 import { BY_ID } from '../js/data/cards.js';
 import { colorsOf } from '../js/engine/game.js';
 import { CARD_ART } from '../js/data/cardart.js';
@@ -104,6 +104,14 @@ for (const m of ['add', 'sub', 'mix']) {
   check('とくべつ枠：まだ もって いない レジェンドを さきに 出す', Array.from({ length: 50 }, () => trialPick(Math.random, { n: 0 }, have)).every((id) => id === TRIAL_LEGENDS[19]));
   const full = Object.fromEntries(TRIAL_LEGENDS.map((id) => [id, 4]));
   check('とくべつ枠：ぜんぶ 4まい もって いたら 出さない（4まいまで の きまり）', trialPick(Math.random, { n: 0 }, full, 4) === null && trialPick(Math.random, { n: 0 }, { ...full, W09: 3 }, 4) === 'W09');
+}
+// ---- おためしパック（2026-11-30）：がくしゅうモードは この 1しゅるい だけ。中身は みならい・第1弾・第2弾 を あわせた もの で こてい ----
+{
+  const tp = trialPack(), want = new Set(['p1', 's1', 's2'].flatMap((id) => packsFor().find((p) => p.id === id).ids));
+  check('おためしパック：1しゅるい（id trial・なまえ おためしパック）。中身は みならい・第1弾・第2弾 を あわせた もの（かさなりなし）', tp.id === 'trial' && tp.name === 'おためしパック' && TRIAL_FROM.join() === 'p1,s1,s2' && tp.ids.length === want.size && tp.ids.every((id) => want.has(id) && BY_ID[id]) && new Set(tp.ids).size === tp.ids.length, `${tp.ids.length}しゅるい`);
+  check('おためしパック：さいしょから ひらいて いる 3しゅるい だけ から できて いる（ロックの パックの カードは 入らない）', TRIAL_FROM.every((id) => packOpen(id, { packs: {} })) && packsFor().filter((p) => !TRIAL_FROM.includes(p.id) && p.ids.some((id) => !want.has(id))).every((p) => !packOpen(p.id, { packs: {} })));
+  const openAll = { packs: Object.fromEntries(packsFor().map((p) => [p.id, 1])) };
+  check('おためしパック：ほかの パックを ぜんぶ ひらいても 中身は かわらない。TCGの ショップの パック一覧には 入らない', trialPack().ids.join() === tp.ids.join() && packsFor().every((p) => packOpen(p.id, openAll)) && !packsFor().some((p) => p.id === 'trial'));
 }
 // ---- カードの イラストの あと付け（js/data/cardart.js：カードID → data URL）----
 {

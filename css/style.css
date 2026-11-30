@@ -2146,9 +2146,23 @@ main.pb.lq { box-sizing: border-box; }
 @media (max-width: 420px) { .pop-panel { padding: 14px; gap: 12px; } :root.oripa main.pb .pop-panel .st-title { font-size: 22px; } :root.oripa main.pb .pop-panel.p-learn .st-title { font-size: 30px; } .pop-panel .pop-ico { width: 52px; height: 52px; } .pop-panel.p-learn .pop-ico { width: 64px; height: 64px; } .pop-panel em { font-size: 12px; padding: 4px 8px; } }
 /* パスワード・ひらいた・おためし */
 .pop-pass { display: flex; flex-direction: column; gap: 12px; padding: 20px; border-radius: 24px; background: #fff; box-shadow: var(--pop-sh); }
-.pop-pass label { font-weight: 800; color: #5b4bd6; }
-.pop-pass input { font: inherit; font-size: 28px; font-weight: 800; padding: 12px 16px; border-radius: 18px; border: 3px solid #ffd166; background: #fffdf5; color: var(--ink); outline: none; letter-spacing: 0.08em; }
-.pop-pass input:focus { border-color: #ff8a5c; box-shadow: 0 0 0 4px rgba(255, 138, 92, 0.25); }
+.pop-pass .pop-pw-label { margin: 0; font-weight: 800; color: #5b4bd6; }
+/* 入れた 文字を 見せる らん（input では ない ので OS の キーボードは 出ない） */
+.pop-pw { margin: 0; min-height: 1.6em; font-size: 30px; font-weight: 800; padding: 10px 16px; border-radius: 18px; border: 3px solid #ff8a5c; background: #fffdf5; color: var(--ink); letter-spacing: 0.12em; word-break: break-all; font-family: ui-rounded, "Hiragino Maru Gothic ProN", system-ui, sans-serif; }
+.pop-pw::after { content: ""; display: inline-block; width: 3px; height: 1em; margin-left: 2px; vertical-align: -0.12em; background: #ff8a5c; animation: pop-caret 1s steps(1) infinite; }
+.pop-pw.empty::before { content: "ここに 出るよ"; color: #c9bfae; letter-spacing: 0; font-size: 20px; }
+@keyframes pop-caret { 50% { opacity: 0; } }
+/* アプリの 中の アルファベット キーボード */
+.pop-kb { display: flex; flex-direction: column; gap: 8px; user-select: none; -webkit-user-select: none; }
+.pop-kb-row { display: flex; justify-content: center; gap: 8px; }
+.pop-key { flex: 0 1 64px; min-width: 0; height: 60px; border: 0; border-radius: 16px; background: #fff4d6; box-shadow: 0 4px 0 #f0c869; color: #5b4bd6; font: inherit; font-size: 28px; font-weight: 800; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.pop-key:active { transform: translateY(3px); box-shadow: 0 1px 0 #f0c869; }
+.pop-key-del { flex-basis: 136px; flex-grow: 0; white-space: nowrap; background: #ffe3ea; box-shadow: 0 4px 0 #f3a5b8; color: #d6336c; font-size: 24px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.pop-key-del small { font-size: 15px; }
+.pop-key-del:active { box-shadow: 0 1px 0 #f3a5b8; }
+.pop-kb-act { gap: 10px; }
+.pop-kb-act .btn { touch-action: manipulation; }
+@media (max-width: 520px) { .pop-kb, .pop-kb-row { gap: 5px; } .pop-key { height: 50px; font-size: 22px; border-radius: 12px; } .pop-key-del { flex-basis: 96px; flex-shrink: 0; font-size: 20px; padding: 0 6px; } .pop-key-del small { font-size: 12px; } }
 .pop-err { margin: 0; padding: 10px 14px; border-radius: 16px; background: #fff0f3; color: #d6336c; font-weight: 700; }
 .pop-yay h2 { font-size: clamp(26px, 7vw, 40px) !important; text-align: center; }
 .pop-yay .pop-mode { display: block; width: max-content; margin-inline: auto; }
@@ -2162,6 +2176,8 @@ main.pb.lq { box-sizing: border-box; }
 .pop-pack > span { flex: 1; display: flex; flex-direction: column; gap: 2px; } .pop-pack > span b { font-size: 19px; } .pop-pack small { color: var(--ink-dim); }
 .pop-pack .btn { width: auto; min-width: 120px; flex: none; }
 .pop-pack.done { opacity: 0.7; }
+.pop-pack.trial-pack { padding: 20px; background: linear-gradient(135deg, #fff7d6, #ffe3f1 55%, #e3f0ff); border: 3px solid #ffd166; }
+.pop-pack.trial-pack > span b { font-size: 24px; color: #5b4bd6; }
 /* がくしゅうの 画面（外がわ だけ。もんだいの ボード・えんしゅつは そのまま） */
 :root[data-theme="pop"] .pop .st-ep { background: #fff; color: var(--ink); border: 0; border-radius: 22px; box-shadow: var(--pop-sh); }
 :root[data-theme="pop"] .pop .st-ep .st-title { color: #4361ee; font-weight: 900; }
@@ -2220,7 +2236,7 @@ main.pb.lq { box-sizing: border-box; }
   :root.oripa main.pb.oripa > .oripa-doors .pop-panel { min-height: 120px; }
   :root.oripa .tcg-panel { min-height: 200px; } :root.oripa main.pb .tcg-panel .st-title { font-size: 30px; } :root.oripa .tcg-panel small { font-size: 14px; } :root.oripa .tcg-panel .tcg-pico .pb-ico { width: 60px; height: 60px; }
   :root.oripa main.pop-trial, :root.oripa main.pop-gate, :root.oripa main.pop-yay { max-width: 820px; margin-inline: auto; }
-  :root.oripa main.pop-trial .pop-packs { display: grid; grid-template-columns: 1fr 1fr; }
+  :root.oripa main.pop-trial .pop-packs:not(.one) { display: grid; grid-template-columns: 1fr 1fr; }
   :root.oripa .oripa-coll .card { width: 96px; }
 }
 @media (orientation: landscape) and (min-width: 900px) { :root.oripa main.pb.oripa > .pb-steps.tcg-grid { display: grid !important; grid-template-columns: 1fr 1fr; gap: 20px !important; } }
