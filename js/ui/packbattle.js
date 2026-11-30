@@ -19,7 +19,7 @@ import { openPack, DECK_SIZE } from '../engine/run.js';
 import { startBattle } from './battle.js';
 import { rtMenu } from './rt.js';
 import { hasServer } from './server.js';
-import { gacha } from './gacha.js';
+import { gacha, gxConfettiHTML } from './gacha.js';
 import { deckBuilder, FLOOR_NAMES } from './app.js';
 import { autoCards } from './construct.js';
 import { MAX_COPY } from './collection.js';
@@ -295,8 +295,9 @@ function homeOripa() {
     </ul>
     <p class="pb-guide">${esc(homeGuide())}</p>
     <ol class="pb-steps oripa-doors">
-      ${panel('learn', 'p-learn', '＋−', 'がくしゅう', ruby('たんげんを えらんで けいさん。1もん せいかいで 10コイン。れんぞくで フィーバー！'), `たんげん ${units} / ${Object.keys(S.learn.units).length}`)}
+      ${panel('learn', 'p-learn', '＋−', 'がくしゅう', ruby('たんげんを えらんで けいさん。せいかいで コイン。だんが 上がると コインも ふえる！'), `たんげん ${units} / ${Object.keys(S.learn.units).length}`)}
       ${panel('trial', 'p-trial', ICON.shop, 'パック（おためし）', `コインで おためしパックを あけて カードを あつめよう（1つ ${PB.pack}コイン）`, S.pts >= PB.pack ? `${Math.floor(S.pts / PB.pack)}つ あけられる` : `あと ${PB.pack - S.pts}コイン`)}
+      ${panel('binder', 'p-binder', ICON.zukan, 'カードバインダー', 'あつめた カードを 見よう', `${kinds().length}しゅるい`)}
       ${S.tcg ? panel('tcg', 'p-tcg', ICON.battle, 'TCGモード', 'デッキを くんで バトル・せいちょう・ぜんぶの パック', '')
         : panel('gate', 'p-gate', '？', '？？？', 'なにかが ねむって いる…', '')}
     </ol>
@@ -305,7 +306,7 @@ function homeOripa() {
   app().onclick = async (e) => {
     const b = e.target.closest('button'); if (!b || b.disabled) return;
     if (await footTap(b, homeOripa)) return;
-    const go = { learn, trial, gate: () => gate(), tcg: tcgMenu }[b.dataset.go];
+    const go = { learn, trial, binder: () => { HUB = 'home'; collection(true); }, gate: () => gate(), tcg: tcgMenu }[b.dataset.go];
     if (go) return go();
   };
 }
@@ -452,8 +453,11 @@ function binderPages() {
   sets.forEach((st, si) => { st.first = pages.length; for (let i = 0; i < st.ids.length; i += POCKETS) pages.push({ set: si, ids: st.ids.slice(i, i + POCKETS), part: i / POCKETS + 1, parts: Math.ceil(st.ids.length / POCKETS) }); });
   return { sets, pages };
 }
-function collection() {
+// がくしゅうモード（ホームの「カードバインダー」）からも ひらく（2026-11-30）。おなじ ぶひんで、がくしゅうモードの やくそく（TCGモードに ふれない）を まもる：
+//  デッキの まい数は 出さない・セットの なまえの「パック」を のぞく・もどる さきは ホーム
+function collection(fromLearn = HUB !== 'tcg') {
   look();
+  const setName = (n) => (fromLearn ? n.replace(/パック$/, '') : n);
   const B = binderPages(), all = B.sets.flatMap((x) => x.ids), haveK = all.filter((id) => own(id) > 0).length;
   BPAGE = Math.max(0, Math.min(B.pages.length - 1, BPAGE));
   const inDecks = (id) => S.decks.reduce((t, d) => t + (d.cards || []).filter((x) => x === id).length, 0);
@@ -470,15 +474,15 @@ function collection() {
         <p class="bd-rate" id="bd-rate"><b>${haveK}</b> / ${all.length}しゅるい<small>（${pct}%）</small></p>
         <p class="bd-total">ぜんぶで <b>${totalCards()}</b>まい</p>
         <div class="bd-meter"><i style="width:${pct}%"></i></div>
-        <ol class="bd-index">${B.sets.map((st) => `<li><button type="button" class="bd-jump" data-page="${st.first}"><span>${ruby(st.name)}</span><small>${st.ids.filter((id) => own(id) > 0).length} / ${st.ids.length}</small></button></li>`).join('')}</ol></div>`;
+        <ol class="bd-index">${B.sets.map((st) => `<li><button type="button" class="bd-jump" data-page="${st.first}"><span>${ruby(setName(st.name))}</span><small>${st.ids.filter((id) => own(id) > 0).length} / ${st.ids.length}</small></button></li>`).join('')}</ol></div>`;
     }
     const st = B.sets[pg.set];
-    return `<p class="bd-head"><b>${ruby(st.name)}</b><small>${pg.part} / ${pg.parts}</small></p>
+    return `<p class="bd-head"><b>${ruby(setName(st.name))}</b><small>${pg.part} / ${pg.parts}</small></p>
       <div class="bd-grid">${pg.ids.map(pocket).join('')}${Array.from({ length: POCKETS - pg.ids.length }, () => '<div class="bd-pocket bd-blank"></div>').join('')}</div>`;
   };
   const draw = () => {
     app().innerHTML = `<main class="zukan construct pb oripa-zukan binder">
-      <div class="bd-top"><h2>コレクション</h2><button type="button" class="btn ghost" data-back="1">${homeL()}</button></div>
+      <div class="bd-top"><h2>${fromLearn ? 'カードバインダー' : 'コレクション'}</h2><button type="button" class="btn ghost" data-back="1">${homeL()}</button></div>
       <div class="bd-book"><div class="bd-rings" aria-hidden="true">${'<i></i>'.repeat(4)}</div>
         <div class="bd-page ${B.pages[BPAGE].cover ? 'cover' : ''}" id="bd-page" data-page="${BPAGE}">${pageHTML()}</div></div>
       <div class="bd-nav"><button type="button" class="btn" data-prev="1" ${BPAGE ? '' : 'disabled'}>◀ まえ</button><span class="bd-no" id="bd-no">${BPAGE ? `${BPAGE} / ${B.pages.length - 1}ページ` : 'ひょうし'}</span><button type="button" class="btn" data-next="1" ${BPAGE < B.pages.length - 1 ? '' : 'disabled'}>つぎ ▶</button></div>
@@ -501,8 +505,8 @@ function collection() {
     if (b.dataset.next) return turn(1);
     if (b.dataset.page != null) { BPAGE = +b.dataset.page; return draw(); }
     const d = BY_ID[b.dataset.card]; if (!d) return;
-    const n = inDecks(d.id);
-    await sheet(`<div class="ante-card ${d.rar === 'L' ? 'legend' : ''}">${fullCard(d)}</div><p>もって いる <b>${own(d.id)}</b>まい${n ? `（デッキに 入れて いる ${n}まい）` : ''}</p>`, [{ label: 'バインダーに もどる', value: 0, kind: 'primary' }], { title: 'コレクション' });
+    const n = fromLearn ? 0 : inDecks(d.id);
+    await sheet(`<div class="ante-card ${d.rar === 'L' ? 'legend' : ''}">${fullCard(d)}</div><p>もって いる <b>${own(d.id)}</b>まい${n ? `（デッキに 入れて いる ${n}まい）` : ''}</p>`, [{ label: 'バインダーに もどる', value: 0, kind: 'primary' }], { title: fromLearn ? 'カードバインダー' : 'コレクション' });
   };
 }
 // がくしゅう（ui/learn.js）：コインと せいちょうポイントは この セーブに 入る
@@ -716,7 +720,31 @@ async function buyMany(p, n, back = shop) {
   const before = { ...S.cards }, packs = [];
   for (let i = 0; i < n; i++) { const cs = openOne(p, back === trial); if (!cs) break; packs.push(cs); } // コンプリートに なったら そこで とめる（その ぶんの コインは へらない）
   save();
+  // レジェンドが 出た ときだけ、その 1まいずつに 1パック開封の レジェンドの えんしゅつを はさむ（出た じゅん。タップで とばせる）→ さいごに グリッドの 結果
+  const legs = packs.flat().filter((d) => d.rar === 'L');
+  for (let i = 0; i < legs.length; i++) await legendShow(legs[i], i, legs.length);
   bulkResult(p, packs, before, back);
+}
+// まとめ開封の レジェンドの えんしゅつ（1パック開封の レジェンドと おなじ ことば：くらく なる →「…！？」の ため → 白い 光 → 大きい カードと「レジェンド ゲット！！」）
+// やく 3.7びょう。タップで とばす。うごきを へらす 設定では 光の すじ・かみふぶきは 出さない（gx-* の きまり）
+function legendShow(d, i, n) {
+  return new Promise((res) => {
+    const ov = document.createElement('div');
+    ov.id = 'bulk-leg'; ov.className = 'bulk-leg'; ov.dataset.card = d.id; ov.dataset.i = i; ov.setAttribute('role', 'status');
+    ov.innerHTML = `<div class="gx gx-dark gx-long"><b class="gx-q">…！？</b></div>${n > 1 ? `<p class="bl-count">レジェンド ${i + 1} / ${n}</p>` : ''}<p class="lq-up-skip">タップで つぎへ</p>`;
+    document.body.appendChild(ov);
+    let t2 = 0;
+    const end = () => { clearTimeout(t1); clearTimeout(t2); ov.remove(); res(); };
+    const t1 = setTimeout(() => {
+      const f = document.createElement('div'); f.className = 'flash'; setTimeout(() => f.remove(), 900); // 白い 光（1パック開封と おなじ）
+      ov.querySelector('.gx-dark').remove();
+      ov.insertAdjacentHTML('afterbegin', `<div class="gx gx-dark bl-bg"></div><div class="gx gx-rays gx-rainbow"></div><div class="bl-card big-card legend">${fullCard(d)}</div><div class="gx gx-big bl-big"><b>レジェンド<br>ゲット！！</b></div><div class="gx gx-cf">${gxConfettiHTML(70)}</div>`);
+      ov.append(f);
+      sfx.legend();
+      t2 = setTimeout(end, 2200);
+    }, 1500);
+    ov.onclick = end;
+  });
 }
 // まとめ開封の 結果：ぜんぶの カードを グリッドで。レジェンドは にじいろに 光る。はじめて 手に 入れた しゅるいに NEW。上に あわせた かず
 function bulkResult(p, packs, before, back) {
