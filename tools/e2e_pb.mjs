@@ -759,6 +759,27 @@ await page.reload(); await page.click('[data-go=pb]');
   check('つよい版の とくせい：あいての ターンの はじめに うごく（ガブ：ゴブリンの こぶんが 出る）。ふつうでは うごかない。デッキの よわい カードが テーマの カードに 入れかわる（まい数は おなじ）。とうの あいては きめわざと なかまが 1まいずつ 多い', pv.passive >= 1 && pv.toks >= 1 && pv.normalPassive === 0 && pv.swapped && pv.plus[1] === pv.plus[0] + 1, JSON.stringify(pv));
 }
 
+// ---- 顔グラ（2026-11-30）：どの ステージの どの あいても 顔グラが よみこめる（naturalWidth 96）。よみこめない ときは ばんごうに もどる ----
+{
+  await page.click('.pb-steps [data-go=battle]');
+  const faces = [];
+  for (let si = 0; si < 7; si++) {
+    await page.click(`.pb-dot[data-stage="${si}"]`); await page.waitForTimeout(200);
+    await page.waitForFunction(() => [...document.querySelectorAll('img.pb-face')].every((i) => i.complete), null, { timeout: 5000 }).catch(() => {});
+    faces.push(...await page.evaluate((si) => [...document.querySelectorAll('.pb-foe-row')].map((r) => { const im = r.querySelector('img.pb-face'); return { si: si + 1, img: !!im, w: im?.naturalWidth || 0, h: im?.naturalHeight || 0 }; }), si));
+  }
+  const all = await page.evaluate(async () => { const { PB_FACES } = await import('./js/data/pbfaces.js'); const r = []; for (const [k, v] of Object.entries(PB_FACES)) { const im = new Image(); im.src = v; try { await im.decode(); } catch { /* */ } r.push([k, im.naturalWidth, im.naturalHeight]); } return r; });
+  check('顔グラ：ステージ 1〜7 の あいての 画面で、どの あいても 顔グラが よみこめる（96×96）', faces.length === 38 && faces.every((f) => f.img && f.w === 96 && f.h === 96), JSON.stringify(faces.filter((f) => !(f.img && f.w === 96))));
+  check('顔グラ：39まい ぜんぶ（ラヴニカの えらばれかた ちがいも）よみこめる（96×96）', all.length === 39 && all.every(([, w, h]) => w === 96 && h === 96), JSON.stringify(all.filter(([, w]) => w !== 96)));
+  // よみこめない 画像（こわれた データ）：こわれた 画像の しるしを 出さず、まえの ばんごうに もどる
+  await page.click('.pb-dot[data-stage="0"]'); await page.waitForTimeout(200);
+  await page.evaluate(() => { const im = document.querySelector('.pb-foe-row img.pb-face'); im.src = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGAAAABgCAMAAADVRocKAAAA'; });
+  await page.waitForTimeout(500);
+  const fb = await page.evaluate(() => { const b = document.querySelector('.pb-foe-row .pb-char > b'); return { img: !!b.querySelector('img'), text: b.textContent.trim(), broken: [...document.querySelectorAll('img.pb-face')].filter((i) => i.complete && !i.naturalWidth).length }; });
+  check('顔グラ：よみこめない ときは ばんごう（1）に もどる（こわれた 画像の しるしは 出ない）', !fb.img && fb.text === '1' && fb.broken === 0, JSON.stringify(fb));
+  await page.click('[data-back]');
+}
+
 // ---- パックの ひらきかた（v7 → v8）：まえの セーブの うつしかえ ----
 // 「パック」の 枝を 2つ とって いた・第5弾と まほよの カードを もって いる・みならい（きそデッキ）の わらの 魔女 C18（第3弾の カードでも ある）は かぞえない
 {

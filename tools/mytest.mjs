@@ -376,5 +376,11 @@ check('パック＆バトル：まほよパックが ショップに ある（10
   }
   check('つよい版の とくせいが あいての ターンの はじめに うごく（ステージ 1〜7 の ぜんいんで ためす。クリーチャーが いない ときの ＋1/＋1カウンター だけ なにも しない）', tried === 38 && fired >= 36, `${fired} / ${tried}`);
 }
+// ---- 顔グラ（2026-11-30）：39まい ぜんぶ 96×96 の PNG で、色の プロファイル（iCCP）が ない（Android の 一部で こわれた 画像に なった）----
+{
+  const { PB_FACES } = await import('../js/data/pbfaces.js');
+  const info = Object.entries(PB_FACES).map(([k, v]) => { const b = Buffer.from(v.split(',')[1], 'base64'), ch = []; for (let i = 8; i < b.length;) { const n = b.readUInt32BE(i); ch.push(b.toString('ascii', i + 4, i + 8)); i += 12 + n; } return { k, w: b.readUInt32BE(16), h: b.readUInt32BE(20), ch }; });
+  check('顔グラ：39まい・96×96・iCCP なし（IHDR・PLTE・IDAT・IEND だけ）', info.length === 39 && info.every((x) => x.w === 96 && x.h === 96 && !x.ch.includes('iCCP') && x.ch.every((c) => ['IHDR', 'PLTE', 'tRNS', 'IDAT', 'IEND'].includes(c))), JSON.stringify(info.filter((x) => x.ch.includes('iCCP')).map((x) => x.k)));
+}
 console.log(fails ? `FAILED: ${fails} / ${n}` : `ALL OK（${n}）`);
 process.exit(fails ? 1 : 0);

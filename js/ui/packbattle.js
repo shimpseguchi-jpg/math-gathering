@@ -902,9 +902,10 @@ function arena() {
   const foeRow = (f0) => {
     const f = withMode(f0), can = strongOk(S.beat, f0);
     const n = beatOf(f), c = f.char, place = foePlace(f);
-    const face = PB_FACES[f.kihon ? c.id : f.floorId]; // 顔グラ（この 画面 だけ。ない あいては いままで どおり ばんごう）
+    // 顔グラ（この 画面 だけ。ない あいては いままで どおり ばんごう）。よみこめない とき（onerror）も ばんごうに もどす（こわれた 画像の しるしを 出さない。2026-11-30）
+    const face = PB_FACES[f.kihon ? c.id : f.floorId];
     return `<li class="pb-foe-row ${f.strong ? 'strong' : ''}"><button type="button" class="st-ep pb-char ${locked ? 'lock' : n >= PB.need ? 'done' : 'open'} ${f.strong ? 'strong' : ''}" data-foe="${esc(f.key)}" ${ok && !locked ? '' : 'disabled'}>
-    <b>${face ? `<img class="pb-face" src="${face}" alt="" width="96" height="96">` : f.k + 1}</b><span><i class="st-title">${ruby(c.who)}${f.boss ? '<em class="pb-boss">ボス</em>' : ''}</i>
+    <b>${face ? `<img class="pb-face" src="${face}" alt="" width="96" height="96" data-n="${f.k + 1}" onerror="this.replaceWith(document.createTextNode(this.dataset.n))">` : f.k + 1}</b><span><i class="st-title">${ruby(c.who)}${f.boss ? '<em class="pb-boss">ボス</em>' : ''}</i>
       <small class="pb-line">${ruby(`「${c.line}」`)}</small>
       <small class="pb-kind">${pips([...c.cols])}<span>${ruby(`${c.theme}・${c.style}${place ? `（${place}）` : ''}`)}</span></small>
       ${f.kihon ? '' : `<small class="pb-sig">${ruby(f.ghost
