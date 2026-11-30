@@ -843,23 +843,33 @@ check('はじめから やりなおす：コイン 200・せいちょうポイ�
 
 // ---- カットイン（合体版でも：イラストの ある カードが 場に 出ると 帯が すべりこむ・たたかいの くわしくに イラスト。2026-11-30）----
 {
-  await page.evaluate((k) => { const s = JSON.parse(localStorage.getItem(k)); s.tcg = 1; s.cards.W26 = 4; s.cards.B01 = Math.max(16, s.cards.B01 || 0); s.decks.push({ id: 'dcut', name: 'カットイン', cards: [...Array(4).fill('W26'), ...Array(16).fill('B01')] }); s.active = 'dcut'; localStorage.setItem(k, JSON.stringify(s)); }, KEY);
+  await page.evaluate((k) => { const s = JSON.parse(localStorage.getItem(k)); s.tcg = 1; s.cards.W26 = 4; s.cards.W10 = (s.cards.W10 || 0) + 2; s.cards.W02 = (s.cards.W02 || 0) + 2; s.tree = { ...s.tree, cap: 5, deck: 2 }; s.decks.push({ id: 'dcut', name: 'カットイン', cards: [...Array(4).fill('W26'), 'W10', 'W10', 'W02', 'W02'] }); s.active = 'dcut'; localStorage.setItem(k, JSON.stringify(s)); }, KEY);
   await page.reload(); await page.locator('.pb-steps').waitFor();
-  await go('battle'); await page.locator('[data-foe]').first().click(); await page.waitForTimeout(500);
-  if (await page.locator('#sheet:not([hidden]) button:has-text("はじめる")').count()) await sheetClick('はじめる');
-  await page.locator('.battle').waitFor();
-  const seen = () => page.evaluate(() => (window.__cutLog || []).some((x) => x.id === 'W26'));
-  await battle(seen);
-  const ci = await page.evaluate(() => { const c = document.getElementById('cutin'); return c ? { cls: c.className, id: c.dataset.card, tf: getComputedStyle(c.querySelector('.ci-art img')).transform } : null; });
-  await page.waitForFunction(() => !document.getElementById('cutin'), null, { timeout: 4000 }).catch(() => {});
-  const log = await page.evaluate(() => window.__cutLog || []);
-  await page.locator('.zone.mine .perm', { hasText: 'ブリマーズ' }).first().click().catch(() => {}); await page.waitForTimeout(300);
-  const det = await page.evaluate(() => { const im = document.querySelector('#sheet:not([hidden]) .detail-art img'); return im ? im.naturalWidth : 0; });
+  // とまる ところ：ブリマーズの カットインが 出て、ブリマーズが 場に いて、まどが ない
+  const ready = () => page.evaluate(() => (window.__cutLog || []).some((x) => x.id === 'W26') && [...document.querySelectorAll('.zone.mine .perm')].some((p) => /ブリマーズ/.test(p.textContent)) && document.getElementById('sheet').hidden);
+  // ロボットは でたらめに あそぶ ので、ブリマーズを 出す まえに たたかいが おわる（まけ・ブリマーズが たおれる）ことが ある：5回まで
+  let log = [], ci = null, det = 0;
+  for (let t = 0; t < 5 && !det; t++) {
+    if (await page.locator('#sheet:not([hidden]) button:has-text("TCGモードへ")').count()) await sheetClick('TCGモードへ');
+    if (await page.locator('.battle').count()) { await page.click('[data-act=menu]'); await sheetClick('TCGモードへ もどる'); }
+    await go('battle'); await page.locator('[data-foe]').first().click(); await page.waitForTimeout(500);
+    if (await page.locator('#sheet:not([hidden]) button:has-text("はじめる")').count()) await sheetClick('はじめる');
+    await page.locator('.battle').waitFor();
+    await page.evaluate(() => { window.__cutLog = []; });
+    await battle(ready);
+    if (!(await ready())) continue;
+    ci = await page.evaluate(() => { const c = document.getElementById('cutin'); return c ? { cls: c.className, id: c.dataset.card, tf: getComputedStyle(c.querySelector('.ci-art img')).transform } : null; });
+    await page.waitForFunction(() => !document.getElementById('cutin'), null, { timeout: 4000 }).catch(() => {});
+    log = await page.evaluate(() => window.__cutLog || []);
+    await page.locator('.zone.mine .perm', { hasText: 'ブリマーズ' }).first().click().catch(() => {}); await page.waitForTimeout(300);
+    det = await page.evaluate(() => { const im = document.querySelector('#sheet:not([hidden]) .detail-art img'); return im ? im.naturalWidth : 0; });
+  }
   await shot('20_cutin_detail');
   check('カットイン（合体版）：イラストの ある カード（オレスコスの 王 ブリマーズ）が 場に 出ると、じぶんの 色（金）の 帯が 出る（1回）。たたかいの カードの くわしくに イラスト', log.filter((x) => x.id === 'W26' && !x.foe).length === 1 && (!ci || (/own/.test(ci.cls) && ci.tf === 'none')) && det > 0, JSON.stringify({ log, ci, det }));
   if (await page.locator('#sheet:not([hidden]) .sheet-actions button').count()) await page.locator('#sheet:not([hidden]) .sheet-actions button').first().click();
   await page.waitForTimeout(200);
-  if (await page.locator('.battle').count()) { await page.click('[data-act=menu]'); await sheetClick('TCGモードへ もどる'); }
+  if (await page.locator('#sheet:not([hidden]) button:has-text("TCGモードへ")').count()) await sheetClick('TCGモードへ');
+  else if (await page.locator('.battle').count()) { await page.click('[data-act=menu]'); await sheetClick('TCGモードへ もどる'); }
 }
 
 check('そとへの 通信が ない（この ファイル 1つ だけ）', outside.length === 0, outside.slice(0, 3).join(' '));
