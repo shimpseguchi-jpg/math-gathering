@@ -1,7 +1,9 @@
 // 効果音（WebAudio でその場で合成。音声ファイルなし）。タップのあとでないと鳴らない
+import { isOripa } from './solo.js';
 const KEY = 'mtg-sound';
 let ctx = null;
-let on = (() => { try { return localStorage.getItem(KEY) !== 'off'; } catch { return true; } })();
+// まだ きめて いない とき：合体版（さんすうオリパ）は「おと なし」から（2026-11-30）。ほかは いままでどおり「あり」
+let on = (() => { try { const v = localStorage.getItem(KEY); return v == null ? !isOripa() : v !== 'off'; } catch { return !isOripa(); } })();
 
 export const soundOn = () => on;
 export function setSound(v) {

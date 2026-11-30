@@ -95,7 +95,7 @@ export function learnMenu(o) {
   const row = (u, i) => {
     const open = O.unitOpen(u.id), x = l.units[u.id], dn = DAN[u.id] ? x.dan : 0;
     return `<li class="lq-row"><button type="button" class="st-ep lq-unit ${open ? 'open' : 'lock'}" data-unit="${u.id}" ${open ? '' : 'data-locked="1"'}><b><i class="pb-num">${i + 1}</i><i class="lq-mark">${u.mark}</i></b>
-      <span><i class="st-title">${u.name}${open && dn ? ` <i class="lq-dan-chip">${dn}だん</i>` : ''}</i><small>${open ? `${dn ? esc(DAN[u.id][dn - 1][0]) : u.sub}・せいかい ${x.ok}もん${x.clear ? '（クリア）' : ''}` : (O.lockText ? O.lockText(u.id) : `ロック：「せいちょう」で かいほうできる（せいちょうポイント ${O.unitCost(u.id)}）`)}</small></span>
+      <span><i class="st-title">${u.name}${open && dn ? ` <i class="lq-dan-chip">${dn}だん</i>` : ''}</i><small>${open ? `${dn ? esc(DAN[u.id][dn - 1][0]) : u.sub}・せいかい ${x.ok}もん${x.clear ? '（クリア）' : ''}` : (O.lockText ? O.lockText(u.id) : 'まだ ひらいて いない')}</small></span>
       <em>${open ? 'はじめる' : 'ロック'}</em></button>${open && dn ? `<button type="button" class="lq-danb" data-dpick="${u.id}"><b>${dn}だん</b><small>だんを えらぶ</small></button>` : ''}</li>`;
   };
   app().innerHTML = `<main class="zukan construct pb lq-menu pop">
@@ -106,7 +106,7 @@ export function learnMenu(o) {
       <li><span>せいちょうポイント</span><b>${s.gp}</b><small>ポイント</small></li>
       <li><span>れんぞく せいかい</span><b>${l.combo}</b><small>もん（さいこう ${l.best}）</small></li>
     </ul>
-    <p class="pb-guide">${l.combo >= 5 ? `フィーバー中！ コイン ${l.combo >= 10 ? 3 : 2}ばい。まちがえなければ つづくよ。` : 'たんげんを えらんで けいさん しよう。1もん せいかいで 10コイン。5もん れんぞくで フィーバー（コイン 2ばい）、10もんで 3ばい！'}</p>
+    <p class="pb-guide">${l.combo >= 5 ? `フィーバー中！ コイン ${l.combo >= 10 ? 3 : 2}ばい。まちがえなければ つづくよ。` : 'たんげんを えらんで けいさん しよう。だんが 上がるほど 1もんの コインが ふえるよ。5もん れんぞくで フィーバー（コイン 2ばい）、10もんで 3ばい！'}</p>
     <ol class="pb-steps">${UNITS.map(row).join('')}</ol>
     <button type="button" class="btn ghost" data-back="1">ホームへ</button>
   </main>`;
