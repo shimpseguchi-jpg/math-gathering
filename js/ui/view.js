@@ -277,6 +277,7 @@ function detailOne(def, o = {}) {
       <h2>${o.back ? `<small class="detail-back">${ruby('うら')}</small>` : ''}${ruby(i.name)}</h2>
       ${enemy || o.back ? '' : `<span class="cost big">${esc(costLabel(def))}</span>`}
     </div>
+    ${CARD_ART[def.id] ? `<div class="detail-art"><img src="${CARD_ART[def.id]}" alt="" draggable="false"></div>` : ''}
     ${enemy ? '' : colorRow(def)}
     <div class="detail-type">${richType(i.type)} ${pts}</div>
     <p class="detail-text">${richText(i.text) || '（とくべつなのうりょくはない）'}</p>

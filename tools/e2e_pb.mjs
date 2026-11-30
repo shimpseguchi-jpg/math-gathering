@@ -695,7 +695,6 @@ if ((await state()).wins > exB0.wins) {
 }
 check(`ステージ 7 の ボス（有珠）に かつ：ボスの ポイント（＋${PB.boss}P いじょう）・かった 回数 1・アンティは 有珠の 報酬プール（「魔法使いの夜」の カード）から`, !!exWin && /ボスを たおした/.test(exWin.won) && exWin.pts >= PB.boss && exWin.beat === 1 && !!exWin.ante && (exWin.newIds.length === 0 || exWin.newIds.every((id) => /^MY\d\d$/.test(id) && POOLS.ex_alice.includes(id))), JSON.stringify(exWin || {}).slice(0, 300));
 await page.reload(); await page.click('[data-go=pb]');
-
 // ---- パックの ひらきかた（v7 → v8）：まえの セーブの うつしかえ ----
 // 「パック」の 枝を 2つ とって いた・第5弾と まほよの カードを もって いる・みならい（きそデッキ）の わらの 魔女 C18（第3弾の カードでも ある）は かぞえない
 {
@@ -797,6 +796,61 @@ const startMy = async (hand, mine, foes) => { await page.reload(); await page.wa
 }, [hand, mine, foes]); };
 const mp = () => page.evaluate(() => { const s = window.__s, a = s.P.bf.find((p) => p.def.id === 'MY01'); return { mp: a?.mp || 0, life: s.E.life, foes: s.E.bf.map((p) => `${p.def.name}:${p.dmg}`).join(), q: s.aimQ?.length || 0, hand: s.P.hand.length }; });
 const pickSheet = async (label) => { await page.locator('#sheet:not([hidden]) .pick-list').waitFor({ timeout: 5000 }); const t = (await page.locator('#sheet .sheet-title').innerText()).replace(/\s+/g, ' '); await page.locator('#sheet .pick', { hasText: label }).first().click(); await page.click('#sheet [data-ok]'); await page.waitForTimeout(250); return t; };
+// ---- カットイン（イラストの ある カードが 場に 出た とき。2026-11-30）----
+{
+  const startCut = async (mine, foes, hand = []) => { await page.reload(); await page.waitForTimeout(900); return page.evaluate(async ([mine, foes, hand]) => {
+    window.__cutLog = [];
+    const b = await import('./js/ui/battle.js'), { BY_ID, BASICS } = await import('./js/data/cards.js'), { pvp } = await import('./js/data/enemies.js');
+    b.startBattle({ deck: Array(20).fill(BASICS.G), floor: pvp({ deck: Array(20).fill(BASICS.C), first: 'P', life: 20, name: 'テスト' }), diff: 'easy', floorName: 'カットインの テスト', onEnd: () => {}, quit: { label: 'やめる', note: '', go: () => location.reload() },
+      setup: (s, api) => {
+        s.P.hand = hand.map((id) => api.card(BY_ID[id]));
+        s.P.mana = [...'GGGGGGGG'].map((c) => ({ ...api.card(BASICS[c]), tapped: false }));
+        for (const id of mine) { const p = api.enter(s, 'P', BY_ID[id]); p.sick = false; }
+        for (const id of foes) api.enter(s, 'E', BY_ID[id]);
+        s.E.hand = []; window.__s = s;
+      } });
+  }, [mine, foes, hand]); };
+  const cutNow = () => page.evaluate(() => { const c = document.getElementById('cutin'); if (!c) return null; const band = c.querySelector('.ci-band'), img = c.querySelector('.ci-art img'), bs = getComputedStyle(band); return { id: c.dataset.card, cls: c.className, tf: getComputedStyle(img).transform, bg: bs.backgroundImage, anim: bs.animationName, dur: bs.animationDuration, w: img.naturalWidth, name: c.querySelector('.ci-name').innerText.replace(/\s+/g, ' ') }; });
+  // じぶん：ポルクラノス（イラスト あり）×2・森の ちいさな エルフ（なし）。あいて：金づかいの ドラゴン（あり）
+  await startCut(['G17', 'G17', 'G01'], ['R37']);
+  await page.locator('#cutin').waitFor({ timeout: 5000 });
+  const c1 = await cutNow();
+  const t0 = Date.now(); await page.locator('#cutin').click(); // タップで とばす → つぎ（あいての カード）
+  await page.waitForFunction(() => document.getElementById('cutin')?.dataset.card === 'R37', null, { timeout: 3000 });
+  const skipMs = Date.now() - t0, c2 = await cutNow();
+  await shot('31_cutin_foe');
+  await page.waitForFunction(() => !document.getElementById('cutin'), null, { timeout: 4000 }); const autoMs = await page.evaluate(() => window.__cutLog.find((x) => x.id === 'R37').ms);
+  // もう いちど 描いても（場の カードを タップ → とじる）、おなじ カードは 出ない
+  await page.locator('.zone.mine .perm', { hasText: 'ポルクラノス' }).first().click(); await page.waitForTimeout(300);
+  const det = await page.evaluate(() => { const im = document.querySelector('#sheet:not([hidden]) .detail-art img'); return { w: im?.naturalWidth || 0, h: im?.naturalHeight || 0, box: im ? Math.round(im.getBoundingClientRect().width) : 0 }; });
+  await shot('32_detail_art');
+  await page.locator('#sheet:not([hidden]) .sheet-actions button').first().click().catch(() => {}); await page.waitForTimeout(300);
+  await page.locator('.zone.mine .perm', { hasText: 'エルフ' }).first().click().catch(() => {}); await page.waitForTimeout(300);
+  const detNo = await page.locator('#sheet:not([hidden]) .detail-art').count();
+  await page.locator('#sheet:not([hidden]) .sheet-actions button').first().click().catch(() => {}); await page.waitForTimeout(300);
+  const log1 = await page.evaluate(() => window.__cutLog);
+  check('カットイン：イラストの ある カードが 場に 出ると、よこ長の 帯が すべりこむ（じぶん：金色・絵は そのままの むき。カードの 名前）', !!c1 && c1.id === 'G17' && /own/.test(c1.cls) && /move/.test(c1.cls) && c1.tf === 'none' && /248, 208, 56|255, 176, 0/.test(c1.bg) && c1.anim === 'ci-in-l' && c1.dur === '1.2s' && c1.w > 0 && /ポルクラノス/.test(c1.name), JSON.stringify(c1));
+  check('カットイン：タップで とばせる（すぐ つぎへ）。あいての カードは 絵を 左右 はんてん・こい 赤と 紫。やく 1.2びょうで きえる', skipMs < 700 && !!c2 && /foe/.test(c2.cls) && /matrix\(-1, 0, 0, 1/.test(c2.tf) && /122, 12, 46|42, 0, 48/.test(c2.bg) && c2.anim === 'ci-in-r' && autoMs >= 1150 && autoMs < 1500 && /あいての カード/.test(c2.name), JSON.stringify({ skipMs, autoMs, c2 }));
+  check('カットイン：1バトルで おなじ カードは 1回（2まい 出ても・描きなおしても）。イラストの ない カードは 出ない', log1.map((x) => `${x.id}:${x.foe ? 'E' : 'P'}`).join() === 'G17:P,R37:E', JSON.stringify(log1));
+  check('たたかいの カードの くわしく：イラストを 大きく（バインダーと おなじ 4：3）。イラストの ない カードは いままで どおり', det.w > 0 && det.box >= 200 && detNo === 0, JSON.stringify({ det, detNo }));
+  // あとから 出た カード（手札から となえる）でも 出る
+  await startCut([], [], ['G17']);
+  await page.locator('.battle').waitFor(); await page.waitForTimeout(400);
+  const before = (await page.evaluate(() => window.__cutLog)).length;
+  await page.locator('[data-hand="0"]').click(); await page.waitForTimeout(300);
+  if (await page.locator('#sheet:not([hidden]) .sheet-actions button').count()) await page.locator('#sheet:not([hidden]) .sheet-actions button').first().click();
+  await page.locator('#cutin').waitFor({ timeout: 5000 }).catch(() => {});
+  const log2 = await page.evaluate(() => window.__cutLog);
+  check('カットイン：手札から となえて 場に 出た ときも 出る（ポルクラノス）', before === 0 && log2.some((x) => x.id === 'G17' && !x.foe), JSON.stringify(log2));
+  // うごきを へらす せってい：うごかさず ふわっと
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await startCut(['W26'], []);
+  await page.locator('#cutin').waitFor({ timeout: 5000 });
+  const c3 = await cutNow();
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  check('カットイン：うごきを へらす せってい では すべりこまず、ふわっと 出て きえる だけ', !!c3 && /still/.test(c3.cls) && c3.anim === 'ci-fade', JSON.stringify(c3));
+  await page.waitForFunction(() => !document.getElementById('cutin'), null, { timeout: 4000 }).catch(() => {});
+}
 await startMy(['MY47', 'MY47'], ['MY01'], [['てきA', 2, 2], ['てきB', 1, 3]]);
 await page.locator('.battle').waitFor();
 await page.locator('[data-hand="0"]').click(); await sheetClick('使う');
