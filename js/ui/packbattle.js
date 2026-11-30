@@ -32,7 +32,7 @@ import { easyMenu } from './easybattle.js';
 import { fullCan, isFull, setFull, homeTip } from './fullscreen.js';
 import { soundOn, setSound, sfx } from './sfx.js';
 import { nextStep as titleStep, unlockSheet, NEWS_TEXT } from './unlock.js';
-import { sheet, esc, ruby, info, fullCard, toast, COLOR_NAME, cardFace, byColorCost } from './view.js';
+import { sheet, esc, ruby, info, fullCard, toast, COLOR_NAME, cardFace, byColorCost, setPlainCards } from './view.js';
 
 // 単体版（パック＆バトル だけの ゲーム）は べつの セーブ（本編の パック＆バトルと まざらない）。セーブの 中にも solo の しるし
 const SOLO = isSolo();
@@ -124,7 +124,7 @@ const app = () => APP();
 
 // ---- みため：この モードは いつも ドット（GBA ふう）。せっていの みためは かえない（タイトルに もどる ときに もどす） ----
 // pb-on：この モードの あいだだけ（もんだいの 画面も ドットの わく・ボタンに する。css の :root.pb-on[data-theme="gba"]）
-const look = () => { const r = document.documentElement; r.classList.add('pb-on'); r.dataset.theme = 'gba'; };
+const look = () => { const r = document.documentElement; r.classList.add('pb-on'); r.dataset.theme = 'gba'; setPlainCards(false); }; // TCGモード・単体版：カードの 文を ぜんぶ 出す
 const leave = () => { document.documentElement.classList.remove('pb-on'); applyTheme(); BACK(); };
 // ドットの 絵（9×9 の ます）：X の ところを ぬる
 const pix = (rows) => `<svg class="pb-ico" viewBox="0 0 9 9" shape-rendering="crispEdges" aria-hidden="true">${rows.flatMap((r, y) => [...r].map((c, x) => (c === 'X' ? `<rect x="${x}" y="${y}" width="1" height="1"/>` : ''))).join('')}</svg>`;
@@ -261,7 +261,7 @@ const TCG_PASS = 'nozomi';
 // HUB：カードの 画面から もどる さき（'home'＝ホーム、'tcg'＝TCGの メニュー）
 let HUB = 'home';
 const homeL = () => (ORIPA && HUB === 'tcg' ? 'TCGモードへ' : 'ホームへ');
-const lookPop = () => { const r = document.documentElement; r.classList.add('pb-on'); r.dataset.theme = 'pop'; };
+const lookPop = () => { const r = document.documentElement; r.classList.add('pb-on'); r.dataset.theme = 'pop'; setPlainCards(true); }; // がくしゅうモード：カードは 名前・色・イラスト・コスト・P/T だけ（第15弾）
 const foot = () => `<div class="row-btns pb-solo"><button type="button" class="btn" data-snd="1" aria-pressed="${soundOn()}">おと ${soundOn() ? 'あり' : 'なし'}</button><button type="button" class="btn ghost" data-reset="1">はじめから やりなおす</button></div>`;
 async function footTap(b, again) {
   if (b.dataset.full) { await fullTap(); again(); return true; }
@@ -461,7 +461,7 @@ function binderPages(only = null, flow = false) {
 // がくしゅうモード（ホームの「カードバインダー」）からも ひらく（2026-11-30）。おなじ ぶひんで、がくしゅうモードの やくそく（TCGモードに ふれない）を まもる：
 //  デッキの まい数は 出さない・セットの なまえの「パック」を のぞく・もどる さきは ホーム
 function collection(fromLearn = HUB !== 'tcg') {
-  look();
+  look(); setPlainCards(fromLearn); // がくしゅうモードの バインダーは カードの 文を 出さない（第15弾）
   const setName = (n) => (fromLearn ? n.replace(/パック$/, '') : n);
   // がくしゅうモードの バインダーは「おためしパックで 手に 入る カード」だけ：ふつうの 枠の プール（みならい＋第1弾＋第2弾）と とくべつ枠の レジェンド 20しゅ（2026-11-30）
   const B = binderPages(fromLearn ? new Set([...trialPack().ids, ...TRIAL_LEGENDS]) : null, fromLearn), all = B.sets.flatMap((x) => x.ids), haveK = all.filter((id) => own(id) > 0).length;

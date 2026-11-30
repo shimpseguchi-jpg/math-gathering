@@ -2498,7 +2498,6 @@ main.eb { max-width: 980px; margin-inline: auto; }
 .eb-info { position: absolute; top: -8px; right: -8px; width: 28px; height: 28px; border-radius: 50%; border: 2px solid #fff; background: #4361ee; color: #fff; font-weight: 900; cursor: pointer; }
 .eb-acts { display: flex; gap: 10px; justify-content: center; }
 .eb-acts .btn { min-height: 54px; min-width: 160px; font-size: 18px; }
-.eb-note { margin: 10px 0 4px; padding: 8px 12px; border-radius: 12px; background: #fff3c4; color: #5a3d00; font-weight: 800; text-align: center; }
 .eb-stat { text-align: center; }
 .eb-end { text-align: center; padding-top: 40px; }
 .eb-result { font-size: 44px; } .eb-end.win .eb-result { color: #fb8500; } .eb-end.lose .eb-result { color: #4361ee; }
@@ -2535,3 +2534,8 @@ main.eb { max-width: 980px; margin-inline: auto; }
 .pb-char.strong { box-shadow: inset 0 0 0 3px #ff6b9a; }
 .pb-strong-note { color: #ff9ec0; font-weight: 700; }
 .pb-pool-btn.strong { border-color: #ff6b9a; }
+/* ---- がくしゅうモードの カード（第15弾）：名前・色・イラスト・コスト・P/T だけ ---- */
+.card.plain .card-pt { margin-top: auto; }
+.fcard.plain .fc-plain { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 12px 10px; font-weight: 800; }
+.fcard.plain .fc-color { font-size: 15px; }
+.fcard.plain .fc-pt { font-size: 22px; }

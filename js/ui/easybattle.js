@@ -9,7 +9,6 @@ import { sfx } from './sfx.js';
 
 // 小さい カードの キーワードの 札は ことばの せつめい（長おし・2回タップ）を 出さない（かんたんバトルでは キーワードを つかわない。くわしくは「？」で）
 const cardFace = (d) => face0(d).replace(/ data-term="[^"]*"/g, '');
-const NOTE = 'かんたんバトルでは パワーと タフネスだけ つかうよ';
 // まつ 時間（あいての うごきを 見せる）。テスト（自動の ブラウザ）では みじかく
 const WAIT = () => (navigator.webdriver ? 40 : 550);
 const nap = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -123,7 +122,7 @@ function battle(foe) {
 async function detail(c) {
   const d = BY_ID[c.id];
   await sheet(`<div class="ante-card ${d.rar === 'L' ? 'legend' : ''}">${fullCard(d)}</div>
-    <p class="eb-note">${NOTE}</p><p class="eb-stat">この バトルでは コスト <b>${c.cost}</b>・パワー <b>${c.p}</b>・タフネス <b>${c.t}</b></p>`,
+    <p class="eb-stat">この バトルでは コスト <b>${c.cost}</b>・パワー <b>${c.p}</b>・タフネス <b>${c.t}</b></p>`,
   [{ label: 'とじる', value: 0, kind: 'primary' }], { title: 'カードの くわしく' });
 }
 async function tap(e) {

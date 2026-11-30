@@ -19,6 +19,15 @@ const { packsFor, trialPack, TRIAL_LEGENDS } = await import(pathToFileURL(join(R
 const TRIAL_SCOPE = new Set([...trialPack().ids, ...TRIAL_LEGENDS]); // がくしゅうモードの バインダーに のる カード（おためしで 手に 入る もの）
 const { BY_ID } = await import(pathToFileURL(join(ROOT, 'js/data/cards.js')).href);
 const { ANTE_POOLS } = await import(pathToFileURL(join(ROOT, 'js/data/antepools.js')).href); // アンティの あいてごとの 報酬プール
+// がくしゅうモードの カード（第15弾）：カードの 文・効果・キーワード・レアリティを 出さない（名前・色・イラスト・コスト・P/T だけ）
+const { CARD_TEXT } = await import(pathToFileURL(join(ROOT, 'js/data/texts.js')).href);
+// カードの 文の はじめの 8もじ（ルビ・きごう・空白 なし）。8もじ ない カードは ''
+const ruleBit = (id) => { const t = (CARD_TEXT[id]?.text || '').replace(/（[ぁ-ゖー]+）|[*｜《》\s]/g, ''); return t.length >= 8 ? t.slice(0, 8) : ''; };
+// 画面の 文字（ルビ・空白 なし）
+const shownText = (sel) => page.evaluate((q) => [...document.querySelectorAll(q)].map((e) => { const c = e.cloneNode(true); c.querySelectorAll('rt').forEach((r) => r.remove()); return c.textContent; }).join('').replace(/\s/g, ''), sel);
+// カードの 見た目が「名前・色・イラスト・コスト・P/T だけ」か：.plain で、文・キーワード・レアリティ・タイプの ところが ない
+const plainOf = (sel) => page.evaluate((q) => { const els = [...document.querySelectorAll(q)]; return { n: els.length, plain: els.filter((e) => e.classList.contains('plain')).length, extra: els.reduce((t, e) => t + e.querySelectorAll('.card-kw, .rar, .card-type, .fc-text, .fc-type, .fc-foot, .fc-rar, .detail-text, .detail-type').length, 0), name: els.every((e) => !!e.querySelector('.card-name, .fc-name')), cost: els.every((e) => !!e.querySelector('.cost')), pt: els.every((e) => !!e.querySelector('.card-pt, .fc-pt')) }; }, sel);
+const isPlainOk = (r) => r.n > 0 && r.plain === r.n && r.extra === 0 && r.name && r.cost && r.pt;
 const TRIES = Number(process.env.TRIES || 12);
 const CHROME = process.env.CHROME || '/opt/pw-browsers/chromium-1194/chrome-linux/chrome';
 const browser = await chromium.launch(existsSync(CHROME) ? { executablePath: CHROME } : {});
@@ -136,13 +145,15 @@ check('①b まとめ開封の ボタン（×5・×10）が ある。コイン�
 check('①b パック（おためし）：出るのは「おためしパック」1しゅるい だけ（ほかの パックの 行・ロックの 行・ほかの パックの ちゅうい書きは ない）。中身は みならい・第1弾・第2弾 あわせて 252しゅるい。1つ 100コイン。みためは ポップ', (await page.locator('[data-buy]').evaluateAll((xs) => xs.map((x) => x.dataset.buy).join())) === 'trial' && await page.locator('.pop-trial .pop-pack').count() === 1 && /おためしパック/.test(await text('.pop-trial .pop-pack')) && !/ほかの パック|ロック|せいちょう|第1弾|みならい/.test(await text('.pop-trial')) && await page.locator('.pop-trial .zk-note').count() === 0 && trialPool === '252' && /100コイン/.test(await text('.pop-trial')) && (await page.evaluate(() => document.documentElement.dataset.theme)) === 'pop', `${trialPool}・${(await text('.pop-trial')).slice(0, 120)}`);
 await page.click('[data-buy=trial]'); const trialT = await text('#sheet .sheet-body'); await sheetClick('あける');
 // おためしの あけかた：ふつうより はで（lavish）。レジェンドは くらく なって ため → 光の すじ・「レジェンド ゲット！！」・かみふぶき・ゆれ（4px・0.3びょう）
-const fx = { lavish: await page.locator('main.gacha.lavish').count(), dark: 0, big: 0, rays: 0, cf: 0, shake: '', legend: 0 }, legArt = [];
+const fx = { lavish: await page.locator('main.gacha.lavish').count(), dark: 0, big: 0, rays: 0, cf: 0, shake: '', legend: 0 }, legArt = [], trialPlain = { big: [], grid: null };
 for (let i = 0; i < 400 && await page.locator('.gacha').count(); i++) {
   const seen = await page.evaluate(() => ({ dark: !!document.querySelector('.gx-dark'), big: !!document.querySelector('.gx-big'), rays: !!document.querySelector('.gx-rays'), cf: !!document.querySelector('.gx-cf'), legend: !!document.querySelector('.big-card.legend'), art: (() => { const c = document.querySelector('.big-card.legend'); if (!c) return null; const im = c.querySelector('.fc-art.has-img img'); return { id: c.dataset.card, img: im ? `${im.getAttribute('src').slice(0, 22)} ${im.naturalWidth}x${im.naturalHeight} ${im.complete}` : '' }; })(), shake: document.querySelector('main.gacha.gx-shake') ? getComputedStyle(document.querySelector('main.gacha.gx-shake')).animationDuration : '' }));
   for (const k of ['dark', 'big', 'rays', 'cf', 'legend']) if (seen[k]) fx[k]++;
   if (seen.shake) fx.shake = seen.shake;
   // おためしの レジェンド（20まい）は イラスト つき：大きい リビールで 絵の わくに その 絵（160×120）が 出る（おなじ しゅんかんに しらべる）
   if (seen.art) legArt.push(seen.art);
+  if (await page.locator('.big-card .fcard').count()) { const id = await page.locator('.big-card').first().getAttribute('data-card'); trialPlain.big.push({ id, r: await plainOf('.big-card .fcard'), bit: ruleBit(id), shown: await shownText('.big-card') }); }
+  if (await page.locator('.pack-grid .card').count() && !trialPlain.grid) trialPlain.grid = await plainOf('.pack-grid .card');
   let did = false;
   for (const [sel, wait] of [['[data-open]', 900], ['[data-flip]', 250], ['.stage.shown', 400], ['[data-done]', 100]]) if (await page.locator(sel).count()) { await page.click(sel, { force: true }); await page.waitForTimeout(wait); did = true; break; }
   if (!did) await page.waitForTimeout(150);
@@ -154,6 +165,8 @@ check('①b おためしの 大きい リビール：とくべつ枠の レジ�
 check('①b おためしの あけかた：ふつうより はで（くらく なる・光の すじ・かみふぶき）。はじめての おためしは かならず レジェンド →「レジェンド ゲット！！」・ゆれは 0.3びょう', fx.lavish === 1 && fx.dark > 0 && fx.rays > 0 && fx.cf > 0 && fx.big > 0 && fx.legend > 0 && fx.shake === '0.3s', JSON.stringify(fx));
 check('①b おためしの きろく：1パックめ・レジェンドが 出た（miss 0）・出た 8まいは trial.got に（パックの 解放には かぞえない）。パックの 解放は かわらない', sT.trial?.n === 1 && sT.trial.miss === 0 && Object.values(sT.trial.got).reduce((t, x) => t + x, 0) === 8 && Object.keys(sT.packs || {}).length === 0, JSON.stringify(sT.trial));
 check('①b おためしで 買う：コインが 100 へって、カードが 8まい ふえる（ほんものの コレクションに 入る）。あけおわると おためしの 画面に もどる', sT.pts === 100 && count(sT) === 22 && sT.opened === 1 && await page.locator('.pop-trial').count() === 1 && /200コイン − 100コイン ＝ 100コイン/.test(trialT.replace(/\s/g, ' ')) && (await text('#pb-pts')) === '100', `${trialT.slice(0, 60)}・${sT.pts}・${count(sT)}`);
+{ const bad = trialPlain.big.filter((x) => !isPlainOk(x.r) || (x.bit && x.shown.includes(x.bit)));
+  check('①b おためしの 開封（がくしゅうモード）：大きい カードも 結果の ならびも 名前・色・イラスト・コスト・P/T だけ（カードの 文・キーワード・レアリティは 出ない。「NEW」などの 画面の 文字は そのまま）', trialPlain.big.length >= 1 && !bad.length && !!trialPlain.grid && isPlainOk(trialPlain.grid), JSON.stringify({ n: trialPlain.big.length, bad: bad.slice(0, 2), grid: trialPlain.grid })); }
 await page.click('[data-back]'); await page.locator('.oripa-doors').waitFor();
 check('①b ホームの カード数も ふえて いる（TCGモードが ひらいても その まま つかえる）', /22/.test(await text('.pb-stats')));
 // ---- ①c がくしゅうモード（まだ TCGモードが ひらく まえ）の「カードバインダー」：TCGモードと おなじ バインダー。TCGモードに ふれない ----
@@ -166,6 +179,12 @@ for (let i = 0; i < 30 && !(await page.locator('.bd-pocket.has').count()); i++) 
 await page.locator('.bd-pocket.has').first().click(); await page.waitForTimeout(250);
 learnTexts.push({ where: 'カードバインダー（大きく 見る：カードの 文 いがい）', t: await page.evaluate(() => { const c = document.querySelector('#sheet:not([hidden])').cloneNode(true); c.querySelectorAll('.fcard, .card').forEach((x) => x.remove()); return c.innerText.replace(/\s+/g, ' '); }) });
 const bl2 = await page.locator('#sheet:not([hidden]) .fcard').count();
+{ const pk = await plainOf('#bd-page .bd-pocket.has .card'), big = await plainOf('#sheet:not([hidden]) .fcard');
+  // ルールテキストの ある カードを 1まい：大きく 見ても 文が 出ない
+  const withText = await page.evaluate((ids) => [...document.querySelectorAll('#bd-page .bd-pocket.has')].map((x) => x.dataset.card).find((id) => ids.includes(id)) || null, Object.keys(CARD_TEXT).filter((id) => ruleBit(id)));
+  let bigT = null;
+  if (withText) { await sheetClick('バインダーに もどる'); await page.click(`.bd-pocket[data-card="${withText}"]`); await page.waitForTimeout(250); bigT = { id: withText, bit: ruleBit(withText), shown: await shownText('#sheet:not([hidden]) .sheet-body'), r: await plainOf('#sheet:not([hidden]) .fcard') }; }
+  check('①c がくしゅうモードの バインダー：ポケットも 大きい 表示も 名前・色・イラスト・コスト・P/T だけ（カードの 文・キーワード・レアリティは 出ない）', isPlainOk(pk) && isPlainOk(big) && (!bigT || (isPlainOk(bigT.r) && !bigT.shown.includes(bigT.bit))), JSON.stringify({ pk, big, bigT: bigT && { id: bigT.id, bit: bigT.bit, hit: bigT.shown.includes(bigT.bit) } })); }
 await sheetClick('バインダーに もどる');
 await page.click('.bd-top [data-back]'); await page.locator('.oripa-doors').waitFor();
 const stB = await state();
@@ -205,6 +224,8 @@ check('①c がくしゅうモード（TCGモードが ひらく まえ）から
   await page.click('[data-pick]'); await page.locator('.eb-pickscr').waitFor(); await shot('01d_easy_pick');
   const pk = await page.evaluate(() => ({ on: [...document.querySelectorAll('.eb-opt[data-id]')].map((x) => [x.dataset.id, x.disabled]), no: [...document.querySelectorAll('.eb-opt.eb-no')].map((x) => [x.dataset.no, x.disabled, getComputedStyle(x).filter]) }));
   const stP = await state(), ownIn = [...TRIAL_SCOPE].filter((id) => stP.cards[id] > 0);
+  const pickPlain = await plainOf('.eb-opt .card');
+  check('①d かんたんバトルの デッキを えらぶ：カードは 名前・色・イラスト・コスト・P/T だけ（クリーチャー いがいの P/T は「—」）', isPlainOk(pickPlain) && (await page.locator('.eb-opt.eb-no .card-pt').evaluateAll((xs) => xs.every((x) => x.textContent.trim() === '—'))), JSON.stringify(pickPlain));
   check('①d デッキを えらぶ：もって いる カード（がくしゅうモードの バインダーと おなじ はんい）を ならべ、クリーチャーは えらべる・クリーチャー いがいは グレーで えらべない', pk.on.length + pk.no.length === ownIn.length && pk.on.every(([id, d]) => isCr(id) && !d) && pk.no.length > 0 && pk.no.every(([id, d, f]) => !isCr(id) && d && /grayscale/.test(f)), JSON.stringify({ on: pk.on.length, no: pk.no.length, own: ownIn.length }));
   const picks = pk.on.map(([id]) => id).slice(0, 6);
   for (const id of picks.slice(0, 5)) await page.click(`.eb-opt[data-id="${id}"]`);
@@ -221,11 +242,13 @@ check('①c がくしゅうモード（TCGモードが ひらく まえ）から
   await page.locator('.eb-foe').nth(0).click(); await page.locator('.eb-battle').waitFor(); await shot('01d_easy_battle');
   const b1 = await ebs();
   check('①d バトルの はじめ：ライフ じぶん 10・あいて 8（やさしい）。デッキは 10まい（手札 3まい ＋ ターンの はじめに 1まい ひく → 手札 4・のこり 6）。マナ 1/1・ターン 1/10', b1.P.life === 10 && b1.E.life === EASY_FOES[0].life && b1.E.life === 8 && b1.P.hand === 4 && b1.P.deck === 6 && b1.P.mana === 1 && b1.P.max === 1 && b1.turn === 1 && /1 \/ 10/.test(await text('#eb-turn')), JSON.stringify(b1));
-  // カードの くわしく：パワーと タフネスだけ
+  // カードの くわしく：名前・色・イラスト・コスト・P/T だけ（カードの 文は 出ない ので「パワーと タフネスだけ」の ちゅうい書きも ない）
+  const hid = await eb(() => globalThis.__eb.s.P.hand[0].id);
   await page.locator('#eb-hand .eb-info').first().click(); await page.waitForTimeout(200);
-  const det = await text('#sheet:not([hidden]) .sheet-body'), detF = await page.locator('#sheet:not([hidden]) .fcard').count();
+  const det = await text('#sheet:not([hidden]) .sheet-body'), detF = await plainOf('#sheet:not([hidden]) .fcard'), detS = await shownText('#sheet:not([hidden]) .sheet-body');
   await sheetClick('とじる');
-  check('①d カードの くわしく：大きな カードと「かんたんバトルでは パワーと タフネスだけ つかうよ」', detF === 1 && /かんたんバトルでは パワーと タフネスだけ つかうよ/.test(det), det.slice(0, 80));
+  const hand = await plainOf('#eb-hand .eb-card .card'), field = await plainOf('#eb-pfield .eb-card .card, #eb-efield .eb-card .card');
+  check('①d かんたんバトルの カード（手札・カードの くわしく）：名前・色・イラスト・コスト・P/T だけ（カードの 文・キーワード・レアリティは 出ない）。「パワーと タフネスだけ つかうよ」の ちゅうい書きも ない', isPlainOk(detF) && isPlainOk(hand) && (field.n === 0 || isPlainOk(field)) && !/パワーと タフネスだけ/.test(det) && (!ruleBit(hid) || !detS.includes(ruleBit(hid))), JSON.stringify({ detF, hand, det: det.slice(0, 60) }));
   // マナが たりない カードは 出せない。出せる カードを 出す
   const mana = await eb(() => { const s = globalThis.__eb.s; return s.P.hand.map((c) => c.cost); });
   // 出せる カードが 手札に ない ときは、コスト 1 の カードを 手札に 入れる（テストの ため）
@@ -480,6 +503,13 @@ const zArt = async (id) => { if (!(await findCard(id))) return { miss: id }; con
 const plainId = Object.keys(stZ.cards).find((id) => stZ.cards[id] > 0 && !TRIAL_IDS.includes(id) && !POOL_ART_IDS.includes(id) && /^[WURGC]\d/.test(id));
 const zl = await zArt(trialLeg[0]), zp = await zArt(plainId);
 check('④b バインダーの カードを タップすると 大きい 表示（おためしの レジェンドは イラスト 160×120・イラストの ない カードは 色の マーク）。「バインダーに もどる」で おなじ ページへ', zl.img === '160x120' && zl.has && zl.back && !zp.img && !zp.has && zp.emb > 0 && zp.back, JSON.stringify({ id: trialLeg[0], zl, plainId, zp }));
+// TCGモードの コレクションは いままで どおり カードの 文・キーワード・レアリティを ぜんぶ 出す（第15弾）
+{ const tid = Object.keys(stZ.cards).find((id) => stZ.cards[id] > 0 && ruleBit(id));
+  await findCard(tid); const pk = await plainOf('#bd-page .bd-pocket.has .card');
+  await page.click(`.bd-pocket[data-card="${tid}"]`); await page.waitForTimeout(250);
+  const r = { id: tid, bit: ruleBit(tid), shown: await shownText('#sheet:not([hidden]) .sheet-body'), text: await page.locator('#sheet:not([hidden]) .fcard .fc-text').count(), rar: await page.locator('#sheet:not([hidden]) .fcard .fc-rar').count(), plain: await page.locator('#sheet:not([hidden]) .fcard.plain').count() };
+  await sheetClick('バインダーに もどる');
+  check('TCGモードの コレクション：カードの 文・効果・レアリティは いままで どおり 出る（大きい 表示に ルールテキスト）', pk.plain === 0 && pk.n > 0 && r.plain === 0 && r.text === 1 && r.rar === 1 && r.shown.includes(r.bit), JSON.stringify({ id: r.id, bit: r.bit, hit: r.shown.includes(r.bit), pkPlain: pk.plain })); }
 await page.click('[data-back]'); await page.locator('main.tcg-menu').waitFor();
 await go('grow');
 check('② せいちょう：「がくしゅう」の 枝（まぜまぜ 3・ぶんしょうもんだい 5）が「パック」の 枝とは べつに ある。まえからの 枝も そのまま', (await page.locator('.em-branch').evaluateAll((xs) => xs.map((x) => x.dataset.branch).join())) === 'learn,cap,pack,quiz,deck' && /まぜまぜ/.test(await text('.em-node[data-b=learn][data-i="0"]')) && /3ポイント/.test(await text('.em-node[data-b=learn][data-i="0"]')) && /5ポイント/.test(await text('.em-node[data-b=learn][data-i="1"]')) && /かけざん/.test(await text('.em-node[data-b=learn][data-i="2"]')) && /5ポイント/.test(await text('.em-node[data-b=learn][data-i="2"]')) && await page.locator('.em-branch[data-branch=pack] .em-node').count() === 13 && await page.locator('.em-node').count() === 25);
@@ -710,13 +740,16 @@ await page.click('[data-quit]'); await sheetClick('やめる');
   const seenB = new Set(Object.keys(t5.s0.cards).filter((id) => t5.s0.cards[id] > 0)), expNew = [];
   for (const id of t5.r.ids) if (!seenB.has(id)) { seenB.add(id); expNew.push(id); }
   check('まとめ開封の 結果：ぜんぶを グリッドで 1まいずつ の えんしゅつ なし。レジェンドは にじいろに 光る。はじめての しゅるいに NEW。上に あわせた かず（何まい中 レジェンド 何まい・あたらしい カード 何しゅるい）', await page.locator('.gacha').count() === 0 && t5.r.legendGlow && t5.r.news === expNew.length && t5.r.newIds.join() === expNew.join() && t5.r.sum === `ぜんぶで ${t5.r.cards}まい の うち レジェンド ${t5.r.legends}まい・あたらしい カード ${expNew.length}しゅるい`, t5.r.sum);
-  await page.locator('.bulk-card').first().click(); await page.waitForTimeout(250); const bigB = await page.locator('#sheet:not([hidden]) .fcard').count(); await sheetClick('もどる');
+  const bulkPlain = await plainOf('.bulk-card .card');
+  await page.locator('.bulk-card').first().click(); await page.waitForTimeout(250); const bigB = await page.locator('#sheet:not([hidden]) .fcard').count(); const bigBP = await plainOf('#sheet:not([hidden]) .fcard'); await sheetClick('もどる');
+  check('まとめ開封（おためし・がくしゅうモード）：結果の ならびも 大きい 表示も 名前・色・イラスト・コスト・P/T だけ', isPlainOk(bulkPlain) && isPlainOk(bigBP), JSON.stringify({ bulkPlain, bigBP }));
   await page.click('.bulk-res [data-back]'); await page.locator('.pop-trial').waitFor();
   check('まとめ開封の 結果の カードを タップすると 大きく 見られる。「パック（おためし）へ」で もどる。のこり 2400コイン → ×10 も おせる', bigB === 1 && !(await page.locator('[data-buyn=trial][data-n="10"]').isDisabled()));
   // TCGモード：パック（TCG）×10・コイン不足
   await page.click('.pop-trial [data-back]'); await page.locator('.oripa-doors').waitFor();
   await go('shop'); await page.waitForTimeout(150);
   const sh10 = await bulk('[data-buyn=p1][data-n="10"]', 10, 'shop10');
+  { const g = await plainOf('.bulk-card .card'); check('パック（TCG）の まとめ開封の 結果は いままで どおり（レアリティ・キーワード・タイプを 出す。がくしゅうモードの 見た目では ない）', g.n > 0 && g.plain === 0 && (await page.locator('.bulk-card .card .rar').count()) > 0, JSON.stringify(g)); }
   check('まとめ開封（パック（TCG）みならい ×10）：10パック・1000コイン。中身は ショップと おなじ（みならいパックの カードだけ・とくべつ枠 なし・trial は かわらない）', sh10.r.packs === 10 && sh10.s1.pts === sh10.s0.pts - 1000 && count(sh10.s1) === count(sh10.s0) + sh10.r.cards && sh10.r.per.every((p) => !p.sp) && JSON.stringify(sh10.s1.trial) === JSON.stringify(sh10.s0.trial), JSON.stringify({ pts: [sh10.s0.pts, sh10.s1.pts], cards: sh10.r.cards }));
   check('パック（TCG）の まとめ開封でも、出た レジェンドの かず だけ ①えんしゅつ → ②カード', sh10.shows.length === sh10.r.legends && sh10.shows.every((x) => BY_ID[x.c]?.rar === 'L' && x.phases.join() === 'q,get,view' && x.card), `${sh10.shows.length} / ${sh10.r.legends}`);
   // レジェンドが 出ない ばめん：みならいパックの レジェンドを ぜんぶ 4まい もって いる（4まい もって いる カードは 出ない）
