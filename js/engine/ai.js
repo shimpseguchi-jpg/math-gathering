@@ -445,13 +445,18 @@ function attack0(s) {
   }
   let atkers = ready.filter((p) => !keep.has(p));
   let out = s.floor.assign(s, atkers, api).filter((a) => a.t);
-  // ブロックされて倒されるだけの攻撃はやめる（2回まで見なおす）
-  for (let k = 0; k < 2; k++) {
+  // レース（2026-11-30）：あいての ライフが すくない（こちらの こうげき できる パワーの あわせ いか・6 いか）ときは、すこし そんを しても こうげきを とおしに いく
+  const foeLife = typeof s.E.life === 'number' ? s.E.life : Infinity;
+  const race = s.floor.id === 'pvp' && foeLife <= Math.max(6, ready.reduce((t, p) => t + Math.max(0, power(s, p)), 0));
+  // ブロックされて倒されるだけの攻撃はやめる（2回まで見なおす）。ただし レースの ときは やめない
+  for (let k = 0; k < 2 && !race; k++) {
     const bl = api.enemyBlocks(s, out);
     const bad = out.filter((a) => {
       const b = bl.get(a.p.uid); if (!b || a.p.def.mustAttack) return false;
       const f = blockFacts(s, a.p, b);
-      return !f.survives && !f.kills;
+      // あいての ブロッカーを たおせる あいうち（こちらも しぬ）は、あいての ブロッカーの ほうが ねうちが 高ければ こうげきする
+      if (f.kills) return false;
+      return !f.survives;
     }).map((a) => a.p);
     if (!bad.length) break;
     atkers = atkers.filter((p) => !bad.includes(p));
@@ -666,6 +671,8 @@ function blocks(s, attackers) {
     map.set(a.uid, best); avail.splice(avail.indexOf(best), 1);
     incoming -= hasKw(s, a, 'trample') ? Math.min(power(s, a), pt(s, best)[1]) : power(s, a);
   }
+  // ライフを まもる ブロック（2026-11-30）：のこりの こうげきで しぬ／ライフが 半分 いかに なる なら、やすい ブロッカーで うける（game.js の lifeBlocks）
+  api.lifeBlocks(s, s.P, attackers, map, avail);
   return map;
 }
 

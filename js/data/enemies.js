@@ -838,6 +838,7 @@ export function tutorial() {
 export function pvp(g) {
   return {
     id: 'pvp', name: g.name || 'あいて', faceUnit: 1, faceLabel: 'あいて', first: g.first || 'P',
+    smartBlock: g.smartBlock ?? true, // デッキで たたかう CPU の ブロック：やすい ブロッカー から・ライフを まもる（game.js の enemyBlocks。リアルタイムたいせんは ひとが えらぶ ので false）
     setup(s, E) {
       Object.assign(s.E, { lib: shuffle(s.rng, g.deck.map((d) => E.card(d))), cols: new Set(g.deck.flatMap(E.colorsOf)), hand: [], mana: [], suspended: [], life: g.life || 20, noLifeGain: false, flags: {} });
       if (g.cmd) E.setCommander(s.E, g.cmd, g.cmdOpt); // 統率者戦

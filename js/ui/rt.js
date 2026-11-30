@@ -341,7 +341,7 @@ function runMatch(app, back, o, deck, room, foeName, opt = {}) {
 
   const hostIds = side === 'h' ? deck.d : room.foe.d, guestIds = side === 'h' ? room.foe.d : deck.d;
   startBattle({
-    deck: hostIds.map((id) => BY_ID[id]), floor: pvp({ deck: guestIds.map((id) => BY_ID[id]), name: foeName, first: 'P' }), floorName: `${foeName}と たいせん`, diff: 'normal',
+    deck: hostIds.map((id) => BY_ID[id]), floor: pvp({ deck: guestIds.map((id) => BY_ID[id]), name: foeName, first: 'P', smartBlock: false }), floorName: `${foeName}と たいせん`, diff: 'normal',
     seed: room.seed, rt,
     quit: { label: 'こうさんする（まけに なる）', note: 'こうさんすると、この たいせんは まけに なるよ。ほんとうに やめる？', go: resign },
     onEnd: (r) => report(r),

@@ -1014,6 +1014,7 @@ export function enemyBlocks(s, atk) {
     const b = avail.filter((x) => canBlock(s, x, a.p)).sort((x, y) => power(s, y) - power(s, x))[0];
     if (b) { blocks.set(a.p.uid, b); avail.splice(avail.indexOf(b), 1); L(s, `${b.def.name} は ${a.p.def.name} を ブロック しなければ ならない`); }
   }
+  const smart = !!s.floor?.smartBlock; // デッキで たたかう CPU（pvp）：やすい ブロッカー から・ライフを まもる ブロック（2026-11-30）
   for (const a of order) {
     if (blocks.has(a.p.uid)) continue;
     let best = null, bv = 0;
@@ -1021,11 +1022,36 @@ export function enemyBlocks(s, atk) {
       if (!canBlock(s, b, a.p)) continue;
       const f = blockFacts(s, b, a.p);
       const v = (f.kills ? 2 : 0) + (f.survives ? 1 : 0);
-      if (v > bv) { bv = v; best = b; }
+      // おなじ ねうちの ブロックなら、いちばん やすい ブロッカーで（だいじな ブロッカーを 小さい あいてに つかわない）
+      if (v > bv || (smart && v === bv && v > 0 && blockValue(s, b) < blockValue(s, best))) { bv = v; best = b; }
     }
     if (best) { blocks.set(a.p.uid, best); avail.splice(avail.indexOf(best), 1); }
   }
+  if (smart) lifeBlocks(s, s.E, atk.filter((a) => !atCreature(a)).map((a) => a.p), blocks, avail);
   return blocks;
+}
+// ブロッカーの ねうち（やすい ものから つかう）：パワー ＋ タフネスの 半分 ＋ レアリティ（トークンは レアリティ なし）
+export function blockValue(s, p) { if (!p) return Infinity; const RV = { C: 1, U: 2, R: 3, L: 4 }; return power(s, p) + pt(s, p)[1] / 2 + (p.token ? 0 : RV[p.def.rar] || 0); }
+// ライフを まもる ブロック（のびる ための ブロック。2026-11-30）：ブロックされて いない こうげきで
+//   しんで しまう → どの ブロッカーでも うける／ライフが 半分 いかに なる → その こうげき より ねうちの ひくい いちばん やすい ブロッカーで うける
+//   いちばん 大きい こうげきから じゅんに、ブロックできる かぎり。side：まもる がわ、atkers：本体を ねらう こうげき、map：きまった ブロック（ふやす）、avail：のこりの ブロッカー（へらす）
+export function lifeBlocks(s, side, atkers, map, avail) {
+  if (typeof side.life !== 'number') return map;
+  const through = (p) => (hasKw(s, p, 'trample') ? 0.5 : 1) * Math.max(0, power(s, p));
+  for (let guard = 0; guard < 8; guard++) {
+    const open = atkers.filter((p) => !map.has(p.uid)).sort((x, y) => through(y) - through(x));
+    const dmg = open.reduce((t, p) => t + Math.max(0, power(s, p)), 0);
+    const lethal = dmg >= side.life, heavy = dmg > 0 && side.life - dmg <= side.life / 2;
+    if (!lethal && !heavy) break;
+    let done = false;
+    for (const a of open) {
+      const cand = avail.filter((b) => canBlock(s, b, a) && (lethal || blockValue(s, b) <= blockValue(s, a))).sort((x, y) => blockValue(s, x) - blockValue(s, y));
+      if (!cand.length) continue;
+      map.set(a.uid, cand[0]); avail.splice(avail.indexOf(cand[0]), 1); done = true; break;
+    }
+    if (!done) break;
+  }
+  return map;
 }
 
 function combatAI(s) {
@@ -1181,7 +1207,7 @@ Object.assign(api, {
   setCommander, cmdTax, cmdCost, useBreak, canBreak, takePick, REIJU_START, shielded, silenced, uncounterable, equipCost, mostOrder,
   damage, hurt, gainLife, hitEnemy, hitTarget, fight, sba, leave, destroy, exile, bounce, exileLinked, reveal, enemyCast,
   refill, discard, untap, coven, hellbent, rollDie, enemyAttack,
-  shuffleLib: (s) => { s.P.lib = shuffle(s.rng, s.P.lib); }, enemyBlocks, fightsBack, canBlock, blockFacts, is, isCreature, isPW, onBf, colorsOf, card, bolster, formidable, totalPower, levelRow,
+  shuffleLib: (s) => { s.P.lib = shuffle(s.rng, s.P.lib); }, enemyBlocks, lifeBlocks, blockValue, fightsBack, canBlock, blockFacts, is, isCreature, isPW, onBf, colorsOf, card, bolster, formidable, totalPower, levelRow,
   swapSides, attackTriggers, combatStart,
   creatures: (s, side) => s[side].bf.filter(isCreature),
   gain: (s, n) => gainLife(s, n),
