@@ -291,7 +291,8 @@ check('パック＆バトル：まほよパックが ショップに ある（10
 }
 // ---- 特別ステージ「番外編の 挑戦者たち」（2026-11-27）----
 {
-  const { PB_STAGES, PB_MAIN, PB_EX, PB_CHARS, foesOf, guildFloor, ghostDeck, antePick, endlessAt, topStage, battleGain } = await import('../js/data/packbattle.js');
+  const { PB_STAGES, PB_MAIN, PB_EX, PB_CHARS, foesOf, guildFloor, ghostDeck, antePick, antePool, anteKey, endlessAt, topStage, battleGain } = await import('../js/data/packbattle.js');
+  const { ANTE_POOLS } = await import('../js/data/antepools.js');
   const { PB_LINES } = await import('../js/data/pbfoes.js');
   const { SET_OF } = await import('../js/data/cards.js');
   const { fight } = await import('../js/engine/run.js');
@@ -306,8 +307,17 @@ check('パック＆バトル：まほよパックが ショップに ある（10
   check('名前：カルデアの 挑戦者・星・穹・アキラ・リン', /挑戦者/.test(PB_CHARS.ex_fgo.who) && PB_CHARS.ex_hoshi.who === '星（ほし）' && PB_CHARS.ex_kyuu.who === '穹（きゅう）' && PB_CHARS.ex_akira.who === 'アキラ' && PB_CHARS.ex_rin.who === 'リン' && PB_EX.ex_akira.ids.join() !== PB_EX.ex_rin.ids.join() && PB_CHARS.ex_akira.cols !== PB_CHARS.ex_rin.cols && PB_EX.ex_rin.ids.filter((id) => SET_OF[id] === 16).length !== PB_EX.ex_akira.ids.filter((id) => SET_OF[id] === 16).length && /青崎橙子/.test(PB_CHARS.ex_touko.who) && /青崎青子/.test(PB_CHARS.ex_aoko.who) && /久遠寺有珠/.test(PB_CHARS.ex_alice.who));
   check('セリフ：8人に 4つずつ（とうじょう・きめわざ・ピンチ・まけた とき）', fs.every((f) => { const L = PB_LINES[f.floorId]; return L && L.start && L.sig && L.low && L.win; }));
   let x = 5; const rnd = () => (x = (x * 16807) % 2147483647) / 2147483647;
-  check('アンティ：その あいての 番外編の カードが 出る（200回ずつ）', fs.every((f) => Array.from({ length: 200 }, () => antePick(f, rnd)).every((d) => d && WANT[f.floorId].includes(SET_OF[d.id]))));
-  check('アンティ：ほかの ステージは いままで どおり（ステージ 6 は 第1・2・5弾）', Array.from({ length: 100 }, () => antePick(foesOf(5, 1)[0], rnd)).every((d) => [1, 2, 5].includes(SET_OF[d.id])));
+  // アンティ（2026-11-30）：あいてごとの 報酬プール 18しゅるい（C10・U5・R2・L1・かさならない）から どれも おなじ 出やすさで 1まい
+  const allFoes = new Map(); for (let seed = 1; seed <= 60; seed++) for (let si = 0; si < PB_STAGES.length; si++) for (const f of foesOf(si, seed)) allFoes.set(anteKey(f), f);
+  for (let n = 0; n < 40; n++) { const e = endlessAt(n, 1); allFoes.set(`endless:${anteKey(e)}`, e); }
+  const shape = (ids) => { const r = { C: 0, U: 0, R: 0, L: 0 }; ids.forEach((id) => r[BY_ID[id]?.rar]++); return `${r.C}${r.U}${r.R}${r.L}`; };
+  const badPools = Object.entries(ANTE_POOLS).filter(([, ids]) => ids.length !== 18 || new Set(ids).size !== 18 || shape(ids) !== '10521' || ids.some((id) => !BY_ID[id] || BY_ID[id].noPack));
+  check(`アンティの 報酬プール：あいて ${Object.keys(ANTE_POOLS).length}人 ぜんいん 18しゅるい（コモン 10・アンコモン 5・レア 2・レジェンド 1）・おなじ カードは 1つ だけ`, Object.keys(ANTE_POOLS).length === 39 && !badPools.length, badPools.map(([k]) => k).join(' '));
+  check('アンティ：ステージ 1〜7 と むげんの たたかいの ぜんいんに プールが ある（ラヴニカの えらばれかた ちがいも ぜんぶ）', [...allFoes.values()].every((f) => antePool(f).length === 18) && new Set([...allFoes.values()].map(anteKey)).size === 39);
+  const draws = {}; const f0 = foesOf(0, 1)[0]; for (let i = 0; i < 18000; i++) { const d = antePick(f0, rnd); draws[d.id] = (draws[d.id] || 0) + 1; }
+  check('アンティ：その あいての プールの 18しゅるいから どれも おなじ 出やすさ（18000回で 1しゅるい 1000回 ±20%）', Object.keys(draws).length === 18 && Object.keys(draws).every((id) => ANTE_POOLS[anteKey(f0)].includes(id) && draws[id] > 800 && draws[id] < 1200), JSON.stringify(Object.values(draws)));
+  check('アンティ：ステージ 7 の あいての プールは その 番外編の カード（まえと おなじ はんい）', fs.every((f) => antePool(f).every((d) => WANT[f.floorId].includes(SET_OF[d.id]))));
+  check('アンティ：レジェンドは かんばんの 1まい（橙子・青子・有珠は ほんにん、ギルドの リーダー など）', ANTE_POOLS.ex_touko[17] === 'MY04' && ANTE_POOLS.ex_aoko[17] === 'MY01' && ANTE_POOLS.ex_alice[17] === 'MY02' && ANTE_POOLS.boros[17] === 'RV05' && ANTE_POOLS.izzet[17] === 'RV20' && ANTE_POOLS.jace[17] === 'PW02' && ANTE_POOLS.dragon[17] === 'R37');
   check('むげんの たたかいの ならびは かわらない（特別ステージは 入らない）', Array.from({ length: 10 }, (_, n) => endlessAt(n, 1).floorId).slice(5).join() === 'harisen,kameron,konkon,rirara,owaron');
   const b6 = Object.fromEntries([0, 1, 2, 3, 4, 5].flatMap((si) => foesOf(si, 1).map((f) => [f.key, 3])));
   check('すすみかた：ステージ 1〜6 を クリアすると ステージ 7 が ひらく（6）。7 も クリアで 7', topStage(b6, 1, 0) === 6 && topStage({ ...b6, ...Object.fromEntries(fs.map((f) => [f.key, 3])) }, 1, 0) === 7 && topStage({}, 1, 6) === 6);

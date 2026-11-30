@@ -26,6 +26,7 @@ await page.goto(url);
 await page.evaluate((theme) => { localStorage.clear(); localStorage.setItem('mtg-unlock-all', '1'); if (theme) localStorage.setItem('mtg-theme', theme); }, process.env.THEME || '');
 await page.reload();
 const PB = await page.evaluate(async () => (await import('./js/data/packbattle.js')).PB);
+const POOLS = await page.evaluate(async () => (await import('./js/data/antepools.js')).ANTE_POOLS); // アンティの あいてごとの 報酬プール（2026-11-30）
 
 const theme0 = process.env.THEME || 'classic';
 const look = () => page.evaluate(() => document.documentElement.dataset.theme);
@@ -136,15 +137,36 @@ let wins = await winFoe(0);
 s = await state();
 check('かつと ポイントが 入る', s.wins === 1 && s.pts >= before.pts + PB.win && s.pts <= before.pts + PB.win + PB.exact * PB.exactMax, `${before.pts}P → ${s.pts}P`);
 check('かつと せいちょうポイント ＋1・あいての かった 回数 ＋1', s.gp === PB.gpWin && Object.values(s.beat).reduce((t, n) => t + n, 0) === 1, `せいちょう ${s.gp}`);
-check('アンティ：かつと カードを 1まい もらう（「〇〇を てに いれた！」）', count(s) === count(before) + 1 && wins.some((w) => /アンティ/.test(w.title) && /を てに いれた！/.test(w.text)), wins.map((w) => w.title).join(' → '));
+const got1 = Object.keys(s.cards).filter((id) => (s.cards[id] || 0) > (before.cards[id] || 0));
+check('アンティ：かつと その あいて（ゴブリンの ガブ）の 報酬プール 18しゅるいの 中から カードを 1まい もらう（「〇〇を てに いれた！」）', count(s) === count(before) + 1 && got1.length === 1 && POOLS.kh1.includes(got1[0]) && wins.some((w) => /アンティ/.test(w.title) && /を てに いれた！/.test(w.text)), `${got1}・${wins.map((w) => w.title).join(' → ')}`);
 check('きそデッキで 1たい たおすと あく（おしらせが 出る・セーブに のこる）', s.open === 1 && wins.some((w) => /ショップと デッキが かいほう された/.test(w.title)));
 check('あいた あと：ショップ・デッキ・せいちょうが おせる', await page.locator('.pb-steps [data-go=shop]:not([disabled]), .pb-steps [data-go=deck]:not([disabled]), .pb-steps [data-go=grow]:not([disabled])').count() === 3);
+// たたかう まえに 報酬プールが 見られる：あいての 行の「ほうしゅう」→ レジェンド・レア・アンコモン・コモンの じゅんに 1・2・5・10しゅるい。レジェンドは 目立つ。いま もって いる まい数
+{
+  await page.click('.pb-steps [data-go=battle]'); await page.waitForTimeout(150);
+  const rows = await page.locator('.pb-foe-row').count(), btns = await page.locator('.pb-foe-row [data-pool]').count();
+  await page.click('[data-pool="kihon:kh1"]'); await page.waitForTimeout(200);
+  const pp = await page.evaluate(() => ({ title: document.querySelector('#sheet:not([hidden]) .sheet-title')?.innerText || '', secs: [...document.querySelectorAll('.pp-sec')].map((x) => `${x.querySelector('h4').innerText.replace(/\s+/g, '').replace(/しゅるい/, '')}:${x.querySelectorAll('.pp-card').length}`).join(' '), ids: [...document.querySelectorAll('.pp-card')].map((x) => x.dataset.pp), legend: [...document.querySelectorAll('.pp-L .pp-card')].map((x) => [x.classList.contains('legend'), getComputedStyle(x).boxShadow !== 'none']), counts: [...document.querySelectorAll('.pp-card')].map((x) => [x.dataset.pp, x.querySelector('.pp-n').innerText]) }));
+  const sNow = await state();
+  check('たたかう まえに 報酬プールが 見られる（あいての 行の「ほうしゅう」）：レジェンド 1・レア 2・アンコモン 5・コモン 10 の じゅん、18しゅるいは その あいての プール。レジェンドは 目立つ。いま もって いる まい数', rows === 5 && btns === 5 && /ガブ.*ほうしゅう/.test(pp.title) && pp.secs === 'レジェンド1:1 レア2:2 アンコモン5:5 コモン10:10' && [...pp.ids].sort().join() === [...POOLS.kh1].sort().join() && pp.legend.length === 1 && pp.legend[0].every(Boolean) && pp.counts.every(([id, t]) => t === ((sNow.cards[id] || 0) >= 4 ? '4まい' : `×${sNow.cards[id] || 0}`)), JSON.stringify({ rows, btns, ...pp, counts: pp.counts.slice(0, 3) }).slice(0, 300));
+  await sheetClick('とじる'); await page.click('[data-back]'); await page.waitForTimeout(150);
+}
+{ // ぜんいんの 報酬プール：18しゅるい（コモン 10・アンコモン 5・レア 2・レジェンド 1）・かさならない・ステージ 1〜7 と むげんの たたかいの ぜんいんに ある
+  const pp = await page.evaluate(async () => {
+    const m = await import('./js/data/packbattle.js'), { BY_ID } = await import('./js/data/cards.js'), { ANTE_POOLS } = await import('./js/data/antepools.js');
+    const bad = Object.entries(ANTE_POOLS).filter(([, ids]) => { const r = { C: 0, U: 0, R: 0, L: 0 }; ids.forEach((id) => r[BY_ID[id]?.rar]++); return ids.length !== 18 || new Set(ids).size !== 18 || `${r.C},${r.U},${r.R},${r.L}` !== '10,5,2,1'; }).map(([k]) => k);
+    const keys = new Set(); for (let seed = 1; seed <= 60; seed++) for (let si = 0; si < m.PB_STAGES.length; si++) for (const f of m.foesOf(si, seed)) keys.add(m.anteKey(f));
+    for (let n = 0; n < 40; n++) keys.add(m.anteKey(m.endlessAt(n, 1)));
+    return { n: Object.keys(ANTE_POOLS).length, bad, foes: keys.size, missing: [...keys].filter((k) => !ANTE_POOLS[k]) };
+  });
+  check('報酬プール：あいて 39人 ぜんいん 18しゅるい（C10・U5・R2・L1）で かさならない。ステージ 1〜7・むげんの たたかいの ぜんいんに ある', pp.n === 39 && !pp.bad.length && pp.foes === 39 && !pp.missing.length, JSON.stringify(pp));
+}
 await shot('03_home_open');
 await page.reload(); await page.click('[data-go=pb]');
 check('よみこみなおしても あいた まま', (await state()).open === 1 && await page.locator('.pb-steps [data-go=shop]:not([disabled])').count() === 1);
 
 // ---- アンティの 変換と ステージの 解放：のこり 1かちで ステージ 1 を クリア・ステージ 1 の カードは ぜんぶ 4まい に して かつ ----
-const pool1 = await page.evaluate(async () => (await import('./js/data/pool1.js')).POOL1);
+const pool1 = POOLS.kh1; // ゴブリンの ガブの 報酬プールを ぜんぶ 4まいに
 await edit("for (const id of a) s.cards[id] = 4; s.beat = { 'kihon:kh1': 2, 'kihon:pb2': 3, 'kihon:kh2': 3, 'kihon:pb1': 3, 'kihon:kh3': 3 }; s.wins = 14; s.gp = 14;", pool1);
 before = await state();
 await page.click('.pb-steps [data-go=battle]');
@@ -519,13 +541,12 @@ check('ステージ 2 の とけいとうと ドラゴン だけ 少し てご�
 const dragonBoss = await page.evaluate(async () => {
   const m = await import('./js/data/packbattle.js'), g = await import('./js/engine/game.js'), { AI } = await import('./js/engine/ai.js'), { fillDeck } = await import('./js/data/kihon.js');
   const f = m.foesOf(1, 1)[4], s = g.newGame({ deck: fillDeck(m.PB_STARTER.cards), floor: m.towerFloor(f), diff: f.diff, seed: 5, ai: AI });
-  const n = (k) => s.E.lib.filter((c) => c.def[k]).length, t = m.PB_STAGES[1].drop;
-  let rare = 0; const r = (() => { let x = 7; return () => (x = (x * 16807) % 2147483647) / 2147483647; })();
-  for (let i = 0; i < 400; i++) if (['R', 'L'].includes(m.antePick(f, r).rar)) rare++;
-  let rare0 = 0; for (let i = 0; i < 400; i++) if (['R', 'L'].includes(m.antePick(m.foesOf(1, 1)[0], r).rar)) rare0++;
-  return { id: f.floorId, boss: f.boss, key: f.key, sig: n('sig'), pal: n('pal'), diff: f.diff, buff: f.buff, life: f.lifeBonus, gain: m.battleGain(f).base, gain0: m.battleGain(m.foesOf(1, 1)[0]).base, gainB: m.battleGain(m.foesOf(2, 1)[4]).base, rare, rare0, w: t.boss.join() };
+  const n = (k) => s.E.lib.filter((c) => c.def[k]).length, P = (await import('./js/data/antepools.js')).ANTE_POOLS;
+  const r = (() => { let x = 7; return () => (x = (x * 16807) % 2147483647) / 2147483647; })();
+  const got = new Set(Array.from({ length: 400 }, () => m.antePick(f, r).id));
+  return { id: f.floorId, boss: f.boss, key: f.key, sig: n('sig'), pal: n('pal'), diff: f.diff, buff: f.buff, life: f.lifeBonus, gain: m.battleGain(f).base, gain0: m.battleGain(m.foesOf(1, 1)[0]).base, gainB: m.battleGain(m.foesOf(2, 1)[4]).base, inPool: [...got].every((id) => P.dragon.includes(id)), kinds: got.size, legend: P.dragon[17] };
 });
-check(`ステージ 2 の ボスは ドラゴン：かつと ボスの ポイント（＋${PB.boss}P）・アンティは ボスの 出やすさ。むずかしさは そのまま（きめわざ 3・なかま 3・ふつう・＋1/＋1 なし）`, dragonBoss.id === 'dragon' && dragonBoss.boss && dragonBoss.key === 'th-e:4' && dragonBoss.sig === 3 && dragonBoss.pal === 3 && dragonBoss.diff === 'normal' && dragonBoss.buff === 0 && !dragonBoss.life && dragonBoss.gain === dragonBoss.gainB && dragonBoss.gain > dragonBoss.gain0 && dragonBoss.rare > dragonBoss.rare0 * 1.5, JSON.stringify(dragonBoss));
+check(`ステージ 2 の ボスは ドラゴン：かつと ボスの ポイント（＋${PB.boss}P）・アンティは ドラゴンの 報酬プール（18しゅるい・レジェンドは 金づかいの ドラゴン）。むずかしさは そのまま（きめわざ 3・なかま 3・ふつう・＋1/＋1 なし）`, dragonBoss.id === 'dragon' && dragonBoss.boss && dragonBoss.key === 'th-e:4' && dragonBoss.sig === 3 && dragonBoss.pal === 3 && dragonBoss.diff === 'normal' && dragonBoss.buff === 0 && !dragonBoss.life && dragonBoss.gain === dragonBoss.gainB && dragonBoss.gain > dragonBoss.gain0 && dragonBoss.inPool && dragonBoss.kinds === 18 && dragonBoss.legend === 'R37', JSON.stringify(dragonBoss));
 check('むげんの たたかいは ラヴニカ（むずかしい）→ ステージ 6 の 5人の じゅん', lineup.loop === 'harisen,kameron,konkon,rirara,owaron', lineup.loop);
 // あたらしい 5人の しくみ（AI どうし 25回ずつ）：しくみが うごく・すがたが かわる・ぜんぶ さいごまで
 const newCheck = await page.evaluate(async () => {
@@ -672,7 +693,7 @@ if ((await state()).wins > exB0.wins) {
   const seen = await afterWin(), a1 = await state();
   exWin = { won: seen.find((w) => /かった！/.test(w.title))?.text || '', ante: seen.find((w) => /アンティ/.test(w.title))?.text || '', pts: a1.pts - exB0.pts, beat: a1.beat['ex:7'], newIds: Object.keys(a1.cards).filter((id) => (a1.cards[id] || 0) > (exB0.cards[id] || 0)) };
 }
-check(`ステージ 7 の ボス（有珠）に かつ：ボスの ポイント（＋${PB.boss}P いじょう）・かった 回数 1・アンティは「魔法使いの夜」の カード`, !!exWin && /ボスを たおした/.test(exWin.won) && exWin.pts >= PB.boss && exWin.beat === 1 && !!exWin.ante && (exWin.newIds.length === 0 || exWin.newIds.every((id) => /^MY\d\d$/.test(id))), JSON.stringify(exWin || {}).slice(0, 300));
+check(`ステージ 7 の ボス（有珠）に かつ：ボスの ポイント（＋${PB.boss}P いじょう）・かった 回数 1・アンティは 有珠の 報酬プール（「魔法使いの夜」の カード）から`, !!exWin && /ボスを たおした/.test(exWin.won) && exWin.pts >= PB.boss && exWin.beat === 1 && !!exWin.ante && (exWin.newIds.length === 0 || exWin.newIds.every((id) => /^MY\d\d$/.test(id) && POOLS.ex_alice.includes(id))), JSON.stringify(exWin || {}).slice(0, 300));
 await page.reload(); await page.click('[data-go=pb]');
 
 // ---- パックの ひらきかた（v7 → v8）：まえの セーブの うつしかえ ----

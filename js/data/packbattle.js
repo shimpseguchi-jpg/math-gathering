@@ -5,6 +5,7 @@ import { RAV_SLOTS, RAV_KIT } from './ravnica.js';
 import { PB_NEW, NEW_CHARS, NEW_SIG, NEW_PAL, PB_LINES, PB_LOW } from './pbfoes.js';
 import { fillDeck } from './kihon.js';
 import { POOL1 } from './pool1.js';
+import { ANTE_POOLS } from './antepools.js';
 import { SETS } from './cards.js';
 import { BY_ID } from './cards.js';
 import { seeded } from '../engine/rng.js';
@@ -316,16 +317,16 @@ export function towerFloor(f, o = {}) {
 export const foeFloor = (f) => pvp({ deck: fillDeck(f.char.ids), name: f.char.who, life: f.char.life, first: 'P', style: f.char.ai });
 // テーロスがわ（ステージ 2・3・6）は きまった 5人ずつ（2026-11-21。まえは 10人が 3つの ステージに くりかえし 出た）。ラヴニカ（4・5）は 2〜3人から セーブごとに えらぶ まま
 // ステージ 2 の ボスは たからの 山の ドラゴン（2026-11-22。さいごに ならぶ）。noBoss：ボスの いない ステージ（いまは ない）。id は セーブの かった 回数の なまえに つかう ので かえない（th-h は いまは「しゅうまつの しま」）
-// drop：アンティ（かつと もらう 1まい）の カード。w：コモン・アンコモン・レア・レジェンドの 出やすさ（boss：ステージの さいごの あいて）
+// アンティ（かつと もらう 1まい）は あいてごとの 報酬プール（js/data/antepools.js。下の antePick）
 export const PB_STAGES = [
-  { id: 'kihon', name: 'みならいの みち', diff: 'easy', kihon: S1, drop: { ids: POOL1, w: [70, 25, 5, 0], boss: [40, 40, 18, 2] } },
-  { id: 'th-e', name: 'テーロス（かんたん）', diff: 'easy', slots: [['hydra'], ['clock'], ['horde'], ['factory'], ['dragon']], drop: { sets: [1], w: [65, 28, 7, 0], boss: [35, 40, 22, 3] } },
-  { id: 'th-n', name: 'テーロス（ふつう）', diff: 'normal', slots: [['slime'], ['twins'], ['xenagos'], ['gorgon'], ['erebos']], drop: { sets: [2], w: [55, 33, 11, 1], boss: [25, 40, 30, 5] } },
-  { id: 'rv-n', name: 'ラヴニカ（ふつう）', diff: 'normal', slots: RAV_SLOTS, drop: { sets: [1, 2], w: [50, 35, 13, 2], boss: [20, 40, 33, 7] } },
-  { id: 'rv-h', name: 'ラヴニカ（むずかしい）', diff: 'hard', slots: RAV_SLOTS, drop: { sets: [5], w: [45, 35, 17, 3], boss: [15, 35, 40, 10] } },
-  { id: 'th-h', name: 'しゅうまつの しま（むずかしい）', diff: 'hard', slots: [['harisen'], ['kameron'], ['konkon'], ['rirara'], ['owaron']], drop: { sets: [1, 2, 5], w: [40, 35, 20, 5], boss: [10, 30, 45, 15] } },
-  // 特別ステージ（special）：番外編の カードの デッキで たたかう 8人。アンティは その あいての 番外編（PB_EX の sets）。むげんの たたかいには 入らない
-  { id: 'ex', name: '番外編（ばんがいへん）の 挑戦者（ちょうせんしゃ）たち', diff: 'hard', special: true, slots: [['ex_touko'], ['ex_fgo'], ['ex_hoshi'], ['ex_kyuu'], ['ex_akira'], ['ex_rin'], ['ex_aoko'], ['ex_alice']], drop: { sets: [17], w: [40, 35, 20, 5], boss: [10, 30, 45, 15] } },
+  { id: 'kihon', name: 'みならいの みち', diff: 'easy', kihon: S1 },
+  { id: 'th-e', name: 'テーロス（かんたん）', diff: 'easy', slots: [['hydra'], ['clock'], ['horde'], ['factory'], ['dragon']] },
+  { id: 'th-n', name: 'テーロス（ふつう）', diff: 'normal', slots: [['slime'], ['twins'], ['xenagos'], ['gorgon'], ['erebos']] },
+  { id: 'rv-n', name: 'ラヴニカ（ふつう）', diff: 'normal', slots: RAV_SLOTS },
+  { id: 'rv-h', name: 'ラヴニカ（むずかしい）', diff: 'hard', slots: RAV_SLOTS },
+  { id: 'th-h', name: 'しゅうまつの しま（むずかしい）', diff: 'hard', slots: [['harisen'], ['kameron'], ['konkon'], ['rirara'], ['owaron']] },
+  // 特別ステージ（special）：番外編の カードの デッキで たたかう 8人。むげんの たたかいには 入らない
+  { id: 'ex', name: '番外編（ばんがいへん）の 挑戦者（ちょうせんしゃ）たち', diff: 'hard', special: true, slots: [['ex_touko'], ['ex_fgo'], ['ex_hoshi'], ['ex_kyuu'], ['ex_akira'], ['ex_rin'], ['ex_aoko'], ['ex_alice']] },
 ];
 // むげんの たたかいが ひらく ステージの 数（特別ステージは 入れない）：ステージ 1〜6 を クリア
 export const PB_MAIN = PB_STAGES.filter((t) => !t.special).length;
@@ -352,7 +353,7 @@ export const PB_DIFF = { 'th-e:dragon': 'normal', 'th-e:clock': 'normal' };
 export const PB_PLUS = { 'th-e:clock': 2 }; // きめわざと なかまを その 数だけ 多く 入れる（ドラゴンは ステージ 2 の ボスに なった ので、ボスの 3まいずつ ＝ まえの 2 ＋ 1 と おなじ）
 export function towerFoe(f, t, floorId) {
   const boss = f.boss ?? (!t.noBoss && f.k === t.slots.length - 1);
-  return { ...f, boss, diff: PB_DIFF[`${t.id}:${floorId}`] || f.diff, key: `${t.id}:${f.k}`, floorId, char: PB_CHARS[floorId], ghost: !!(PB_GUILD[floorId] || PB_EX[floorId]), dropSets: PB_EX[floorId]?.sets || null, buff: boss && f.si >= BOSS_BUFF_FROM && !PB_EX[floorId] ? 1 : 0, plus: PB_PLUS[`${t.id}:${floorId}`] || 0, lifeBonus: PB_EASE[`${t.id}:${floorId}`] || 0 };
+  return { ...f, boss, diff: PB_DIFF[`${t.id}:${floorId}`] || f.diff, key: `${t.id}:${f.k}`, floorId, char: PB_CHARS[floorId], ghost: !!(PB_GUILD[floorId] || PB_EX[floorId]), buff: boss && f.si >= BOSS_BUFF_FROM && !PB_EX[floorId] ? 1 : 0, plus: PB_PLUS[`${t.id}:${floorId}`] || 0, lifeBonus: PB_EASE[`${t.id}:${floorId}`] || 0 };
 }
 // ステージが クリアか（ぜんいんを PB.need 回ずつ）・いま ひらいて いる いちばん 上の ステージ（ぜんぶ クリアなら PB_STAGES.length ＝ むげんの たたかい）
 export const stageCleared = (beat, si, seed, need = PB.need) => foesOf(si, seed).every((f) => (beat[f.key] || 0) >= need);
@@ -393,27 +394,15 @@ export function endlessAt(n, seed = 1) {
   return { ...f, key: 'endless', endless: n, lap, buff: lap + (f.buff || 0) };
 }
 
-// ---- アンティ：かつと、あいての ステージの カードを 1まい もらう ----
-const RAR = ['C', 'U', 'R', 'L'];
-const DROPS = new Map();
-// sets：あいて だけの 弾（番外編の 挑戦者）。なければ ステージの 弾
-function dropPool(si, sets) {
-  const key = sets ? `s${sets.join()}` : si;
-  if (!DROPS.has(key)) {
-    const d = sets ? { sets } : PB_STAGES[si].drop;
-    const ids = d.ids || SETS.filter((x) => d.sets.includes(x.id)).flatMap((x) => x.cards.filter((c) => !c.noPack).map((c) => c.id));
-    DROPS.set(key, Object.fromEntries(RAR.map((r) => [r, ids.map((id) => BY_ID[id]).filter((c) => c && c.rar === r)])));
-  }
-  return DROPS.get(key);
-}
+// ---- アンティ：かつと、その あいての 報酬プール（18しゅるい）から 1まい もらう（2026-11-30）----
+// プールは あいてごと（js/data/antepools.js。tools/gen_antepools.mjs の したがき）：コモン 10・アンコモン 5・レア 2・レジェンド 1。18しゅるいから どれも おなじ 出やすさ。
+// ステージ 1〜7・むげんの たたかいの ぜんいん。キーは あいての なまえ（ステージ 1 は kihon の id、ほかは floorId）
+export const anteKey = (foe) => (foe.kihon ? foe.kihon.id : foe.floorId);
+export const antePool = (foe) => (ANTE_POOLS[anteKey(foe)] || []).map((id) => BY_ID[id]).filter(Boolean);
 // → もらう カード。rng は 0〜1 の 数を かえす 関数
 export function antePick(foe, rng) {
-  const d = PB_STAGES[foe.si].drop, pool = dropPool(foe.si, foe.dropSets);
-  const w = (foe.boss ? d.boss : d.w).map((x, i) => (pool[RAR[i]].length ? x : 0));
-  let r = rng() * w.reduce((t, x) => t + x, 0), k = 0;
-  while (k < 3 && (r -= w[k]) >= 0) k++;
-  const list = pool[RAR[k]];
-  return list[Math.floor(rng() * list.length)];
+  const pool = antePool(foe);
+  return pool[Math.floor(rng() * pool.length)];
 }
 
 // ---- せいちょう：かつと もらう「せいちょうポイント」で、できる ことを ふやす（カードは つよく しない）----
