@@ -2425,3 +2425,30 @@ main.binder > .bd-top, main.binder > .bd-book, main.binder > .bd-nav { width: mi
 #lq-ask .lq-ask-btns .btn.primary { background: linear-gradient(180deg, #ffe27a, #f4b400); color: #3b2400; border: 3px solid #fff3c4; box-shadow: 0 4px 0 #a36d00; }
 #lq-ask .lq-ask-btns .btn:not(.primary) { background: #ffffff; color: #241a52; border: 3px solid #b9adf0; box-shadow: 0 4px 0 #6b5fb0; }
 #lq-ask .lq-ask-btns .btn:active { transform: translateY(3px); box-shadow: none; }
+
+/* ---- たたかう まえの 報酬プール（アンティ。2026-11-30）---- */
+.pb-foe-row { display: flex; gap: 6px; align-items: stretch; }
+.pb-foe-row > .pb-char { flex: 1 1 auto; min-width: 0; }
+.pb-pool-btn { flex: none; width: 64px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 6px 4px; border: 2px solid var(--gold, #f2c04f); border-radius: 10px; background: #1f2346; color: var(--gold, #f2c04f); font: inherit; font-size: 11px; cursor: pointer; touch-action: manipulation; }
+.pb-pool-btn b svg, .pb-pool-btn b img { width: 22px; height: 22px; }
+.pb-pool-btn small { font-size: 11px; font-weight: 700; white-space: nowrap; }
+.pp-sheet { max-width: 720px; }
+.pp-note { margin: 0 0 8px; font-size: 13px; line-height: 1.6; }
+.pp-sec { margin: 0 0 10px; }
+.pp-sec h4 { display: flex; align-items: baseline; gap: 8px; margin: 0 0 6px; font-size: 15px; }
+.pp-sec h4 small { font-size: 12px; opacity: 0.8; }
+.pp-L h4 { color: #ff8ad8; }
+.pp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); gap: 6px; }
+.pp-card { position: relative; }
+.pp-card .card { width: 100%; }
+.pp-card.none .card { filter: saturate(0.55) brightness(0.92); }
+.pp-card.legend { border-radius: 10px; box-shadow: 0 0 0 3px #ff8ad8, 0 0 16px 4px rgba(255, 120, 220, 0.6); }
+.pp-L .pp-grid { grid-template-columns: minmax(96px, 140px); }
+.pp-n { position: absolute; right: 2px; bottom: 2px; padding: 0 6px; border-radius: 999px; background: #1c2040; color: #fff; font-size: 12px; box-shadow: 0 1px 0 rgba(0, 0, 0, 0.4); }
+.pp-n.full { background: #b8306b; }
+@media (max-width: 560px) {
+  .pb-foe-row { flex-direction: column; gap: 4px; }
+  .pb-pool-btn { width: 100%; flex-direction: row; gap: 8px; padding: 5px 8px; }
+  .pb-pool-btn b svg, .pb-pool-btn b img { width: 16px; height: 16px; }
+  .pb-pool-btn small { font-size: 12px; }
+}

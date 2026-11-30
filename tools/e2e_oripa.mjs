@@ -18,6 +18,7 @@ const ROOT = dirname(FILE);
 const { packsFor, trialPack, TRIAL_LEGENDS } = await import(pathToFileURL(join(ROOT, 'js/data/packbattle.js')).href);
 const TRIAL_SCOPE = new Set([...trialPack().ids, ...TRIAL_LEGENDS]); // がくしゅうモードの バインダーに のる カード（おためしで 手に 入る もの）
 const { BY_ID } = await import(pathToFileURL(join(ROOT, 'js/data/cards.js')).href);
+const { ANTE_POOLS } = await import(pathToFileURL(join(ROOT, 'js/data/antepools.js')).href); // アンティの あいてごとの 報酬プール
 const TRIES = Number(process.env.TRIES || 12);
 const CHROME = process.env.CHROME || '/opt/pw-browsers/chromium-1194/chrome-linux/chrome';
 const browser = await chromium.launch(existsSync(CHROME) ? { executablePath: CHROME } : {});
@@ -521,6 +522,12 @@ for (; tries < TRIES && (await state()).wins === 0; tries++) {
   if (tries) { if (!lostOnce) lostOnce = { t: await text('#sheet .sheet-body'), pts: (await state()).pts }; await sheetClick('TCGモードへ'); }
   await go('battle');
   if (!tries) check('⑨ バトル：ステージ 1 の 5人を えらべる（かつと ＋50コイン）', await page.locator('[data-foe]:not([disabled])').count() === 5 && /＋50コイン/.test(await text('[data-foe]')));
+  if (!tries) { // たたかう まえの 報酬プール（コインの ことばで）
+    await page.click('[data-pool="kihon:kh1"]'); await page.waitForTimeout(200);
+    const pn = await text('#sheet .pp-note'), pc = await page.locator('#sheet .pp-card').count(), pl = await page.locator('#sheet .pp-L .pp-card.legend').count();
+    check('⑨ たたかう まえに あいての 報酬プール（18しゅるい・レジェンドは 目立つ）が 見られる。ことばは「コイン」', pc === 18 && pl === 1 && /＋20コイン/.test(pn) && !/\dP\b/.test(pn), pn.slice(0, 80));
+    await sheetClick('とじる');
+  }
   await page.locator('[data-foe]').first().click(); await page.waitForTimeout(500);
   await battle();
 }
@@ -531,7 +538,8 @@ const m = winT.match(/(\d+)コイン ＋ (\d+)コイン ＝ (\d+)コイン/);
 check(`⑨ バトルに かつ（${tries}回め）：おなじ コインが ふえる（かち ＋50、ぴったりの ボーナス）・せいちょうポイント ＋1`, b1.wins === 1 && !!m && +m[1] === b0.pts && +m[2] >= 50 && +m[3] === b0.pts + +m[2] && b1.gp === b0.gp + 1 && /かった ＋50コイン/.test(winT) && !/\dP\b/.test(winT), winT.slice(0, 120));
 if (lostOnce) check('まけても コインと カードは そのまま', lostOnce.pts === b0.pts && /コインと カードは そのまま/.test(lostOnce.t));
 await sheetClick('つぎへ'); await page.waitForTimeout(400);
-check('⑨ アンティ：かつと カードを 1まい もらう', /アンティ/.test(await sheetTitle()));
+const gotA = Object.keys(b1.cards).filter((id) => (b1.cards[id] || 0) > (b0.cards[id] || 0));
+check('⑨ アンティ：かつと その あいて（ゴブリンの ガブ）の 報酬プールから カードを 1まい もらう', /アンティ/.test(await sheetTitle()) && (gotA.length === 1 ? ANTE_POOLS.kh1.includes(gotA[0]) : /かわった/.test(await text('#sheet .sheet-body'))), gotA.join());
 await sheetClick('つぎへ'); await page.waitForTimeout(400);
 if (await page.locator('#sheet:not([hidden]) .sheet-actions button').count()) await page.locator('#sheet:not([hidden]) .sheet-actions button').first().click();
 await page.waitForTimeout(300);

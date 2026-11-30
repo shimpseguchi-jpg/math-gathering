@@ -8,7 +8,7 @@ import { BY_ID, BASICS } from '../data/cards.js';
 import { CATS, QUIZ_SECONDS } from '../data/quiz.js';
 import {
   PB, PB_NAME, PB_STAGES, PB_STARTER, PB_TREE, quizGain, battleGain, deckProblems,
-  foesOf, foeFloor, towerFloor, guildFloor, topStage, endlessAt, PB_SIG, PB_PAL, SIG_COPIES, PB_MAIN, ghostDeck, antePick, capOf, deckMaxOf, packsFor, migrateProgress,
+  foesOf, foeFloor, towerFloor, guildFloor, topStage, endlessAt, PB_SIG, PB_PAL, SIG_COPIES, PB_MAIN, ghostDeck, antePick, antePool, capOf, deckMaxOf, packsFor, migrateProgress,
   PB_UNLOCK, packOpen, unlockWins, unlockStage, PB_TREE_LEARN, learnUnitOpen, ORIPA_NAME, trialPick, trialPack, TRIAL_LEGENDS,
 } from '../data/packbattle.js';
 import { HARD_TIERS, hardSession } from '../data/quiz2.js';
@@ -897,7 +897,7 @@ function arena() {
   const foeRow = (f) => {
     const n = beatOf(f), c = f.char, place = foePlace(f);
     const face = PB_FACES[f.kihon ? c.id : f.floorId]; // 顔グラ（この 画面 だけ。ない あいては いままで どおり ばんごう）
-    return `<li><button type="button" class="st-ep pb-char ${locked ? 'lock' : n >= PB.need ? 'done' : 'open'}" data-foe="${esc(f.key)}" ${ok && !locked ? '' : 'disabled'}>
+    return `<li class="pb-foe-row"><button type="button" class="st-ep pb-char ${locked ? 'lock' : n >= PB.need ? 'done' : 'open'}" data-foe="${esc(f.key)}" ${ok && !locked ? '' : 'disabled'}>
     <b>${face ? `<img class="pb-face" src="${face}" alt="" width="96" height="96">` : f.k + 1}</b><span><i class="st-title">${ruby(c.who)}${f.boss ? '<em class="pb-boss">ボス</em>' : ''}</i>
       <small class="pb-line">${ruby(`「${c.line}」`)}</small>
       <small class="pb-kind">${pips([...c.cols])}<span>${ruby(`${c.theme}・${c.style}${place ? `（${place}）` : ''}`)}</span></small>
@@ -905,7 +905,7 @@ function arena() {
     ? `じぶんの デッキ（カード ${ghostDeck(f).ids.length}まい${ghostDeck(f).ids.length < 20 ? ' ＋ きほんカード' : ''}）で たたかう。${AI_WORD[ghostDeck(f).ai]}。きまり：${ghostDeck(f).rule}`
     : `きめわざ「${PB_SIG[f.floorId].def.name}」×${sigN(f)}：${PB_SIG[f.floorId].text}。なかま「${PB_PAL[f.floorId].def.name}」×${sigN(f)}：${PB_PAL[f.floorId].text}${f.buff ? '。ボスは 本気（ほんき）：クリーチャー ＋1/＋1' : ''}${f.lifeBonus ? `。てごわいので きみの ライフ ＋${f.lifeBonus}` : ''}`)}</small>`}
       <small>かった 回数 ${stars(n)}　＋${battleGain(f).base}P</small></span>
-    <em>${locked ? 'まだ' : n >= PB.need ? 'クリア' : `あと ${PB.need - n}回`}</em></button></li>`;
+    <em>${locked ? 'まだ' : n >= PB.need ? 'クリア' : `あと ${PB.need - n}回`}</em></button>${poolBtn(f)}</li>`;
   };
   const E = endless ? endlessAt(S.endless, S.seed) : null;
   const left = endless || locked ? 0 : stageLeft(VIEW);
@@ -922,7 +922,7 @@ function arena() {
     <p class="zk-note pb-swipe-note">左右に スワイプ か ◀ ▶ で ステージを めくる。</p>
     <section class="st-ch ${locked ? 'pb-locked' : ''}">
       ${endless ? `<h3>むげんの たたかい<small class="st-guide">${ruby(`${E.lap}しゅうめ：てきの クリーチャーは ＋${E.buff}/＋${E.buff}。かった 数 ${S.endless}`)}</small></h3>
-      <ol><li><button type="button" class="st-ep open pb-char" data-foe="endless" ${ok ? '' : 'disabled'}><b>∞</b><span><i class="st-title">${ruby(E.char.who)}</i><small class="pb-line">${ruby(`「${E.char.line}」`)}</small><small>${ruby(E.stageName)}　＋${battleGain(E).base}P</small></span><em>いどむ</em></button></li></ol>`
+      <ol><li class="pb-foe-row"><button type="button" class="st-ep open pb-char" data-foe="endless" ${ok ? '' : 'disabled'}><b>∞</b><span><i class="st-title">${ruby(E.char.who)}</i><small class="pb-line">${ruby(`「${E.char.line}」`)}</small><small>${ruby(E.stageName)}　＋${battleGain(E).base}P</small></span><em>いどむ</em></button>${poolBtn(E)}</li></ol>`
     : `<h3><span>ステージ ${VIEW + 1}　${ruby(PB_STAGES[VIEW].name)}</span><small class="st-guide">${locked ? `まだ あかない：ステージ ${VIEW}の ぜんいんを ${PB.need}かいずつ たおすと あく` : done ? 'クリア！ なんどでも たたかえる' : `ぜんいんを ${PB.need}かいずつ たおすと つぎが あく（あと ${left}回）`}</small></h3>
       ${locked ? `<p class="pb-lock">まだ あかない。ステージ ${VIEW}の ぜんいんを ${PB.need}かいずつ たおすと あくよ。</p>` : ''}
       <ol>${foesOf(VIEW, S.seed).map(foeRow).join('')}</ol>`}
@@ -951,9 +951,23 @@ function arena() {
     if (b.dataset.go === 'deck') return deckList();
     if (b.dataset.step) return step(+b.dataset.step);
     if (b.dataset.stage != null) { VIEW = +b.dataset.stage; return arena(); }
+    if (b.dataset.pool) return poolSheet(b.dataset.pool === 'endless' ? endlessAt(S.endless, S.seed) : foesOf(VIEW, S.seed).find((f) => f.key === b.dataset.pool));
     if (b.dataset.foe) return fight(b.dataset.foe === 'endless' ? endlessAt(S.endless, S.seed) : foesOf(VIEW, S.seed).find((f) => f.key === b.dataset.foe));
   };
 }
+// ---- 報酬プール（2026-11-30）：たたかう まえに、その あいてに かつと もらえる かもしれない 18しゅるいを レアどごとに 見る ----
+// レジェンドは 目立たせる。どの カードにも いま もって いる まい数（4まい もって いたら「＋20P に かわる」）
+const poolBtn = (f) => `<button type="button" class="pb-pool-btn" data-pool="${esc(f.key)}" aria-label="${esc(f.char.who)}の ほうしゅう"><b>${ICON.zukan}</b><small>ほうしゅう</small></button>`;
+const RAR_ORDER = [['L', 'レジェンド'], ['R', 'レア'], ['U', 'アンコモン'], ['C', 'コモン']];
+async function poolSheet(f) {
+  if (!f) return;
+  const pool = antePool(f);
+  const cell = (d) => { const n = own(d.id), full = n >= MAX_COPY; return `<div class="pp-card ${d.rar === 'L' ? 'legend' : ''} ${n ? 'have' : 'none'}" data-pp="${esc(d.id)}">${cardFace(d)}<b class="pp-n ${full ? 'full' : ''}">${full ? `${MAX_COPY}まい` : `×${n}`}</b></div>`; };
+  const body = RAR_ORDER.map(([r, label]) => { const xs = pool.filter((d) => d.rar === r); return xs.length ? `<section class="pp-sec pp-${r}"><h4>${label}<small>${xs.length}しゅるい</small></h4><div class="pp-grid">${xs.map(cell).join('')}</div></section>` : ''; }).join('');
+  await sheet(`<p class="pp-note">${c(`かつと この ${pool.length}しゅるいの どれか 1まい（どれも おなじ 出やすさ）。${MAX_COPY}まい もって いる カードが 出たら ＋${PB.anteDupe}P に かわる。カードの 下の 数は いま もって いる まい数。`)}</p><div class="pp-pool" data-foe="${esc(anteKeyOf(f))}">${body}</div>`,
+    [{ label: 'とじる', value: 0, kind: 'primary' }], { title: `${ruby(f.char.who)}の ほうしゅう`, cls: 'pp-sheet' });
+}
+const anteKeyOf = (f) => (f.kihon ? f.kihon.id : f.floorId);
 // アンティ：かって もらった カードを 大きく 見せる（くらい 画面の まんなかに カード、下の まどに「〇〇を てに いれた！」）
 const anteShow = (d, dupe) => sheet(`<div class="ante-card ${d.rar === 'L' ? 'legend' : ''}">${fullCard(d)}</div>
   <p class="ante-msg">${ruby(`${info(d).name}を てに いれた！`)}</p>
