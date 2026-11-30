@@ -2420,3 +2420,8 @@ main.binder > .bd-top, main.binder > .bd-book, main.binder > .bd-nav { width: mi
 :root.oripa .fcard.art .fc-text { flex: 0 0 auto; overflow: visible; }
 :root.oripa .stage:has(.fcard.art) { aspect-ratio: auto; }
 :root.oripa .stage:has(.fcard.art) .legend-call { top: -1.15em; font-size: clamp(24px, 7.5vw, 34px); } /* イラストの かおに かからない ように カードの 上へ */
+/* スーパーフィーバーの しつもんの ボタン（2026-11-30）：「はいらない」も はっきり 読めて おせる ボタンに（白い ボタンに こい 字・わく）。大きさは「はいる」と おなじ */
+#lq-ask .lq-ask-btns .btn { width: 100%; min-height: 56px; margin: 0; padding: 10px 8px; border-radius: 14px; font-size: 20px; font-weight: 900; letter-spacing: 0.06em; opacity: 1; cursor: pointer; touch-action: manipulation; }
+#lq-ask .lq-ask-btns .btn.primary { background: linear-gradient(180deg, #ffe27a, #f4b400); color: #3b2400; border: 3px solid #fff3c4; box-shadow: 0 4px 0 #a36d00; }
+#lq-ask .lq-ask-btns .btn:not(.primary) { background: #ffffff; color: #241a52; border: 3px solid #b9adf0; box-shadow: 0 4px 0 #6b5fb0; }
+#lq-ask .lq-ask-btns .btn:active { transform: translateY(3px); box-shadow: none; }
