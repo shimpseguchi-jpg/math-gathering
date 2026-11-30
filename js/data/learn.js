@@ -121,7 +121,11 @@ export function newQ(st) {
 }
 // コインの ばいりつ：ラッキー・ゾロめ 3ばい／フィーバー（5れんぞく 2ばい・10れんぞく 3ばい）／はんいの そと。かさねず、いちばん 大きい もの だけ
 export const mult = (Q, combo) => Math.max(Q.lucky ? 3 : 1, combo >= 10 ? 3 : combo >= 5 ? 2 : 1, Q.tier ? SF_MULT[Q.jump] || 4 : 1);
-export const LEARN_COIN = 10; // 式の せいかい・文しょう題の 1ステップ
+export const LEARN_COIN = 10; // 文しょう題の ①②の ステップ（いつも 10）・だんの ない もんだいの きほん
+// だんべつの コイン（2026-11-30）：1もんの きほんの コイン ＝ 10 ＋（だん − 1）× 5。「もんだいの だん」＝ その もんだいが 出た だん（はんいの そとは 上の だん）
+export const danCoin = (dan) => 10 + (Math.max(1, dan || 1) - 1) * 5;
+// せいかいで もらえる コイン（式の もんだい・ぶんしょうもんだいの ③）：きほんの コイン × ばいりつ（いちばん 大きい もの だけ）
+export const qCoin = (Q, combo) => (Q.dan ? danCoin(Q.dan) : LEARN_COIN) * mult(Q, combo);
 // がくしゅうの せいちょうポイント（それぞれ 1回 だけ）
 export const LEARN_GP = { clear: 3, tri: 2, sf: 2, s20: 3 };
 export const CLEAR_OK = 10; // たんげんの 初クリア：その たんげんで あわせて 10もん せいかい

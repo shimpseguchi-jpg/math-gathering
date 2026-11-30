@@ -18,13 +18,15 @@ function flash() {
 }
 
 // はでな えんしゅつ（o.lavish）：画面の いちばん 上に かさねる（さわれない・じかんで きえる）
-function gx(cls, ms, html = '') {
+export function gx(cls, ms, html = '') {
   const f = document.createElement('div');
   f.className = `gx ${cls}`; f.setAttribute('aria-hidden', 'true'); f.innerHTML = html;
   document.body.append(f);
   setTimeout(() => f.remove(), ms);
 }
-const confetti = (n) => gx('gx-cf', 2600, Array.from({ length: n }, () => `<i style="--x:${Math.round(Math.random() * 100)}vw;--dx:${Math.round(Math.random() * 30 - 15)}vw;--t:${(Math.random() * 0.5).toFixed(2)}s;--h:${Math.floor(Math.random() * 360)};--r:${Math.floor(Math.random() * 720 - 360)}deg"></i>`).join(''));
+// かみふぶきの つぶ（がくしゅうの だんアップでも つかう：ui/learn.js）
+export const gxConfettiHTML = (n) => Array.from({ length: n }, () => `<i style="--x:${Math.round(Math.random() * 100)}vw;--dx:${Math.round(Math.random() * 30 - 15)}vw;--t:${(Math.random() * 0.5).toFixed(2)}s;--h:${Math.floor(Math.random() * 360)};--r:${Math.floor(Math.random() * 720 - 360)}deg"></i>`).join('');
+const confetti = (n) => gx('gx-cf', 2600, gxConfettiHTML(n));
 const shake = () => { const m = document.querySelector('main.gacha'); if (!m) return; m.classList.remove('gx-shake'); void m.offsetWidth; m.classList.add('gx-shake'); };
 
 export function gacha(app, cards, o = {}) {

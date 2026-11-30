@@ -1,6 +1,6 @@
 // がくしゅう（合体版「さんすうオリパ」）の もんだいづくりの テスト：node tools/learntest.mjs
 // たくさん つくって、きまり（docs/SANSU_ORIPA.md 2章 ＝ けいさんオリパと おなじ）を まもって いるか しらべる
-import { newQ, mult, SF_COMBO, SF_RATE, SF_MULT, UNITS, LEARN_GP, CLEAR_OK, LEARN_COIN, DAN, DAN_MAX, DAN_UP, DAN_DOWN, BLANK_RATE, danGen, evalTerms, carries, borrows, wordGen, WORD_DAN, exprOk } from '../js/data/learn.js';
+import { newQ, mult, SF_COMBO, SF_RATE, SF_MULT, UNITS, LEARN_GP, CLEAR_OK, LEARN_COIN, DAN, DAN_MAX, DAN_UP, DAN_DOWN, BLANK_RATE, danGen, evalTerms, carries, borrows, wordGen, WORD_DAN, exprOk, danCoin, qCoin } from '../js/data/learn.js';
 import { PB, PB_TREE, PB_TREE_LEARN, learnUnitOpen, packsFor, ORIPA_NAME, TRIAL_LEGENDS, TRIAL, trialPick, trialPack, TRIAL_FROM, packOpen } from '../js/data/packbattle.js';
 import { BY_ID } from '../js/data/cards.js';
 import { colorsOf } from '../js/engine/game.js';
@@ -109,6 +109,18 @@ for (const u of ['add', 'sub', 'mix', 'mul']) {
   const zs = Array.from({ length: 20000 }, () => newQ({ mode: 'add', qSeen: 0, okSeen: 0, combo: 0, hell: false, prev: null, dan: 1 }));
   const z = zs.filter((x) => x.terms.length === 2 && x.blank < 0 && x.a === x.b);
   check('ゾロめ（7＋7 など）は かならず ラッキー（3ばい）。ラッキーは ぜんたいの 12% くらい ＋ ゾロめ', z.length > 0 && z.every((x) => x.zoro && x.lucky) && Math.abs(zs.filter((x) => x.lucky && !x.zoro).length / zs.filter((x) => !x.zoro).length - 0.12) < 0.015);
+}
+// ---- だんべつの コイン（2026-11-30）：きほん ＝ 10 ＋（だん − 1）× 5。ばいりつは いちばん 大きい もの だけ ----
+{
+  check('だんべつの コイン：1だん 10・2だん 15・5だん（M5）30・10だん 55', danCoin(1) === 10 && danCoin(2) === 15 && danCoin(5) === 30 && danCoin(10) === 55 && [...Array(10)].every((_, i) => danCoin(i + 1) === 10 + i * 5));
+  const q = (o) => ({ lucky: false, tier: 0, dan: 1, ...o });
+  check('せいかいの コイン ＝ きほん × ばいりつ（ラッキー 3・フィーバー 2／3・はんいの そと 4／6 の うち いちばん 大きい もの だけ）', qCoin(q({ dan: 1 }), 0) === 10 && qCoin(q({ dan: 10 }), 0) === 55 && qCoin(q({ dan: 3, lucky: true }), 0) === 60 && qCoin(q({ dan: 4 }), 5) === 50 && qCoin(q({ dan: 4 }), 10) === 75 && qCoin(q({ dan: 4, lucky: true }), 12) === 75 && qCoin(q({ dan: 5, tier: 1, jump: 2 }), 6) === 120 && qCoin(q({ dan: 6, tier: 1, jump: 3 }), 6) === 210);
+  // スーパーフィーバーで 上の だんから 出た もんだいは、出た だんの きほんの コイン
+  const st = { mode: 'add', qSeen: 0, okSeen: 0, combo: 6, hell: true, prev: null, dan: 3 };
+  const out = Array.from({ length: 2000 }, () => { st.hell = true; st.combo = 6; return newQ(st); }).filter((x) => x.tier);
+  check('はんいの そとの もんだいの コインは「出た だん」（いまの だん ＋2〜3）の きほん × 4／6', out.length > 0 && out.every((x) => x.dan === 3 + x.jump && qCoin(x, 6) === danCoin(3 + x.jump) * (x.jump === 3 ? 6 : 4)), out.slice(0, 3).map((x) => `${x.dan}:${qCoin(x, 6)}`).join(' '));
+  const wq = newQ({ mode: 'word', qSeen: 0, okSeen: 0, combo: 0, hell: false, prev: null, dan: 7 });
+  check('ぶんしょうもんだい：①②は 10コイン（LEARN_COIN）の まま、③ だけ だんべつ（B7 なら 40）', LEARN_COIN === 10 && wq.dan === 7 && qCoin({ ...wq, lucky: false }, 0) === 40);
 }
 // ---- ぶんしょうもんだいの だん（B1〜B10）----
 {

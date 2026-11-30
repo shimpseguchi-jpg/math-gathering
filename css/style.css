@@ -2302,3 +2302,27 @@ main.gacha.lavish .big-card.legend { animation: gx-leg 1.2s ease-in-out infinite
 .lq-bact { display: flex; gap: 8px; justify-content: center; margin-top: 10px; }
 .lq-bact .btn { flex: 1; touch-action: manipulation; }
 .lq-opb.mul { background: #f3e8ff; color: #7a3fd0; }
+/* だんアップの ごうかな えんしゅつ（ui/learn.js の danUpFx。おためしパックの gx-* と おなじ ことば）。タップで とばせる */
+.lq-up { position: fixed; inset: 0; z-index: 2147483000; cursor: pointer; }
+.lq-up .gx { z-index: auto; }
+.lq-up .gx-dark.gx-long { animation-duration: 2s; }
+.lq-up.top .gx-dark.gx-long { animation-duration: 2.6s; }
+.lq-up-big { flex-direction: column; gap: 14px; }
+.lq-up-big b { animation-duration: 2s; }
+.lq-up.top .lq-up-big b { -webkit-text-stroke: 3px #d6247a; text-shadow: 0 6px 0 #7b2ff7, 0 0 36px #ffd166, 0 0 60px #7bdff2; animation-duration: 2.6s; }
+.lq-up-coin { font: 900 clamp(20px, 5.4vw, 38px) / 1.2 var(--display, sans-serif); color: #fff; text-shadow: 0 3px 0 #b87400, 0 0 16px rgba(255, 209, 102, 0.9); animation: gx-pop 2s ease-out both; }
+.lq-up-coin em { font-style: normal; color: #ffe066; font-size: 1.3em; }
+.lq-up.top .lq-up-coin { animation-duration: 2.6s; }
+.lq-up-skip { position: absolute; left: 0; right: 0; bottom: 6vh; margin: 0; text-align: center; color: rgba(255, 255, 255, 0.85); font-weight: 800; font-size: 15px; }
+.lq-up.still .gx-dark { animation: none; opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .lq-up .gx-cf, .lq-up .gx-rays { display: none; } .lq-up-coin { animation: none; } }
+/* 問題画面：せいかいすると ○コイン・だんアップまでの ほし */
+.lq-dcoin { margin-left: auto; font-weight: 800; color: #8a6d1d; font-size: 15px; white-space: nowrap; }
+.lq-dcoin b { color: #ff8a00; font-size: 1.35em; } .lq-dcoin small { font-size: 12px; margin-left: 2px; }
+.lq-dstars { display: inline-flex; gap: 2px; margin-left: 10px; font-size: 20px; line-height: 1; white-space: nowrap; }
+.lq-dstars i { font-style: normal; color: #ddd3f5; text-shadow: none; }
+.lq-dstars i.on { color: #ffc61a; text-shadow: 0 0 6px rgba(255, 198, 26, 0.8); }
+.lq-dstars.top { font-size: 14px; font-weight: 900; color: #d6247a; }
+:root.oripa .lq-dcoin { font-size: 19px; } :root.oripa .lq-dstars { font-size: 26px; }
+.lq-bar { flex-wrap: wrap; row-gap: 2px; min-width: 0; }
+@media (max-width: 520px) { .lq-dcoin { font-size: 12px; } .lq-dcoin small { display: none; } .lq-dstars { font-size: 15px; margin-left: 6px; } }

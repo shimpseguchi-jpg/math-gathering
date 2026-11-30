@@ -2,7 +2,8 @@
 // もんだいづくりは data/learn.js（けいさんオリパの 出題エンジンの うつし）。ここは 画面と えんしゅつ。
 // みためは パック＆バトルの ドットの わく。もんだいの 文と 数字は 大きく（ひらがな 中心）
 // えんしゅつ（#lfx）は いつも いちばん 手前。まちがえた ときは 小さく やさしい 表示 だけ（大きい 字・ゆれ・かみふぶきは 出さない）
-import { UNITS, UNIT_NAME, newQ, mult, cnt, opCh, SF_COMBO, LEARN_COIN, LEARN_GP, CLEAR_OK, rnd, pick, DAN, DAN_MAX, DAN_UP, DAN_DOWN, carries, borrows, exprOk, evalTerms } from '../data/learn.js';
+import { UNITS, UNIT_NAME, newQ, mult, cnt, opCh, SF_COMBO, LEARN_COIN, LEARN_GP, CLEAR_OK, rnd, pick, DAN, DAN_MAX, DAN_UP, DAN_DOWN, carries, borrows, exprOk, evalTerms, danCoin, qCoin } from '../data/learn.js';
+import { gxConfettiHTML } from './gacha.js';
 import { sfx, beep } from './sfx.js';
 import { esc } from './view.js';
 
@@ -10,7 +11,7 @@ import { esc } from './view.js';
 // { units：{ たんげん: { ok：せいかいした 数（あわせて）, clear：初クリアの ごほうびを もらった, tri：3つの かずの 初かいほうの ごほうびを もらった } },
 //   combo：いまの れんぞく せいかい, best：れんぞくの さいこう, sf：スーパーフィーバー 初とつにゅうの ごほうび, s20：20もん れんぞくの ごほうび }
 // だんの ある たんげん（たしざん・ひきざん・まぜまぜ・かけざん）は ほかに dan：いまの だん（1〜）, up：その だんで れんぞく せいかい, dn：れんぞく まちがい
-const unit0 = (id) => (DAN[id] ? { ok: 0, clear: 0, tri: 0, dan: 1, up: 0, dn: 0 } : { ok: 0, clear: 0, tri: 0 });
+const unit0 = (id) => (DAN[id] ? { ok: 0, clear: 0, tri: 0, dan: 1, up: 0, dn: 0, top: 0 } : { ok: 0, clear: 0, tri: 0 }); // top：さいごの だんに じどうで とどいた（ごうかな えんしゅつは 1回 だけ）
 export const freshLearn = () => ({ units: Object.fromEntries(UNITS.map((u) => [u.id, unit0(u.id)])), combo: 0, best: 0, sf: 0, s20: 0 });
 export function fixLearn(v) {
   const f = freshLearn(), n = (x) => Math.max(0, Math.min(999999, Math.floor(+x || 0)));
@@ -19,7 +20,7 @@ export function fixLearn(v) {
     const x = v.units?.[u.id] || {};
     f.units[u.id] = { ok: n(x.ok), clear: x.clear ? 1 : 0, tri: x.tri ? 1 : 0 };
     // だん：まえの セーブには ない → 1だんから（ほかの データは かえない）
-    if (DAN[u.id]) Object.assign(f.units[u.id], { dan: Math.max(1, Math.min(DAN_MAX[u.id], n(x.dan) || 1)), up: Math.min(DAN_UP, n(x.up)), dn: Math.min(DAN_DOWN, n(x.dn)) });
+    if (DAN[u.id]) Object.assign(f.units[u.id], { dan: Math.max(1, Math.min(DAN_MAX[u.id], n(x.dan) || 1)), up: Math.min(DAN_UP, n(x.up)), dn: Math.min(DAN_DOWN, n(x.dn)), top: x.top ? 1 : 0 });
   }
   return { ...f, combo: Math.min(9999, n(v.combo)), best: Math.min(9999, n(v.best)), sf: v.sf ? 1 : 0, s20: v.s20 ? 1 : 0 };
 }
@@ -305,7 +306,7 @@ function render() {
   const cb = c >= 2 ? `<span class="lq-combo ${c >= 10 ? 'c10' : c >= 5 ? 'c5' : ''}" id="lq-combo">${c >= 5 && !Q.tier ? `フィーバー×${c >= 10 ? 3 : 2}　` : ''}${c}れんぞく！</span>` : '<span class="lq-combo" id="lq-combo"></span>';
   let h = `<main class="zukan construct pb lq pop ${sf || Q.tier ? 'hell' : ''} ${c >= 10 ? 'fv10' : c >= 5 ? 'fv' : ''}" data-unit="${st.mode}">
     <div class="lq-top"><button type="button" class="btn ghost" data-menu="1">◀ もどる</button><h2>${sf ? 'スーパーフィーバー！' : UNIT_NAME[st.mode]}${st.dan ? ` <i class="lq-dan-chip" id="lq-dan">${st.dan}だん</i>` : ''}</h2><span class="lq-coin">コイン <b id="lq-coin">${S().pts}</b></span></div>
-    <div class="lq-bar">${cb}${sf ? '<button type="button" class="btn" data-unhell="1">ふつうに もどる</button>' : ''}</div>
+    <div class="lq-bar">${cb}${danBar()}${sf ? '<button type="button" class="btn" data-unhell="1">ふつうに もどる</button>' : ''}</div>
     <div class="lq-board ${c >= 10 ? 'c10' : c >= 5 ? 'c5' : c >= 2 ? `c${c}` : ''} ${Q.tier ? `tier t${Q.tier}` : Q.lucky && !Q.spin ? 'lucky' : ''}" id="lq-board">`;
   if (Q.tier) h += `<p class="lq-tag t${Q.jump === 3 ? 2 : 1}" id="lq-tag">スーパー：${Q.dan}だんの もんだい　コイン ${m}ばい</p>`;
   else if (Q.lucky && !Q.spin) h += `<p class="lq-tag">★ ${Q.zoro ? 'ゾロめ ボーナス' : 'ラッキーもんだい'}！ コイン 3ばい ★</p>`;
@@ -369,7 +370,37 @@ function danOk() {
   u.up = 0;
   if (u.dan >= DAN_MAX[st.mode]) return;
   st.dan = ++u.dan;
-  setTimeout(() => { pop(`<b>${u.dan}だんに アップ！</b><small>${esc(DAN[st.mode][u.dan - 1][0])}</small>`, 'p2 danup', 1500); stars(16); confetti(30); sfx.unlock(); }, 950);
+  const top = u.dan === DAN_MAX[st.mode] && !u.top; // さいごの だんに はじめて とどいた：とくべつ ごうか
+  if (top) u.top = 1;
+  upCount++;
+  let done; upWait = new Promise((r) => { done = r; });
+  setTimeout(() => danUpFx(u.dan, top, done), 950); // せいかいの 字が でた あと
+}
+// ---- だんアップの ごうかな えんしゅつ（じどうで あがった とき だけ。じぶんで えらんだ ときは 出さない）----
+// おためしパックの はでな あけかた（ui/gacha.js の gx-*）と おなじ ことば：くらく なる → 光の すじ → 大きい 字 → かみふぶき。
+// やく 2びょう（さいごの だんは 2.6びょう）。タップで とばせる。うごきを へらす 設定では ゆれ・かみふぶき・光の すじを 出さない（しずかな 版）
+let upCount = 0, upWait = null; // upCount：テスト用（じどうで だんが あがった 回数）。upWait：えんしゅつが おわるのを まつ（スーパーフィーバーの しつもんは その あと）
+function danUpFx(dan, top, done = () => {}) {
+  document.getElementById('lq-up')?.remove();
+  const still = matchMedia?.('(prefers-reduced-motion: reduce)').matches, coin = danCoin(dan);
+  const ov = document.createElement('div');
+  ov.id = 'lq-up'; ov.className = `lq-up${top ? ' top' : ''}${still ? ' still' : ''}`; ov.setAttribute('role', 'status'); ov.dataset.dan = dan;
+  ov.innerHTML = `<div class="gx gx-dark gx-long"></div>${still ? '' : `<div class="gx gx-rays${top ? ' gx-rainbow' : ''}"></div>`}
+    <div class="gx gx-big lq-up-big"><b>${top ? 'さいこうの だんに<br>たっした！！' : `${dan}だんに<br>アップ！！`}</b><small class="lq-up-coin">${top ? `${dan}だん・` : ''}コインが <em>${coin}</em>に アップ！</small></div>
+    ${still ? '' : `<div class="gx gx-cf">${gxConfettiHTML(top ? 110 : 70)}</div>`}<p class="lq-up-skip">タップで つぎへ</p>`;
+  document.body.appendChild(ov);
+  const close = () => { clearTimeout(t); ov.remove(); upWait = null; done(); };
+  const t = setTimeout(close, top ? 2600 : 2000);
+  ov.onclick = close;
+  if (!still) quake();
+  fanfare(top);
+}
+// ファンファーレ（ド・ミ・ソ・ド〜。さいごの だんは もう 1だん 上まで）
+function fanfare(top) {
+  const n = top ? [523, 659, 784, 1047, 1319, 1568] : [523, 659, 784, 1047];
+  n.forEach((f, i) => beep(f, i === n.length - 1 ? 0.5 : 0.14, i * 0.12, 'square', 0.07));
+  beep(n[n.length - 1] / 2, 0.5, (n.length - 1) * 0.12, 'triangle', 0.06);
+  if (top) setTimeout(() => sfx.legend(), 450);
 }
 function danNg() {
   if (!st.dan || Q.tier || Q.ngd || Q.dan !== st.dan) return;
@@ -381,13 +412,23 @@ function danNg() {
   st.dan = --u.dan;
   setTimeout(() => pop(`<span>${u.dan}だんで れんしゅう しよう<small>あせらなくて だいじょうぶ！</small></span>`, 'mini', 1600), 1000);
 }
+// 問題画面の「せいかいすると ○コイン」と、だんアップまでの ほし 5つ（れんぞく せいかいで 1つずつ 光る）
+function danBar() {
+  if (!Q.dan) return '';
+  const base = danCoin(Q.dan), m = mult(Q, st.combo + 1), u = L().units[st.mode], top = st.dan >= DAN_MAX[st.mode];
+  const coin = `<span class="lq-dcoin" id="lq-dcoin">${Q.word ? 'けいさんで' : 'せいかいすると'} <b>${base * m}</b>コイン${m > 1 ? `<small>（${base}×${m}ばい）</small>` : ''}</span>`;
+  const stars = top ? '<span class="lq-dstars top" id="lq-dstars">さいこうの だん！</span>'
+    : `<span class="lq-dstars" id="lq-dstars" aria-label="だんアップまで あと ${DAN_UP - u.up}もん">${Array.from({ length: DAN_UP }, (_, i) => `<i class="${i < u.up ? 'on' : ''}">★</i>`).join('')}</span>`;
+  return coin + stars;
+}
+const starsUp = () => { const e = document.getElementById('lq-dstars'); if (e && Q.dan) e.outerHTML = danBar().replace(/^<span class="lq-dcoin"[\s\S]*?<\/span>/, ''); };
 // れんぞく せいかいを セーブに のこす
 function keep() { L().combo = st.combo; O.save(); }
 const coinUp = () => { const c = document.getElementById('lq-coin'); if (c) c.textContent = S().pts; };
 // 文しょう題の とちゅうの ステップ：いつも 10コイン（ばいりつは かけない）。小さく 出す
 function gainSmall(label) { S().pts += LEARN_COIN; S().earned = (S().earned || 0) + LEARN_COIN; O.save(); pop(`<span>${label}<small>コイン ＋${LEARN_COIN}</small></span>`, 'p0', 900); coinUp(); }
-function gain(base) {
-  const m = mult(Q, st.combo), g = base * m;
+function gain() {
+  const m = mult(Q, st.combo), g = qCoin(Q, st.combo); // だんべつの きほんの コイン × ばいりつ
   S().pts += g; S().earned = (S().earned || 0) + g;
   const ch = cheer(st.combo);
   const body = `${ch[1]}<small>コイン ＋${g}${m > 1 ? `（${m}ばい！）` : ''}</small>`;
@@ -400,14 +441,16 @@ function answer() {
     Q.done = true; busy = true; st.okSeen++;
     st.combo = Q.miss || Q.bad ? 0 : st.combo + 1;
     if (!Q.miss && !Q.bad) danOk();
+    starsUp();
     if (st.combo < SF_COMBO) sfAsked = false; // フィーバーが きれたら、つぎの フィーバーで また きいて よい
     L().units[st.mode].ok++; L().combo = st.combo;
     (st.combo >= 5 ? sfx.rare : sfx.uncommon)(); document.getElementById('lq-ans')?.classList.add('ok');
     const mode = st.mode, q = Q;
-    gain(LEARN_COIN); reward(); O.save();
+    gain(); reward(); O.save();
     setTimeout(async () => {
       if (Q !== q || !st || st.mode !== mode) { busy = false; return; }
       // フィーバーに なったら 1回 だけ きく（式の もんだい だけ。「はいらない」なら この フィーバーの あいだは もう きかない）
+      if (upWait) await upWait; // だんアップの えんしゅつが おわってから
       if (!st.hell && !sfAsked && st.combo >= SF_COMBO) { sfAsked = true; if (await askHell()) await enterHell(); }
       busy = false; next(); render();
     }, 1300);
@@ -445,3 +488,4 @@ async function enterHell() {
 // テスト用（tools/e2e_oripa.mjs）：いまの もんだいと ようす
 export const learnPeek = () => (Q ? { type: Q.type || '', text: Q.text || '', cur: st.dan, dan: Q.dan || 0, blank: Q.blank ?? -1, terms: Q.terms || null, ops: Q.ops || null, r: Q.r, jump: Q.jump || 0, pm: Q.pm || '', mode: st.mode, a: Q.a, b: Q.b, c: Q.c, op: Q.op, o1: Q.o1, o2: Q.o2, ans: Q.ans, tri: !!Q.tri, tier: Q.tier || 0, lucky: !!Q.lucky, word: !!Q.word, step: Q.step, spin: !!Q.spin, pres: Q.pres || '', kw: Q.toks ? Q.toks.map((t, i) => (t.k ? i : -1)).filter((i) => i >= 0) : [], sol: Q.sol || null, numToks: Q.toks ? Q.toks.map((t, i) => (t.n != null ? [i, t.n] : null)).filter(Boolean) : [], extra: Q.extra || [], bad: Q.bad || 0, combo: st.combo, hell: st.hell, qSeen: st.qSeen, okSeen: st.okSeen, busy } : null);
 export const learnPoke = (o) => { if (st) Object.assign(st, o); }; // テスト用：れんぞく などを きめる
+export const learnUps = () => upCount; // テスト用：じどうで だんが あがった 回数
