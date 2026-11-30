@@ -46,7 +46,7 @@ const upSeen = []; // じどうで だんが あがった ときの えんしゅ
 const skipUp = async () => { if (await page.locator('#lq-up').count()) { const u = await page.evaluate(() => { const o = document.getElementById('lq-up'); return o && { cls: o.className, t: o.innerText.replace(/\s+/g, ' '), rays: o.querySelectorAll('.gx-rays').length, cf: o.querySelectorAll('.gx-cf').length, dark: o.querySelectorAll('.gx-dark').length }; }); if (u) { upSeen.push(u); await page.click('#lq-up', { force: true }).catch(() => {}); await page.waitForTimeout(80); } } };
 // がくしゅうモードの 画面の ことば（TCGモード・パック（おためし いがい）・デッキ・バトル・せいちょう などに ふれない。せいちょうポイントの ざんだか・ごほうびは よい）
 const learnTexts = [];
-const tcgWords = (t) => { const x = t.replace(/せいちょうポイント/g, '').replace(/おためしパック|パック（おためし）/g, ''); return (x.match(/TCG|デッキ|バトル|ショップ|せいちょう|パック|てきと|たたか/g) || []); };
+const tcgWords = (t) => { const x = t.replace(/せいちょうポイント/g, '').replace(/かんたんバトル/g, '').replace(/おためしパック|パック（おためし）/g, ''); return (x.match(/TCG|デッキ|バトル|ショップ|せいちょう|パック|てきと|たたか/g) || []); };
 const grab = async (where, sel = 'main') => { learnTexts.push({ where, t: (await page.locator(sel).first().innerText()).replace(/\s+/g, ' ') }); };
 const multOf = (q, combo) => Math.max(q.lucky ? 3 : 1, combo >= 10 ? 3 : combo >= 5 ? 2 : 1, q.tier ? SF_MULT[q.jump] || 4 : 1);
 const keys = async (v) => { for (const d of String(v)) await page.click(`[data-key="${d}"]`); await page.click('[data-ent]'); };
@@ -115,7 +115,7 @@ check('① アプリの なまえ（タイトル・ホーム）', (await page.ti
 check('① ホームに「がくしゅう」の 入口。コインと せいちょうポイントが 見える（200コイン・0）', await page.locator('.pb-steps [data-go=learn]').count() === 1 && (await text('#pb-pts')) === '200' && (await text('#pb-gp-home')) === '0' && /コイン/.test(await text('.pb-stats')) && /せいちょうポイント/.test(await text('.pb-stats')));
 const gos = async () => page.locator('.pb-steps [data-go]').evaluateAll((xs) => xs.map((x) => `${x.dataset.go}${x.disabled ? '×' : ''}`).join());
 const homeGos = await gos(), learnBox = await page.locator('.pop-panel.p-learn').boundingBox(), trialBox = await page.locator('.pop-panel.p-trial').boundingBox();
-check('① はじめは「がくしゅうモード」：ホームの パネルは がくしゅう・パック（おためし）・カードバインダー・？？？ の 4つ だけ（せいちょう・デッキ・バトル などは ない）。がくしゅうが いちばん 上・いちばん 大きい。モードの なまえ・ぜんがめんの ボタンが ある', homeGos === 'learn,trial,binder,gate' && learnBox.y < trialBox.y && learnBox.height > trialBox.height && (await text('.pop-mode')) === 'がくしゅうモード' && await page.locator('.oripa-full').count() === 1 && /？？？/.test(await text('[data-go=gate]')), JSON.stringify({ homeGos, learnBox, trialBox }));
+check('① はじめは「がくしゅうモード」：ホームの パネルは がくしゅう・パック（おためし）・カードバインダー・かんたんバトル・？？？ の 5つ だけ（せいちょう・デッキ・バトル などは ない）。がくしゅうが いちばん 上・いちばん 大きい。モードの なまえ・ぜんがめんの ボタンが ある', homeGos === 'learn,trial,binder,easy,gate' && learnBox.y < trialBox.y && learnBox.height > trialBox.height && (await text('.pop-mode')) === 'がくしゅうモード' && await page.locator('.oripa-full').count() === 1 && /？？？/.test(await text('[data-go=gate]')), JSON.stringify({ homeGos, learnBox, trialBox }));
 check('① がくしゅうモードの みためは ポップ（ドットでは ない）', (await page.evaluate(() => document.documentElement.dataset.theme)) === 'pop' && (await page.evaluate(() => parseFloat(getComputedStyle(document.querySelector('.pop-panel')).borderTopLeftRadius))) >= 20);
 check('① はじめは「がくしゅう」が つぎ。ことばは「コイン」（「P」「ポイント」と 言わない。せいちょうポイントは べつ）', (await page.evaluate(() => document.querySelector('.pb-steps .next')?.dataset.go)) === 'learn' && !/\dP\b/.test(home0) && !/(?<!せいちょう)ポイント/.test(home0.replace(/\d+ポイント|せいちょうポイント ?\d* ?ポイント/g, '')), home0.slice(0, 60));
 let s = await state();
@@ -169,7 +169,7 @@ const bl2 = await page.locator('#sheet:not([hidden]) .fcard').count();
 await sheetClick('バインダーに もどる');
 await page.click('.bd-top [data-back]'); await page.locator('.oripa-doors').waitFor();
 const stB = await state();
-check('①c がくしゅうモード（TCGモードが ひらく まえ）から カードバインダーが ひらける。TCGモードと おなじ バインダー（ひょうしの 所持率・9ポケット・大きく 見る）で、おためしで あつめた カードが 見られる。「ホームへ」で もどる', !stB.tcg && bl0.h === 'カードバインダー' && /ホームへ/.test(bl0.back) && new RegExp(`^${[...TRIAL_SCOPE].filter((id) => stB.cards[id] > 0).length} / ${TRIAL_SCOPE.size}しゅるい`).test(bl0.rate) && bl0.jumps === 0 && bl1.pockets === 9 && bl2 === 1 && (await gos()) === 'learn,trial,binder,gate', JSON.stringify({ bl0, bl1, bl2 }));
+check('①c がくしゅうモード（TCGモードが ひらく まえ）から カードバインダーが ひらける。TCGモードと おなじ バインダー（ひょうしの 所持率・9ポケット・大きく 見る）で、おためしで あつめた カードが 見られる。「ホームへ」で もどる', !stB.tcg && bl0.h === 'カードバインダー' && /ホームへ/.test(bl0.back) && new RegExp(`^${[...TRIAL_SCOPE].filter((id) => stB.cards[id] > 0).length} / ${TRIAL_SCOPE.size}しゅるい`).test(bl0.rate) && bl0.jumps === 0 && bl1.pockets === 9 && bl2 === 1 && (await gos()) === 'learn,trial,binder,easy,gate', JSON.stringify({ bl0, bl1, bl2 }));
 // がくしゅうモードの バインダーは おためしで 手に 入る カード だけ（ふつうの 枠の プール ＋ とくべつ枠の レジェンド 20しゅ）。ぶんぼも その かず
 {
   await page.click('.oripa-doors [data-go=binder]'); await page.locator('.binder').waitFor();
@@ -188,6 +188,112 @@ check('①c がくしゅうモード（TCGモードが ひらく まえ）から
 }
 
 
+// ---- ①d かんたんバトル（がくしゅうモードの 中。TCGモードが ひらく まえでも あそべる。2026-11-30）----
+{
+  const { EASY_FOES } = await import(pathToFileURL(join(ROOT, 'js/engine/easy.js')).href);
+  const isCr = (id) => !!BY_ID[id]?.types?.includes('creature');
+  const eb = (f, a) => page.evaluate(f, a);
+  const ebs = () => eb(() => { const s = globalThis.__eb?.s; return s && { turn: s.turn, who: s.who, over: s.over, P: { life: s.P.life, mana: s.P.mana, max: s.P.max, hand: s.P.hand.length, deck: s.P.deck.length, bf: s.P.bf.map((c) => ({ uid: c.uid, id: c.id, fresh: c.fresh, tapped: c.tapped, p: c.p, t: c.t })) }, E: { life: s.E.life, mana: s.E.mana, max: s.E.max, bf: s.E.bf.length } }; });
+  // あいての ターンを すすめる（ブロックを きかれたら answer で こたえる）。きみの ターンか けっかの 画面まで
+  const waitMine = async (answer = 'ブロック しない') => { const asked = []; for (let i = 0; i < 300; i++) { if (await page.locator('#sheet:not([hidden]) .eb-ask').count()) { asked.push(await text('#sheet:not([hidden]) .sheet-body')); await sheetClick(answer); continue; } if (await page.locator('.eb-end').count()) break; const st = await ebs(); if (st && st.who === 'P' && !(await page.locator('[data-end]').isDisabled().catch(() => true))) break; await page.waitForTimeout(50); } return asked; };
+  const pts0 = (await state()).pts;
+  await page.click('.oripa-doors [data-go=easy]'); await page.locator('.eb-menu').waitFor(); await shot('01d_easy_menu');
+  const m0 = { foes: await page.locator('.eb-foe').count(), dis: await page.locator('.eb-foe:disabled').count(), names: await page.locator('.eb-foe .st-title').evaluateAll((xs) => xs.map((x) => x.innerText.replace(/\s+/g, ' '))), faces: await page.locator('.eb-foe img.pb-face').evaluateAll((xs) => xs.map((x) => x.naturalWidth)) };
+  const menuT = await text('main');
+  check('①d がくしゅうモードの ホームの「かんたんバトル」から 入れる（TCGモードは まだ ひらいて いない）。あいては ステージ 1 の 3人（顔グラ つき）。デッキを えらぶ まえは たたかえない。「TCGモード」の ことばは 出ない', (await state()).tcg === 0 && m0.foes === 3 && m0.dis === 3 && m0.names.join() === EASY_FOES.map((f) => f.who).join() && m0.faces.every((w) => w === 96) && !/TCG/.test(menuT), JSON.stringify(m0));
+  // デッキを えらぶ：クリーチャー だけ えらべる（ほかは グレーで おせない）
+  await page.click('[data-pick]'); await page.locator('.eb-pickscr').waitFor(); await shot('01d_easy_pick');
+  const pk = await page.evaluate(() => ({ on: [...document.querySelectorAll('.eb-opt[data-id]')].map((x) => [x.dataset.id, x.disabled]), no: [...document.querySelectorAll('.eb-opt.eb-no')].map((x) => [x.dataset.no, x.disabled, getComputedStyle(x).filter]) }));
+  const stP = await state(), ownIn = [...TRIAL_SCOPE].filter((id) => stP.cards[id] > 0);
+  check('①d デッキを えらぶ：もって いる カード（がくしゅうモードの バインダーと おなじ はんい）を ならべ、クリーチャーは えらべる・クリーチャー いがいは グレーで えらべない', pk.on.length + pk.no.length === ownIn.length && pk.on.every(([id, d]) => isCr(id) && !d) && pk.no.length > 0 && pk.no.every(([id, d, f]) => !isCr(id) && d && /grayscale/.test(f)), JSON.stringify({ on: pk.on.length, no: pk.no.length, own: ownIn.length }));
+  const picks = pk.on.map(([id]) => id).slice(0, 6);
+  for (const id of picks.slice(0, 5)) await page.click(`.eb-opt[data-id="${id}"]`);
+  const ok5 = !(await page.locator('[data-ok]').isDisabled());
+  await page.click(`.eb-opt[data-id="${picks[5]}"]`); const six = await page.locator('.eb-opt.on').count();
+  await page.click(`.eb-opt[data-id="${picks[0]}"]`); const ok4 = await page.locator('[data-ok]').isDisabled();
+  await page.waitForTimeout(600); await page.click(`.eb-opt[data-id="${picks[0]}"]`);
+  await page.click('[data-ok]'); await page.locator('.eb-menu').waitFor();
+  const stK = await state();
+  check('①d 5しゅるい えらぶと「けってい」できる（6しゅるいめは えらべない・4しゅるいでは けってい できない）。えらんだ 5しゅるいは セーブに のこる。たたかえる ように なる', ok5 && six === 5 && ok4 && stK.easy?.pick?.length === 5 && stK.easy.pick.every(isCr) && await page.locator('.eb-foe:disabled').count() === 0 && await page.locator('.eb-mini').count() === 5, JSON.stringify({ ok5, six, ok4, pick: stK.easy?.pick }));
+  await page.reload(); await page.locator('.oripa-doors').waitFor(); await page.click('.oripa-doors [data-go=easy]'); await page.locator('.eb-menu').waitFor();
+  check('①d よみこみなおしても えらんだ デッキの まま', await page.locator('.eb-mini').count() === 5 && await page.locator('.eb-foe:disabled').count() === 0);
+  // バトル（いちばん やさしい あいて）：はじめ
+  await page.locator('.eb-foe').nth(0).click(); await page.locator('.eb-battle').waitFor(); await shot('01d_easy_battle');
+  const b1 = await ebs();
+  check('①d バトルの はじめ：ライフ じぶん 10・あいて 8（やさしい）。デッキは 10まい（手札 3まい ＋ ターンの はじめに 1まい ひく → 手札 4・のこり 6）。マナ 1/1・ターン 1/10', b1.P.life === 10 && b1.E.life === EASY_FOES[0].life && b1.E.life === 8 && b1.P.hand === 4 && b1.P.deck === 6 && b1.P.mana === 1 && b1.P.max === 1 && b1.turn === 1 && /1 \/ 10/.test(await text('#eb-turn')), JSON.stringify(b1));
+  // カードの くわしく：パワーと タフネスだけ
+  await page.locator('#eb-hand .eb-info').first().click(); await page.waitForTimeout(200);
+  const det = await text('#sheet:not([hidden]) .sheet-body'), detF = await page.locator('#sheet:not([hidden]) .fcard').count();
+  await sheetClick('とじる');
+  check('①d カードの くわしく：大きな カードと「かんたんバトルでは パワーと タフネスだけ つかうよ」', detF === 1 && /かんたんバトルでは パワーと タフネスだけ つかうよ/.test(det), det.slice(0, 80));
+  // マナが たりない カードは 出せない。出せる カードを 出す
+  const mana = await eb(() => { const s = globalThis.__eb.s; return s.P.hand.map((c) => c.cost); });
+  // 出せる カードが 手札に ない ときは、コスト 1 の カードを 手札に 入れる（テストの ため）
+  if (!mana.some((c) => c <= 1)) await eb(() => { const B = globalThis.__eb; const c = B.s.P.hand[0]; c.cost = 1; B.render(); });
+  const big = await eb(() => globalThis.__eb.s.P.hand.find((c) => c.cost > 1)?.uid);
+  if (big) { await page.click(`#eb-hand .eb-card[data-uid="${big}"] .eb-main`); await page.waitForTimeout(100); }
+  const stillBig = big ? await page.locator(`#eb-hand .eb-card[data-uid="${big}"]`).count() : 1;
+  const one = await eb(() => globalThis.__eb.s.P.hand.find((c) => c.cost <= 1).uid);
+  await page.click(`#eb-hand .eb-card[data-uid="${one}"] .eb-main`); await page.waitForTimeout(150);
+  const b2 = await ebs();
+  // 出た ターンは こうげき できない
+  await page.click(`#eb-pfield .eb-card[data-uid="${one}"] .eb-main`); await page.waitForTimeout(150);
+  const toastT = await page.evaluate(() => document.getElementById('toast')?.textContent || ''), b3 = await ebs();
+  check('①d コストぶんの マナで 出す（マナ 1 → 0）。マナが たりない カードは 出せない。出た ターンの クリーチャーは こうげき できない（タップしても こうげき しない）', stillBig === 1 && b2.P.mana === 0 && b2.P.bf.some((c) => c.uid === one && c.fresh) && /出た ターンは こうげき できない/.test(toastT) && b3.E.life === 8 && !b3.P.bf.find((c) => c.uid === one).tapped, JSON.stringify({ b2, toastT }));
+  // ターンを おわる → あいての ターン → ターン 2（マナ 2/2）→ ターン 3（3/3）
+  await page.click('[data-end]'); await waitMine();
+  const t2 = await ebs();
+  const alive = t2.P.bf.find((c) => c.uid === one);
+  let atkOk = 'none';
+  if (alive && !t2.over) {
+    await eb(() => { const B = globalThis.__eb; B.s.E.bf.length = 0; B.render(); }); // ブロックされない ように
+    await page.click(`#eb-pfield .eb-card[data-uid="${one}"] .eb-main`); await page.waitForTimeout(300);
+    const t2b = await ebs(); atkOk = t2b.E.life === t2.E.life - alive.p && t2b.P.bf.find((c) => c.uid === one).tapped ? 'ok' : JSON.stringify(t2b);
+  }
+  await page.click('[data-end]'); await waitMine();
+  const t3 = await ebs();
+  check('①d ターンの はじめに 最大マナが 1 ふえて、マナは ぜんぶ もどる（ターン 2 → 2/2、ターン 3 → 3/3）。つぎの ターンには こうげき できる（ブロック されなければ あいての ライフが パワーぶん へる）', t2.turn === 2 && t2.P.max === 2 && t2.P.mana === 2 && t3.turn === 3 && t3.P.max === 3 && t3.P.mana === 3 && (atkOk === 'ok' || !alive), JSON.stringify({ t2: { turn: t2.turn, max: t2.P.max, mana: t2.P.mana }, t3: { turn: t3.turn, max: t3.P.max }, atkOk }));
+  // ブロックの ながれ：あいての こうげき → ブロックするか きかれる → ブロック → たがいに ダメージ（タフネス いじょうで たおれる）
+  await eb(() => { const B = globalThis.__eb, s = B.s; s.P.bf.length = 0; s.E.bf.length = 0; s.E.hand.length = 0; s.E.deck.length = 0; s.P.life = 10; s.E.life = 8;
+    s.P.bf.push({ uid: 9001, id: 'G11', side: 'P', cost: 5, p: 5, t: 5, dmg: 0, tapped: false, fresh: false, blocked: false }, { uid: 9002, id: 'G01', side: 'P', cost: 1, p: 1, t: 1, dmg: 0, tapped: false, fresh: false, blocked: false });
+    s.E.bf.push({ uid: 9101, id: 'R12', side: 'E', cost: 2, p: 2, t: 2, dmg: 0, tapped: false, fresh: false, blocked: false }, { uid: 9102, id: 'R03', side: 'E', cost: 3, p: 2, t: 2, dmg: 0, tapped: false, fresh: false, blocked: false }); B.render(); });
+  await page.click('[data-end]');
+  await page.locator('#sheet:not([hidden]) .eb-ask').waitFor();
+  const ask1 = { t: await text('#sheet:not([hidden]) .sheet-body'), opts: await page.locator('#sheet:not([hidden]) .sheet-body button').evaluateAll((xs) => xs.map((x) => x.innerText.replace(/\s+/g, ' '))) };
+  await shot('01d_easy_block');
+  await page.locator('#sheet:not([hidden]) button:has-text("で ブロック（5/5）")').click(); await page.waitForTimeout(150);
+  await page.locator('#sheet:not([hidden]) .eb-ask').waitFor();
+  const ask2 = await page.locator('#sheet:not([hidden]) .sheet-body button').evaluateAll((xs) => xs.map((x) => x.innerText.replace(/\s+/g, ' ')));
+  await sheetClick('ブロック しない');
+  await waitMine();
+  const bk = await ebs();
+  check('①d ブロック：あいてが こうげき して くると、ブロックするか きかれる（じぶんの クリーチャー ＋「ブロック しない」）。5/5 で 2/2 を ブロック → 2/2 が たおれ、5/5 は のこる。1体が ブロック できるのは 1回（2体めの ときは のこりの 子だけ）。ブロック しないと ライフが パワーぶん へる', /こうげきして きた/.test(ask1.t) && ask1.opts.length === 3 && ask1.opts.some((o) => /ブロック しない/.test(o)) && ask2.length === 2 && bk.P.bf.some((c) => c.uid === 9001) && bk.P.life === 8 && (await eb(() => globalThis.__eb.s.E.bf.filter((c) => c.uid >= 9101).length)) === 1, JSON.stringify({ ask1, ask2, life: bk.P.life }));
+  // かち：あいての ライフを 0 に → ＋30コイン
+  await eb(() => { const B = globalThis.__eb, s = B.s; s.E.life = 2; s.E.bf.length = 0; B.render(); });
+  await page.click('#eb-pfield .eb-card[data-uid="9001"] .eb-main');
+  await page.locator('.eb-end').waitFor(); await shot('01d_easy_win');
+  const w1 = { r: await text('#eb-result'), rw: await text('#eb-reward'), st: await state() };
+  check('①d かち：あいての ライフを 0 に したら かち。ごほうびは コインだけ（やさしい ＋30）。カード・せいちょうポイントは ふえない', w1.r === 'かった！' && /＋30コイン/.test(w1.rw) && w1.st.pts === pts0 + 30 && w1.st.easy.wins.kh1 === 1 && w1.st.gp === stK.gp && count(w1.st) === count(stK), JSON.stringify({ r: w1.r, rw: w1.rw, pts: w1.st.pts, pts0 }));
+  // まけ：じぶんの ライフが 0 → コインは ふえない
+  await page.click('[data-again]'); await page.locator('.eb-battle').waitFor();
+  await eb(() => { const B = globalThis.__eb, s = B.s; s.P.life = 1; s.P.bf.length = 0; s.E.bf.push({ uid: 9201, id: 'R12', side: 'E', cost: 2, p: 2, t: 2, dmg: 0, tapped: false, fresh: false, blocked: false }); B.render(); });
+  await page.click('[data-end]'); await page.locator('.eb-end').waitFor(); await shot('01d_easy_lose');
+  const l1 = { r: await text('#eb-result'), st: await state() };
+  check('①d まけ：じぶんの ライフが 0 で まけ。コインは ふえない', l1.r === 'まけちゃった…' && l1.st.pts === pts0 + 30 && l1.st.easy.wins.kh1 === 1, JSON.stringify({ r: l1.r, pts: l1.st.pts }));
+  // 10ターン：おわった ときに ライフの 多い ほうの かち（おなじは クリア）。いちばん つよい あいて（＋80）
+  await page.click('[data-menu]'); await page.locator('.eb-menu').waitFor();
+  const judge = async (n, pl, el) => { await page.locator('.eb-foe').nth(n).click(); await page.locator('.eb-battle').waitFor();
+    await eb(([pl, el]) => { const B = globalThis.__eb, s = B.s; s.turn = 10; s.P.life = pl; s.E.life = el; s.P.bf.length = 0; s.E.bf.length = 0; s.E.hand.length = 0; s.E.deck.length = 0; B.render(); }, [pl, el]);
+    await page.click('[data-end]'); await waitMine(); await page.locator('.eb-end').waitFor();
+    const r = { r: await text('#eb-result'), j: await page.locator('.eb-judge').count() ? await text('.eb-judge') : '', rw: await text('#eb-reward'), st: await state() };
+    await page.click('[data-menu]'); await page.locator('.eb-menu').waitFor(); return r; };
+  const j1 = await judge(2, 6, 6), j2 = await judge(1, 3, 5), j3 = await judge(1, 7, 5);
+  check('①d 10ターン おわり：ライフが おなじ ＝ クリア（いちばん つよい あいて ＋80コイン）・すくない ＝ まけ・多い ＝ かち（ふつうの あいて ＋50コイン）', j1.r === 'かった！' && /10ターン おわり/.test(j1.j) && /おなじ/.test(j1.j) && /＋80コイン/.test(j1.rw) && j1.st.pts === pts0 + 110 && j2.r === 'まけちゃった…' && j2.st.pts === pts0 + 110 && j3.r === 'かった！' && /＋50コイン/.test(j3.rw) && j3.st.pts === pts0 + 160 && j3.st.easy.wins.kh3 === 1 && j3.st.easy.wins.pb1 === 1 && j3.st.tcg === 0 && j3.st.gp === stK.gp, JSON.stringify({ j1: [j1.r, j1.j, j1.rw], j2: [j2.r, j2.j], j3: [j3.r, j3.rw], pts: j3.st.pts }));
+  check('①d かんたんバトルの 画面に「TCGモード」の ことばが 出ない', !/TCG/.test(await text('main')) && !/TCG/.test(menuT));
+  await page.click('[data-back]'); await page.locator('.oripa-doors').waitFor();
+  // テストで ふやした コインを もとに もどす（あとの テストの コインの けいさんを かえない）
+  await page.evaluate(([k, p]) => { const v = JSON.parse(localStorage.getItem(k)); v.pts = p; localStorage.setItem(k, JSON.stringify(v)); }, [KEY, pts0]); await page.reload(); await page.locator('.oripa-doors').waitFor();
+}
 // ---- ② がくしゅう：たんげんの ロック ----
 await go('learn');
 await shot('02_learn_menu');
@@ -335,22 +441,22 @@ await typePw('nozomx'); const t1 = await pwText(); await page.click('.pop-kb [da
 const noOsKb2 = await page.evaluate(() => !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '') && !document.activeElement?.isContentEditable);
 check('④b 打った 文字は その まま 見える。「けす」で 1もじ けせる。打って いる あいだも OS の キーボードは 出ない', t1 === 'nozomx' && t2 === 'nozom' && t3 === 'nozomi' && noOsKb2, `${t1}→${t2}→${t3}`);
 await page.click('.pop-gate [data-back]'); await page.locator('.oripa-doors').waitFor();
-check('④b 「やめる」で ホームに もどる（ひらかない・打った 文字は のこらない）', (await gos()) === 'learn,trial,binder,gate' && !(await state()).tcg);
+check('④b 「やめる」で ホームに もどる（ひらかない・打った 文字は のこらない）', (await gos()) === 'learn,trial,binder,easy,gate' && !(await state()).tcg);
 await page.click('.oripa-doors [data-go=gate]'); await page.locator('.pop-gate').waitFor();
 const t4 = await pwText(); await page.click('[data-ok]'); const emptyOk = await page.locator('.pop-err').count() === 0 && t4 === '';
 await typePw('nozomu'); await page.click('[data-ok]'); await page.locator('.pop-err').waitFor(); await shot('07b_gate_err');
 const errT = await text('.pop-err'), sE = await state();
 check('④b まちがえると やさしい ことばで 出る（へる ものは ない・ひらかない）。からっぽでは なにも おきない', emptyOk && /ちがう みたい/.test(errT) && !sE.tcg && sE.pts === s.pts && sE.gp === s.gp && await page.locator('#pop-pw').count() === 1 && (await pwText()) === '', errT);
 await page.click('.pop-gate [data-back]'); await page.locator('.oripa-doors').waitFor();
-check('④b まちがえた あとも ホームに もどれる（？？？の まま）', (await gos()) === 'learn,trial,binder,gate');
+check('④b まちがえた あとも ホームに もどれる（？？？の まま）', (await gos()) === 'learn,trial,binder,easy,gate');
 // パソコンの キーボード：大文字・くうはくは きにしない（Enter で けってい）
 await page.click('.oripa-doors [data-go=gate]'); await page.locator('.pop-gate').waitFor(); await page.keyboard.type(' NoZomI '); const tK = await pwText(); await page.keyboard.press('Enter'); await page.locator('.pop-yay').waitFor(); await shot('07c_yay');
 const yayT = await text('.pop-yay');
 check('④b あって いると「TCGモードが ひらいたよ！」の おいわい（パソコンの キーボードの 大文字・まえうしろの すきまは きにしない）', tK === 'nozomi' && /TCGモードが ひらいたよ/.test(yayT) && /パスワード、せいかい/.test(yayT) && (await state()).tcg === 1, yayT.slice(0, 80));
 await page.click('.pop-yay [data-go=home]'); await page.locator('.oripa-doors').waitFor();
-check('④b ホーム：「？？？」が「TCGモード」の パネルに かわる', (await gos()) === 'learn,trial,binder,tcg' && /TCGモード/.test(await text('[data-go=tcg]')));
+check('④b ホーム：「？？？」が「TCGモード」の パネルに かわる', (await gos()) === 'learn,trial,binder,easy,tcg' && /TCGモード/.test(await text('[data-go=tcg]')));
 await page.reload(); await page.locator('.oripa-doors').waitFor();
-check('④b ひらいた ことは セーブに のこる（よみこみなおしても TCGモード）', (await gos()) === 'learn,trial,binder,tcg' && (await state()).tcg === 1);
+check('④b ひらいた ことは セーブに のこる（よみこみなおしても TCGモード）', (await gos()) === 'learn,trial,binder,easy,tcg' && (await state()).tcg === 1);
 await page.click('.oripa-doors [data-go=tcg]'); await page.locator('main.tcg-menu').waitFor(); await shot('07d_tcg');
 check('④b TCGの メニュー：せいちょう・デッキ・バトル・パック（TCG）の 4つ ＋ 小さい 入口（コレクション・もんだい）。みためは ドット。「ホームへ もどる」が ある', (await page.locator('.tcg-grid [data-go]').evaluateAll((xs) => xs.map((x) => x.dataset.go).join())) === 'grow,deck,battle,shop' && (await page.locator('.tcg-small [data-go]').evaluateAll((xs) => xs.map((x) => x.dataset.go).join())) === 'zukan,quiz' && /パック（TCG）/.test(await text('[data-go=shop]')) && (await page.evaluate(() => document.documentElement.dataset.theme)) === 'gba' && await page.locator('main.tcg-menu [data-home]').count() === 2);
 // ---- コレクション ＝ カードバインダー（ひょうし → 3×3 の ページ。セット じゅん・ID じゅん）----
@@ -638,7 +744,7 @@ check('⑪ まえの アプリ（パック＆バトル 単体版・けいさん�
 // はじめから やりなおす
 await page.click('[data-reset]'); await sheetClick('やりなおす');
 const z = await state();
-check('はじめから やりなおす：コイン 200・せいちょうポイント 0・たんげんは ロックに もどる。TCGモードも ロック（？？？）に もどる', z.pts === 200 && z.gp === 0 && !z.tree.learn && z.learn.units.add.ok === 0 && z.learn.combo === 0 && z.tcg === 0 && (await gos()) === 'learn,trial,binder,gate');
+check('はじめから やりなおす：コイン 200・せいちょうポイント 0・たんげんは ロックに もどる。TCGモードも ロック（？？？）に もどる', z.pts === 200 && z.gp === 0 && !z.tree.learn && z.learn.units.add.ok === 0 && z.learn.combo === 0 && z.tcg === 0 && (await gos()) === 'learn,trial,binder,easy,gate');
 
 // ---- ⑭ セーブの うつしかえ：まえの 合体版の セーブ（tcg が ない）----
 {
@@ -654,7 +760,7 @@ check('はじめから やりなおす：コイン 200・せいちょうポイ�
   const m6 = await mig({ v: 7, tcg: 1, cards: { ...base.cards, FG02: 1 } }); m6.packs = (await state()).packs;
   check('⑭ おためしで 出た カード（trial.got）は「もって いる カードで パックが ひらく」に かぞえない（パックで 手に 入れた ときだけ ひらく）', !m5.packs.s10 && m6.packs.s10 === 1, JSON.stringify({ m5: m5.packs, m6: m6.packs }));
   check('⑭ まえの セーブ：まっさら（きそデッキ だけ・かち なし）は ロックの まま。パックを あけた・てきに かった・きそデッキより 多く カードを もって いる セーブは TCGモードが ひらいた ことに なる。tcg が もう ある セーブは その まま。コインなどは かわらない',
-    m0.tcg === 0 && m0.gos === 'learn,trial,binder,gate' && m1.tcg === 1 && m1.gos === 'learn,trial,binder,tcg' && m2.tcg === 1 && m3.tcg === 1 && m4.tcg === 0 && [m0, m1, m2, m3].every((m) => m.pts === 200), JSON.stringify({ m0, m1, m2, m3, m4 }));
+    m0.tcg === 0 && m0.gos === 'learn,trial,binder,easy,gate' && m1.tcg === 1 && m1.gos === 'learn,trial,binder,easy,tcg' && m2.tcg === 1 && m3.tcg === 1 && m4.tcg === 0 && [m0, m1, m2, m3].every((m) => m.pts === 200), JSON.stringify({ m0, m1, m2, m3, m4 }));
   await mig({ opened: 1, tcg: 1 }); // ここから さきは TCGモードが ひらいた セーブで
 }
 

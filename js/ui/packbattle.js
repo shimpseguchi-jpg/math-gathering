@@ -28,6 +28,7 @@ import { zukanPack } from './zukan.js';
 import { applyTheme } from './settings.js';
 import { isSolo, isOripa } from './solo.js';
 import { learnMenu, freshLearn, fixLearn } from './learn.js';
+import { easyMenu } from './easybattle.js';
 import { fullCan, isFull, setFull, homeTip } from './fullscreen.js';
 import { soundOn, setSound, sfx } from './sfx.js';
 import { nextStep as titleStep, unlockSheet, NEWS_TEXT } from './unlock.js';
@@ -298,6 +299,7 @@ function homeOripa() {
       ${panel('learn', 'p-learn', '＋−', 'がくしゅう', ruby('たんげんを えらんで けいさん。せいかいで コイン。だんが 上がると コインも ふえる！'), `たんげん ${units} / ${Object.keys(S.learn.units).length}`)}
       ${panel('trial', 'p-trial', ICON.shop, 'パック（おためし）', `コインで おためしパックを あけて カードを あつめよう（1つ ${PB.pack}コイン）`, S.pts >= PB.pack ? `${Math.floor(S.pts / PB.pack)}つ あけられる` : `あと ${PB.pack - S.pts}コイン`)}
       ${panel('binder', 'p-binder', ICON.zukan, 'カードバインダー', 'あつめた カードを 見よう', `${kinds().length}しゅるい`)}
+      ${panel('easy', 'p-easy', ICON.battle, 'かんたんバトル', 'クリーチャーを 5しゅるい えらんで あそぼう。かつと コイン！', '')}
       ${S.tcg ? panel('tcg', 'p-tcg', ICON.battle, 'TCGモード', 'デッキを くんで バトル・せいちょう・ぜんぶの パック', '')
         : panel('gate', 'p-gate', '？', '？？？', 'なにかが ねむって いる…', '')}
     </ol>
@@ -306,7 +308,7 @@ function homeOripa() {
   app().onclick = async (e) => {
     const b = e.target.closest('button'); if (!b || b.disabled) return;
     if (await footTap(b, homeOripa)) return;
-    const go = { learn, trial, binder: () => { HUB = 'home'; collection(true); }, gate: () => gate(), tcg: tcgMenu }[b.dataset.go];
+    const go = { learn, trial, binder: () => { HUB = 'home'; collection(true); }, easy: () => { HUB = 'home'; lookPop(); easyMenu({ app: APP, get: () => S, save, back: home }); }, gate: () => gate(), tcg: tcgMenu }[b.dataset.go];
     if (go) return go();
   };
 }

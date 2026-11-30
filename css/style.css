@@ -2452,3 +2452,56 @@ main.binder > .bd-top, main.binder > .bd-book, main.binder > .bd-nav { width: mi
   .pb-pool-btn b svg, .pb-pool-btn b img { width: 16px; height: 16px; }
   .pb-pool-btn small { font-size: 12px; }
 }
+/* ---- かんたんバトル（がくしゅうモード。2026-11-30） ---- */
+.pop-panel.p-easy { background: linear-gradient(135deg, #ff8fab, #e5383b); }
+main.eb { max-width: 980px; margin-inline: auto; }
+.eb .eb-deck { margin: 12px 0; padding: 14px; border-radius: 22px; background: #fff; box-shadow: 0 4px 14px rgba(90, 70, 160, 0.15); }
+.eb .eb-deck h3 { margin: 0 0 8px; font-size: 18px; } .eb .eb-deck h3 small { font-size: 13px; font-weight: 600; opacity: 0.75; }
+.eb-picked { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; min-height: 40px; }
+.eb-mini .card, .eb-mini { width: 84px; }
+.eb-none, .eb-hint, .eb-empty { margin: 6px 0; opacity: 0.7; font-size: 14px; }
+.eb-foes { list-style: none; display: flex; flex-direction: column; gap: 12px; padding: 0; margin: 12px 0; }
+.pop-panel.eb-foe { background: linear-gradient(135deg, #f77f00, #d62828); min-height: 96px; }
+.pop-panel.eb-foe:nth-child(1) { background: linear-gradient(135deg, #f4a261, #e76f51); }
+.eb-foes li:nth-child(2) .pop-panel.eb-foe { background: linear-gradient(135deg, #52b788, #2d6a4f); }
+.eb-foes li:nth-child(3) .pop-panel.eb-foe { background: linear-gradient(135deg, #4895ef, #3a0ca3); }
+.pop-panel.eb-foe:disabled { filter: grayscale(0.7); opacity: 0.6; cursor: default; }
+.eb-face { width: 56px; height: 56px; image-rendering: pixelated; border-radius: 12px; }
+.eb-count { font-size: 18px; font-weight: 800; text-align: center; }
+.eb-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 10px; margin: 10px 0 90px; }
+.eb-opt { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px; border: 3px solid transparent; border-radius: 14px; background: #fff; font: inherit; cursor: pointer; }
+.eb-opt .card { width: 84px; } .eb-opt small { font-size: 12px; font-weight: 700; }
+.eb-opt.on { border-color: #e5383b; background: #ffe5ec; box-shadow: 0 0 0 3px #ffd166; }
+.eb-opt.eb-no { filter: grayscale(1); opacity: 0.45; cursor: not-allowed; }
+.eb-pickacts { position: sticky; bottom: 8px; display: flex; gap: 10px; justify-content: center; padding: 8px; }
+.eb-pickacts .btn { min-height: 52px; min-width: 150px; font-size: 17px; }
+.eb-battle { display: flex; flex-direction: column; gap: 8px; padding: 10px; }
+.eb-side { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 18px; background: #fff; box-shadow: 0 3px 10px rgba(90, 70, 160, 0.14); font-weight: 700; }
+.eb-eside { background: #ffe5e5; } .eb-pside { background: #e5f1ff; }
+.eb-who { display: flex; align-items: center; gap: 8px; } .eb-who .eb-face { width: 44px; height: 44px; }
+.eb-life b { font-size: 26px; color: #d62828; } .eb-mana b { font-size: 22px; color: #3a0ca3; } .eb-turn b { font-size: 22px; }
+.eb-small { font-size: 13px; opacity: 0.75; }
+.eb-field, .eb-hand { display: flex; flex-wrap: wrap; gap: 8px; min-height: 120px; padding: 8px; border-radius: 18px; background: rgba(255, 255, 255, 0.55); align-items: flex-start; }
+.eb-hand { background: rgba(255, 209, 102, 0.3); }
+.eb-msg { margin: 0; min-height: 28px; text-align: center; font-weight: 800; font-size: 17px; }
+.eb-card { position: relative; width: 92px; transition: transform 0.2s; }
+.eb-card .eb-main { display: block; width: 100%; padding: 0; border: 3px solid transparent; border-radius: 12px; background: none; cursor: pointer; }
+.eb-card .eb-main .card { width: 100%; }
+.eb-card.can .eb-main { border-color: #ffd166; box-shadow: 0 0 0 2px #fb8500; }
+.eb-card.tapped { transform: rotate(14deg); opacity: 0.75; }
+.eb-card.fresh .eb-main { filter: saturate(0.6); }
+.eb-card.hl .eb-main { border-color: #e5383b; box-shadow: 0 0 0 4px #ff8fab; }
+.eb-cost, .eb-pt { position: absolute; padding: 1px 7px; border-radius: 999px; font-weight: 900; font-size: 14px; color: #fff; pointer-events: none; }
+.eb-cost { top: -6px; left: -6px; background: #3a0ca3; }
+.eb-pt { bottom: -6px; right: -6px; background: #d62828; }
+.eb-dmg { font-style: normal; margin-left: 3px; color: #ffd166; }
+.eb-info { position: absolute; top: -8px; right: -8px; width: 28px; height: 28px; border-radius: 50%; border: 2px solid #fff; background: #4361ee; color: #fff; font-weight: 900; cursor: pointer; }
+.eb-acts { display: flex; gap: 10px; justify-content: center; }
+.eb-acts .btn { min-height: 54px; min-width: 160px; font-size: 18px; }
+.eb-note { margin: 10px 0 4px; padding: 8px 12px; border-radius: 12px; background: #fff3c4; color: #5a3d00; font-weight: 800; text-align: center; }
+.eb-stat { text-align: center; }
+.eb-end { text-align: center; padding-top: 40px; }
+.eb-result { font-size: 44px; } .eb-end.win .eb-result { color: #fb8500; } .eb-end.lose .eb-result { color: #4361ee; }
+.eb-reward { font-size: 22px; font-weight: 800; }
+@media (max-width: 560px) { .eb-card { width: 74px; } .eb-acts .btn { min-width: 130px; } }
+@media (prefers-reduced-motion: reduce) { .eb-card { transition: none; } }
