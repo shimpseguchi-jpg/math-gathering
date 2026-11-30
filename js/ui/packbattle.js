@@ -294,7 +294,7 @@ function homeOripa() {
     </ul>
     <p class="pb-guide">${esc(homeGuide())}</p>
     <ol class="pb-steps oripa-doors">
-      ${panel('learn', 'p-learn', '＋−', 'がくしゅう', ruby('たんげんを えらんで けいさん。1もん せいかいで 10コイン。れんぞくで フィーバー！'), `たんげん ${units} / 4`)}
+      ${panel('learn', 'p-learn', '＋−', 'がくしゅう', ruby('たんげんを えらんで けいさん。1もん せいかいで 10コイン。れんぞくで フィーバー！'), `たんげん ${units} / ${Object.keys(S.learn.units).length}`)}
       ${panel('trial', 'p-trial', ICON.shop, 'パック（おためし）', `コインで パックを あけて カードを あつめよう（1つ ${PB.pack}コイン）`, S.pts >= PB.pack ? `${Math.floor(S.pts / PB.pack)}つ あけられる` : `あと ${PB.pack - S.pts}コイン`)}
       ${S.tcg ? panel('tcg', 'p-tcg', ICON.battle, 'TCGモード', 'デッキを くんで バトル・せいちょう・ぜんぶの パック', '')
         : panel('gate', 'p-gate', '？', '？？？', 'なにかが ねむって いる…', '')}

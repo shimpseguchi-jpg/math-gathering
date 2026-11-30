@@ -1,6 +1,6 @@
 // がくしゅう（合体版「さんすうオリパ」）の もんだいづくりの テスト：node tools/learntest.mjs
 // たくさん つくって、きまり（docs/SANSU_ORIPA.md 2章 ＝ けいさんオリパと おなじ）を まもって いるか しらべる
-import { newQ, genTri, promote, sfTier, mult, TRI_PATS, NUM_MAX, TRI_START, WORD_TRI_OK, THREE_DIGIT_COMBO, TM, SF_COMBO, UNITS, LEARN_GP, CLEAR_OK, LEARN_COIN } from '../js/data/learn.js';
+import { newQ, mult, SF_COMBO, SF_RATE, SF_MULT, UNITS, LEARN_GP, CLEAR_OK, LEARN_COIN, DAN, DAN_MAX, DAN_UP, DAN_DOWN, BLANK_RATE, danGen, evalTerms, carries, borrows, wordGen, WORD_DAN, exprOk } from '../js/data/learn.js';
 import { PB, PB_TREE, PB_TREE_LEARN, learnUnitOpen, packsFor, ORIPA_NAME, TRIAL_LEGENDS, TRIAL, trialPick, trialPack, TRIAL_FROM, packOpen } from '../js/data/packbattle.js';
 import { BY_ID } from '../js/data/cards.js';
 import { colorsOf } from '../js/engine/game.js';
@@ -12,74 +12,138 @@ const { fullCard } = await import('../js/ui/view.js');
 
 let n = 0, fails = 0;
 const check = (name, ok, got = '') => { n++; if (!ok) fails++; console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${got !== '' ? `（${got}）` : ''}`); };
-const N = 20000, MODES = ['add', 'sub', 'mix', 'word'];
-// 1つの たんげんを つづけて n もん（ぜんぶ せいかい した ことに する）。sf：スーパーフィーバー中、combo：れんぞくの 数（きめた まま）
-function run(mode, n, { sf = false, combo = 0, okStep = 1 } = {}) {
-  const st = { mode, qSeen: 0, okSeen: 0, combo, hell: sf, prev: null }, out = [];
-  for (let i = 0; i < n; i++) { const q = newQ(st); out.push({ ...q, i, okBefore: st.okSeen }); st.okSeen += okStep; if (sf) st.hell = true; }
-  return out;
+const N = 3000; // 1つの だんで つくる かず
+const digits = (x) => String(x).length;
+const isTens = (x) => x % 10 === 0;
+const show = (g) => `${g.terms.map((t, j) => (j === g.blank ? '□' : t) + (g.ops[j] ? { '+': '＋', '-': '−', '×': '×' }[g.ops[j]] : '')).join('')}＝${g.blank < 0 ? '□' : g.r}`;
+// ---- だん（docs/SANSU_ORIPA.md 13章）：1つの だんで N もん つくって、きまりを しらべる ----
+const gen = (u, d, f = '') => Array.from({ length: N }, () => danGen(u, d, f));
+const all = {}; for (const u of ['add', 'sub', 'mix', 'mul']) for (let d = 1; d <= DAN_MAX[u]; d++) all[`${u}${d}`] = gen(u, d);
+const every = (u, d, f) => all[`${u}${d}`].every(f), bad = (u, d, f) => { const x = all[`${u}${d}`].find((g) => !f(g)); return x ? `れい ${show(x)}` : ''; };
+const two = (g) => g.terms.length === 2, A = (g) => g.terms[0], B = (g) => g.terms[1];
+const CK = {
+  add: [
+    ['A1 1けた＋1けた・かならず くりあがり（こたえ 11〜18）', (g) => two(g) && A(g) <= 9 && B(g) <= 9 && g.r >= 11 && g.r <= 18 && carries(A(g), B(g)) === 1],
+    ['A2 なんじゅう＋なんじゅう（〜90）・なんじゅう＋1けた', (g) => two(g) && isTens(A(g)) && (isTens(B(g)) ? g.r <= 90 : B(g) <= 9)],
+    ['A3 2けた＋1けた・くりあがり なし', (g) => two(g) && digits(A(g)) === 2 && B(g) <= 9 && !carries(A(g), B(g))],
+    ['A4 2けた＋1けた・くりあがり あり（こたえ 2けた）', (g) => two(g) && digits(A(g)) === 2 && B(g) <= 9 && carries(A(g), B(g)) === 1 && g.r <= 99],
+    ['A5 2けた＋2けた・くりあがり なし', (g) => two(g) && digits(A(g)) === 2 && digits(B(g)) === 2 && !carries(A(g), B(g))],
+    ['A6 2けた＋2けた・くりあがり 1かい', (g) => two(g) && digits(A(g)) === 2 && digits(B(g)) === 2 && carries(A(g), B(g)) === 1 && g.r <= 99],
+    ['A7 2けた＋2けた・くりあがり 2かい', (g) => two(g) && digits(A(g)) === 2 && digits(B(g)) === 2 && carries(A(g), B(g)) === 2],
+    ['A8 3けた＋2けた・3けた＋3けた（くりあがり 0〜1かい）', (g) => two(g) && digits(A(g)) === 3 && digits(B(g)) >= 2 && carries(A(g), B(g)) <= 1 && g.r <= 999],
+    ['A9 100を つくる・あなうめ（かならず □）', (g) => two(g) && g.blank >= 0 && (g.r === 100 || (g.r > 100 && g.r < 200))],
+    ['A10 おなじ かずを くりかえし たす（3〜4こ・こたえ 10いじょう）', (g) => g.terms.length >= 3 && g.terms.every((x) => x === g.terms[0]) && g.ops.every((o) => o === '+') && g.r >= 10],
+  ],
+  sub: [
+    ['S1 11〜18 − 1けた・かならず くりさがり', (g) => two(g) && A(g) >= 11 && A(g) <= 18 && B(g) <= 9 && borrows(A(g), B(g)) === 1 && g.r <= 9],
+    ['S2 なんじゅう − なんじゅう・なんじゅう − 1けた', (g) => two(g) && isTens(A(g)) && (isTens(B(g)) || B(g) <= 9)],
+    ['S3 2けた − 1けた・くりさがり なし', (g) => two(g) && digits(A(g)) === 2 && B(g) <= 9 && !borrows(A(g), B(g))],
+    ['S4 2けた − 1けた・くりさがり あり', (g) => two(g) && digits(A(g)) === 2 && B(g) <= 9 && borrows(A(g), B(g)) === 1],
+    ['S5 2けた − 2けた・くりさがり なし', (g) => two(g) && digits(A(g)) === 2 && digits(B(g)) === 2 && !borrows(A(g), B(g))],
+    ['S6 2けた − 2けた・くりさがり 1かい', (g) => two(g) && digits(A(g)) === 2 && digits(B(g)) === 2 && borrows(A(g), B(g)) === 1],
+    ['S7 2けた − 2けた（くりさがり）・100 − 1けた／2けた', (g) => two(g) && (A(g) === 100 ? B(g) <= 99 : digits(A(g)) === 2 && digits(B(g)) === 2 && borrows(A(g), B(g)) === 1)],
+    ['S8 3けた − 2けた・3けた − 3けた（くりさがり 0〜1かい）', (g) => two(g) && digits(A(g)) === 3 && digits(B(g)) >= 2 && borrows(A(g), B(g)) <= 1],
+    ['S9 あなうめ（かならず □）', (g) => two(g) && g.blank >= 0],
+    ['S10 3けた・くりさがり 2かい いじょう', (g) => two(g) && digits(A(g)) === 3 && borrows(A(g), B(g)) >= 2],
+  ],
+  mix: [
+    ['Z1 1けた 3つ・たしざん だけ・くりあがり あり', (g) => g.terms.length === 3 && g.terms.every((x) => x <= 9) && g.ops.join() === '+,+' && g.r >= 11],
+    ['Z2 1けた 3つ・たす と ひく が まざる', (g) => g.terms.length === 3 && g.terms.every((x) => x <= 9) && g.ops.includes('+') && g.ops.includes('-')],
+    ['Z3 なんじゅう 3つ', (g) => g.terms.length === 3 && g.terms.every((x) => isTens(x) && x <= 90) && g.mids.every((x) => x <= 100)],
+    ['Z4 2けた・1けた・1けた（くりあがり／くりさがり なし）', (g) => g.terms.length === 3 && digits(g.terms[0]) === 2 && g.terms[1] <= 9 && g.terms[2] <= 9 && [g.terms[0], ...g.mids].every((x, i, a) => !i || Math.floor(x / 10) === Math.floor(a[i - 1] / 10))],
+    ['Z5 2けた・1けた・1けた（くりあがり／くりさがり あり）', (g) => g.terms.length === 3 && digits(g.terms[0]) === 2 && g.terms[1] <= 9 && g.terms[2] <= 9 && [g.terms[0], ...g.mids].some((x, i, a) => i && Math.floor(x / 10) !== Math.floor(a[i - 1] / 10))],
+    ['Z6 2けた・2けた・1けた', (g) => g.terms.length === 3 && digits(g.terms[0]) === 2 && digits(g.terms[1]) === 2 && g.terms[2] <= 9],
+    ['Z7 100が でて くる（100から ひく・あわせて 100）', (g) => g.terms.length === 3 && (g.terms[0] === 100 || g.r === 100)],
+    ['Z8 3けたが まざる', (g) => g.terms.length === 3 && g.terms.some((x) => digits(x) === 3)],
+    ['Z9 あなうめ（かならず □・3つの かず）', (g) => g.terms.length === 3 && g.blank >= 0],
+    ['Z10 かけざん まじり（× が かならず 入る・× が さき）', (g) => g.terms.length === 3 && g.ops[0] === '×' && g.ops[1] !== '×' && g.blank < 0],
+  ],
+  mul: [
+    ['M1 2・5・3の だん', (g) => [2, 5, 3].includes(A(g)) && B(g) >= 1 && B(g) <= 9 && g.blank < 0],
+    ['M2 4・6・7の だん', (g) => [4, 6, 7].includes(A(g)) && B(g) >= 1 && B(g) <= 9 && g.blank < 0],
+    ['M3 8・9の だん と ぜんぶの だん', (g) => A(g) >= 2 && A(g) <= 9 && B(g) <= 9 && g.blank < 0],
+    ['M4 あなうめ（かならず □・くく）', (g) => g.blank >= 0 && A(g) <= 9 && B(g) <= 9],
+    ['M5 2けた × 1けた', (g) => digits(A(g)) === 2 && B(g) >= 2 && B(g) <= 9 && g.blank < 0],
+  ],
+};
+for (const u of ['add', 'sub', 'mix', 'mul']) {
+  check(`${u}：だんの かず ${DAN_MAX[u]}（ひょうと おなじ）`, DAN[u].length === CK[u].length && DAN_MAX[u] === { add: 10, sub: 10, mix: 10, mul: 5 }[u]);
+  CK[u].forEach(([name, f], i) => check(`${name}（${N}もん）`, every(u, i + 1, f), bad(u, i + 1, f)));
+  for (let d = 1; d <= DAN_MAX[u]; d++) {
+    const xs = all[`${u}${d}`];
+    // こたえ・□・マイナス
+    const ok = xs.every((g) => { const e = evalTerms(g.terms, g.ops); return e.r === g.r && g.ans === (g.blank < 0 ? g.r : g.terms[g.blank]) && e.mids.every((x) => x >= 0) && g.r >= 0 && g.terms.every((x) => Number.isInteger(x) && x >= 0); });
+    if (!ok) check(`${u}${d}：こたえ・□の こたえ・とちゅうの こたえ`, false, bad(u, d, (g) => evalTerms(g.terms, g.ops).mids.every((x) => x >= 0)));
+  }
+  check(`${u}：ぜんぶの だんで こたえが あう・□の こたえ（はいる かず）が あう・とちゅうも さいごも マイナスに ならない`, Object.keys(all).filter((k) => k.startsWith(u)).every((k) => all[k].every((g) => { const e = evalTerms(g.terms, g.ops); return e.r === g.r && g.ans === (g.blank < 0 ? g.r : g.terms[g.blank]) && e.mids.every((x) => x >= 0) && g.terms.every((x) => x >= 0); })));
 }
-const sessions = (mode, o) => Array.from({ length: N / 40 }, () => run(mode, 40, o)).flat(); // 40もんずつ 500回（たんげんに 入りなおす）
-
-// ---- ふつうの とき：はんいの そと・マイナスが 出ない ----
-for (const m of MODES) {
-  const qs = sessions(m);
-  const two = qs.filter((q) => !q.tri), tri = qs.filter((q) => q.tri);
-  const inR = (x) => Number.isInteger(x) && x >= 0 && x <= NUM_MAX;
-  check(`${m}：ふつうの とき（${qs.length}もん）はんいの そと（ティア）が 出ない`, qs.every((q) => !q.tier && q.op !== '×'));
-  check(`${m}：2つの かず：数も こたえも 0〜18・マイナス なし・こたえが あって いる`, two.every((q) => inR(q.a) && inR(q.b) && inR(q.ans) && q.ans === (q.op === '+' ? q.a + q.b : q.a - q.b)), two.length);
-  check(`${m}：2つの かず：たしざんは くりあがり（こたえ 11〜18）、ひきざんは くりさがり（11〜18 − ひとけた ＝ 2〜9）`, two.every((q) => (q.op === '+' ? q.a >= 2 && q.a <= 9 && q.b >= 2 && q.b <= 9 && q.ans >= 11 && q.ans <= 18 : q.a >= 11 && q.a <= 18 && q.b <= 9 && q.ans >= 2 && q.ans <= 9 && q.a % 10 < q.b)));
-  check(`${m}：3つの かず：とちゅうも さいごも 0〜18・マイナス なし・左から じゅんに 計算した こたえ`, tri.length > 0 && tri.every((q) => { const mid = q.o1 === '+' ? q.a + q.b : q.a - q.b, ans = q.o2 === '+' ? mid + q.c : mid - q.c; return inR(mid) && inR(ans) && q.mid === mid && q.ans === ans && [q.a, q.b, q.c].every((x) => x >= 1 && x <= NUM_MAX); }), tri.length);
-  check(`${m}：3つの かずの パターンは その たんげんの もの だけ（${TRI_PATS[m].join(' ')}）`, tri.every((q) => TRI_PATS[m].includes(q.o1 + q.o2)) && (TRI_PATS[m].length === 1 || new Set(tri.map((q) => q.o1 + q.o2)).size === 4));
-  const rate = tri.length / qs.filter((q) => (m === 'word' ? q.okBefore >= WORD_TRI_OK : q.i >= TRI_START)).length;
-  check(`${m}：3つの かずは じょうけんの あと 25% くらい`, rate > 0.21 && rate < 0.29, `${(rate * 100).toFixed(1)}%`);
-  if (m === 'word') check('word：3つの かずは 5もん せいかい する まえには 出ない', tri.every((q) => q.okBefore >= WORD_TRI_OK) && qs.filter((q) => q.okBefore < WORD_TRI_OK).length >= N / 10 && qs.every((q) => q.open3 === (q.okBefore >= WORD_TRI_OK)));
-  else check(`${m}：3つの かずは 4もんめより まえには 出ない`, tri.every((q) => q.i >= TRI_START) && qs.every((q) => q.open3 === (q.i >= TRI_START)));
-  check(`${m}：同じ もんだいが つづかない（2つの かず）`, qs.every((q, k) => !k || q.tri || qs[k - 1].tri || qs[k - 1].i > q.i || !(q.a === qs[k - 1].a && q.b === qs[k - 1].b)));
-}
-{ // せいかい しない まま だと 文しょう題の 3つの かずは いつまでも 出ない
-  const qs = Array.from({ length: 200 }, () => run('word', 30, { okStep: 0 })).flat();
-  check('word：せいかいが 0 の ままなら、何もん 出しても 3つの かずは 出ない', qs.every((q) => !q.tri));
-}
-// ---- 文しょう題 ----
 {
-  const qs = sessions('word');
-  check('文しょう題：だいじな ことば（[ ]）が 2つの かずは 1つ いじょう、3つの かずは ちょうど 2つ（前から 1つめ・2つめの 計算）', qs.every((q) => (q.tri ? q.kw.length === 2 && q.toks.filter((t) => t.k).map((t) => t.o).join('') === q.o1 + q.o2 : q.kw.length >= 1 && q.toks.filter((t) => t.k).every((t) => t.o === q.op))));
-  check('文しょう題：文に 数が ぜんぶ 出る・かっこが のこらない・ラッキーも ある', qs.every((q) => { const t = q.toks.map((x) => (x.k || '') + x.t).join(' '); return !/[\[\]]/.test(t) && [q.a, q.b, ...(q.tri ? [q.c] : [])].every((x) => t.includes(String(x))); }) && qs.some((q) => q.lucky));
+  // くりあがり なしの 1けた＋1けた・くりさがり なしの 1けた−1けた は どこにも 出ない
+  const easy = Object.entries(all).filter(([k]) => /^(add|sub)/.test(k)).flatMap(([, v]) => v).filter((g) => two(g) && A(g) <= 9 && B(g) <= 9 && (g.ops[0] === '+' ? A(g) + B(g) < 10 : true));
+  check('たしざん・ひきざん：くりあがり なしの 1けた＋1けた（3＋4）・1けた−1けた（9−5）は 出ない', easy.length === 0, easy[0] ? show(easy[0]) : '');
+  // あなうめ：A9・S9・Z9・M4 は かならず。かけざんは M4 だけ・Z10 は なし。ほかは 3わり くらい・□の ばしょは いろいろ
+  const blankRate = (k) => all[k].filter((g) => g.blank >= 0).length / N;
+  const rates = ['add1', 'add5', 'sub3', 'sub8', 'mix2', 'mix6'].map(blankRate);
+  check('あなうめ：ふつうの だんでは 3わり くらい（a＋□・□＋a・□−a・a−□ が まざる）', rates.every((r) => r > 0.26 && r < 0.34) && BLANK_RATE === 0.3 && new Set(all.add3.filter((g) => g.blank >= 0).map((g) => g.blank)).size === 2 && new Set(all.sub4.filter((g) => g.blank >= 0).map((g) => g.blank)).size === 2, rates.map((r) => r.toFixed(2)).join(' '));
+  check('あなうめ：A9・S9・Z9・M4 は かならず □。かけざんの □は M4 だけ・Z10 は □ なし', ['add9', 'sub9', 'mix9', 'mul4'].every((k) => blankRate(k) === 1) && ['mul1', 'mul2', 'mul3', 'mul5', 'mix10'].every((k) => blankRate(k) === 0));
+  check('3けたが 出るのは A8／S8 から（A1〜A7・S1〜S7 の かずは 2けた まで。A7 の こたえは 3けたに なる）', ['add', 'sub'].every((u) => [1, 2, 3, 4, 5, 6, 7].every((d) => all[`${u}${d}`].every((g) => g.terms.every((x) => x <= 100) && (u === 'sub' || d === 7 || g.r <= 100)))));
 }
-// ---- スーパーフィーバー ----
-for (const m of ['add', 'sub', 'mix']) {
-  const lo = run(m, N, { sf: true, combo: 5 }), mid = run(m, N, { sf: true, combo: 19 }), hi = run(m, N, { sf: true, combo: 20 });
-  const tiers = (qs) => [1, 2, 3, 4].map((t) => qs.filter((q) => q.tier === t).length);
-  check(`${m}：スーパーフィーバー中、3けた（ティア 3）は 20もん れんぞく より 少ないと 出ない（5・19 れんぞくで ${N}もんずつ）`, tiers(lo)[2] === 0 && tiers(mid)[2] === 0 && [...lo, ...mid].every((q) => q.a < 100 && q.b < 100 && q.ans < 100), `${tiers(lo)}／${tiers(mid)}`);
-  check(`${m}：20もん れんぞく からは 3けたも 出る`, tiers(hi)[2] > 0 && tiers(hi).every((x) => x > 0), String(tiers(hi)));
-  const r = hi.filter((q) => q.tier).length / N;
-  check(`${m}：はんいの そとは 30% くらい`, r > 0.27 && r < 0.33, `${(r * 100).toFixed(1)}%`);
-  const all = [...lo, ...mid, ...hi].filter((q) => q.tier);
-  check(`${m}：はんいの そとの もんだいの 形（2けた＋1けた・2けた＋2けた・九九・3けた）・こたえ・ラッキーに ならない`, all.every((q) => !q.lucky && !q.zoro && !q.tri && (q.tier === 4 ? q.op === '×' && q.ans === q.a * q.b && q.a >= 2 && q.a <= 9 && q.b >= 2 && q.b <= 9
-    : q.ans === (q.op === '+' ? q.a + q.b : q.a - q.b) && q.ans >= 0 && (q.tier === 1 ? q.a >= 10 && q.a <= 99 && q.b <= 9 && q.ans <= 99 : q.tier === 2 ? q.a >= 10 && q.a <= 99 && q.b >= 10 && q.b <= 99 && q.ans <= 99 : q.a >= 100 && q.a <= 999 && q.ans >= 100))));
-  check(`${m}：スーパーフィーバー中の のこりは ふつうの もんだい（0〜18）`, [...lo, ...hi].filter((q) => !q.tier).every((q) => q.ans >= 0 && q.ans <= NUM_MAX && q.a <= NUM_MAX));
-}
+// ---- だんの しんか（スーパーフィーバー・ばいりつ）----
 {
-  const w = run('word', 4000, { sf: true, combo: 30 });
-  check('word：スーパーフィーバー中でも 文しょう題に はんいの そとは 出ない', w.every((q) => !q.tier));
-  const st = { mode: 'add', qSeen: 0, okSeen: 0, combo: 0, hell: true, prev: null }; const q = newQ(st);
-  check('れんぞくが 5 より 少なく なったら（まちがえた・パスした）スーパーフィーバーは おわる', st.hell === false && !q.tier);
-  check('3けたの ティアは sfTier でも 20 より 少ないと えらばれない', Array.from({ length: 5000 }, () => sfTier(19)).every((t) => t !== 3) && Array.from({ length: 5000 }, () => sfTier(20)).some((t) => t === 3));
-}
-// ---- コイン・ばいりつ ----
-{
+  const st = (mode, dan, o = {}) => ({ mode, qSeen: 0, okSeen: 0, combo: 6, hell: true, prev: null, dan, ...o });
+  for (const [u, d] of [['add', 3], ['sub', 5], ['mix', 4], ['mul', 2], ['word', 3]]) {
+    const s = st(u, d), qs = Array.from({ length: 4000 }, () => { s.hell = true; s.combo = 6; return newQ(s); });
+    const out = qs.filter((q) => q.tier), r = out.length / qs.length;
+    check(`${u}${d}：スーパーフィーバーの はんいの そとは 30% くらい・いまの だんの 2〜3だん 上（${d + 2}〜${d + 3}だん）・のこりは いまの だん`, r > 0.27 && r < 0.33 && out.every((q) => q.dan === Math.min(DAN_MAX[u], d + q.jump) && [2, 3].includes(q.jump) && !q.lucky) && qs.filter((q) => !q.tier).every((q) => q.dan === d), `${(r * 100).toFixed(1)}%`);
+  }
+  const top = st('add', 9), qs = Array.from({ length: 2000 }, () => { top.hell = true; top.combo = 6; return newQ(top); });
+  check('はんいの そとは いちばん 上の だんまで（A9 で スーパー → A10）', qs.filter((q) => q.tier).every((q) => q.dan === 10));
+  const s0 = st('add', 1); const fv = Array.from({ length: 500 }, () => { s0.hell = false; return newQ(s0); });
+  check('フィーバー中（スーパー では ない）は いまの だんから 出る', fv.every((q) => q.dan === 1 && !q.tier));
+  const sx = st('add', 2, { combo: 3 }); newQ(sx);
+  check('れんぞくが 5 より 少なく なったら（まちがえた・パスした）スーパーフィーバーは おわる', sx.hell === false);
   const q = (o) => ({ lucky: false, tier: 0, ...o });
-  check('ばいりつ：フィーバー 5れんぞくで 2ばい・10れんぞくで 3ばい（かさねない・いちばん 大きい もの だけ）', mult(q(), 4) === 1 && mult(q(), 5) === 2 && mult(q(), 9) === 2 && mult(q(), 10) === 3 && mult(q({ lucky: true }), 10) === 3 && mult(q({ lucky: true }), 5) === 3 && mult(q({ lucky: true }), 0) === 3);
-  check('ばいりつ：はんいの そと 2けた＋1けた 4ばい・2けた＋2けた 6ばい・3けた 10ばい・九九 10ばい', mult(q({ tier: 1 }), 5) === 4 && mult(q({ tier: 2 }), 12) === 6 && mult(q({ tier: 3 }), 20) === 10 && mult(q({ tier: 4 }), 5) === 10 && TM.join() === '1,4,6,10,10');
-  check('コイン：式の せいかい・文しょう題の 1ステップ ＝ 10。フィーバーは 5れんぞく から', LEARN_COIN === 10 && SF_COMBO === 5 && THREE_DIGIT_COMBO === 20);
-  const zs = run('add', N); const z = zs.filter((x) => !x.tri && x.a === x.b);
-  check('ゾロめ（7＋7 など）は かならず ラッキー（3ばい）。ラッキーは ぜんたいの 12% くらい ＋ ゾロめ', z.length > 0 && z.every((x) => x.zoro && x.lucky) && zs.filter((x) => x.lucky && !x.zoro).length / N > 0.09 && zs.filter((x) => x.lucky && !x.zoro).length / N < 0.15, `ゾロめ ${z.length}`);
+  check('ばいりつ：フィーバー 5れんぞくで 2ばい・10れんぞくで 3ばい・ラッキー 3ばい（かさねない・いちばん 大きい もの だけ）', mult(q(), 4) === 1 && mult(q(), 5) === 2 && mult(q(), 9) === 2 && mult(q(), 10) === 3 && mult(q({ lucky: true }), 0) === 3 && mult(q({ lucky: true }), 10) === 3);
+  check('ばいりつ：はんいの そと 2だん 上 4ばい・3だん 上 6ばい', mult(q({ tier: 1, jump: 2 }), 5) === 4 && mult(q({ tier: 1, jump: 3 }), 5) === 6 && SF_MULT[2] === 4 && SF_MULT[3] === 6 && SF_RATE === 0.3);
+  check('コイン：式の せいかい・文しょう題の 1ステップ ＝ 10。フィーバーは 5れんぞく から。だんは 5もん れんぞくで アップ・3もん つづけて まちがえると ダウン', LEARN_COIN === 10 && SF_COMBO === 5 && DAN_UP === 5 && DAN_DOWN === 3);
+  const zs = Array.from({ length: 20000 }, () => newQ({ mode: 'add', qSeen: 0, okSeen: 0, combo: 0, hell: false, prev: null, dan: 1 }));
+  const z = zs.filter((x) => x.terms.length === 2 && x.blank < 0 && x.a === x.b);
+  check('ゾロめ（7＋7 など）は かならず ラッキー（3ばい）。ラッキーは ぜんたいの 12% くらい ＋ ゾロめ', z.length > 0 && z.every((x) => x.zoro && x.lucky) && Math.abs(zs.filter((x) => x.lucky && !x.zoro).length / zs.filter((x) => !x.zoro).length - 0.12) < 0.015);
+}
+// ---- ぶんしょうもんだいの だん（B1〜B10）----
+{
+  const W = {}; for (let d = 1; d <= 10; d++) W[d] = Array.from({ length: 1500 }, () => wordGen(d));
+  const typesOf = (d) => [...new Set(W[d].map((g) => g.type))].sort().join();
+  check('word：だんの かず 10・だんごとの かたち（B1 あわせて／ふえる／のこり・B2 ちがい・B4 ぜんぶ−そのうち・B5 ふえた／へった かずは？・B7 はじめは？・B8 3つ・B9 かけざん／おかいもの・B10 いろいろ）',
+    DAN.word.length === 10 && typesOf(1) === 'gappei,kyuzan,zoka' && typesOf(2) === 'kyusa' && typesOf(3) === 'gappei,kyusa,kyuzan,zoka' && typesOf(4) === 'bubun' && typesOf(5) === 'henka' && typesOf(6) === 'bubun,gappei,henka,kyusa,kyuzan,zoka' && typesOf(7) === 'shoko' && typesOf(8) === 'tri3' && typesOf(9) === 'kake,okane' && typesOf(10) === 'bubun,gyaku,henka,shoko,yobun',
+    [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(typesOf).join(' / '));
+  const allW = Object.values(W).flat();
+  check('word：どの もんだいも だいじな ことば（[ ]）が 1つ いじょう・とく 式の かずは ぜんぶ 文の 中に ある・とちゅうも こたえも マイナス なし・おなじ かずは 2かい 出ない', allW.every((g) => g.toks.some((t) => t.k) && g.sol.terms.every((x) => g.nums.includes(x)) && evalTerms(g.sol.terms, g.sol.ops).mids.every((x) => x >= 0) && g.ans >= 0 && new Set(g.nums).size === g.nums.length && !/[\[\]]/.test(g.toks.map((t) => t.t).join(''))));
+  const two2 = (g) => g.sol.terms.length === 2, [a, b] = [(g) => g.sol.terms[0], (g) => g.sol.terms[1]];
+  check('B1・B2・B4・B5・B7：かずは いまの はんい（たしざんは こたえ 11〜18 の くりあがり・ひきざんは 13−8 の かたち）', [1, 2].every((d) => W[d].every((g) => two2(g) && (g.sol.ops[0] === '+' ? a(g) <= 9 && b(g) <= 9 && g.ans >= 11 && g.ans <= 18 : a(g) >= 11 && a(g) <= 18 && b(g) <= 9 && g.ans <= 9))));
+  check('B3：かずを ひろげる（なんじゅう・2けた＋1けた ＝ A2〜A4／S2〜S4）', W[3].every((g) => two2(g) && Math.max(a(g), b(g)) >= 10 && Math.max(a(g), b(g)) <= 99 && Math.min(a(g), b(g)) <= 90) && W[3].some((g) => b(g) <= 9) && W[3].some((g) => a(g) % 10 === 0));
+  check('B6：かずを ひろげる（2けた＋2けた ＝ A5〜A7／S5〜S7：たしざんは どちらも 11いじょう、ひきざんは ひかれる かずが 21いじょう）', W[6].every((g) => two2(g) && g.sol.terms.every((x) => x <= 199) && (g.sol.ops[0] === '+' ? g.sol.terms.every((x) => x >= 11) : a(g) >= 21)));
+  // B5：ふえた → おわり − はじめ（ひく）。へった → はじめ − おわり（ひく）。B7：ふえて r → r − ふえた、へって r → r ＋ へった
+  check('B5（なんこか ふえた・へった）：とく 式は いつも ひきざん（大きい かず − 小さい かず）で、こたえが 文の かわった かず', W[5].every((g) => g.sol.ops[0] === '-' && a(g) > b(g) && (/もらうと|のってきて/.test(g.text) ? g.ans === a(g) - b(g) : true)));
+  check('B7（はじめは なんこ？）：ふえる おはなし（もらうと・のってきて）は ひきざん、へる おはなし（たべると・あげると）は たしざん ＝ ことばと ぎゃくの 式', W[7].every((g) => (/\[(もらうと|のってきて)\]/.test(g.text) ? g.sol.ops[0] === '-' : g.sol.ops[0] === '+') && g.ans > 0) && W[7].some((g) => g.sol.ops[0] === '-') && W[7].some((g) => g.sol.ops[0] === '+'));
+  check('B8：3つの かず（まぜまぜの だんの はんい）・ことば 2つ', W[8].every((g) => g.sol.terms.length === 3 && g.toks.filter((t) => t.k).length >= 2));
+  check('B9：かけざん（1つぶん × いくつぶん）と おかいもの（2つの けいさん）。× の ボタンが ある', W[9].every((g) => g.opsAvail.includes('×') && (g.type === 'kake' ? g.sol.ops.join() === '×' && g.ans === a(g) * b(g) : g.sol.terms.length === 3 && g.text.includes('えん'))));
+  const yob = W[10].filter((g) => g.type === 'yobun');
+  check('B10：つかわない かずが ある もんだい：その かずも タップできる かずに ならび、式にも こたえにも かかわらない', yob.length > 0 && yob.every((g) => g.extra.length === 1 && g.nums.includes(g.extra[0]) && !g.sol.terms.includes(g.extra[0]) && g.nums.length === g.sol.terms.length + 1 && g.ans === evalTerms(g.sol.terms, g.sol.ops).r));
+  check('B10：ぎゃくむきの ことば（「おおい」なのに ひく・「すくない」なのに たす）', W[10].filter((g) => g.type === 'gyaku').every((g) => (/\[おおい\]/.test(g.text) ? g.sol.ops[0] === '-' : g.sol.ops[0] === '+')));
+  // しきを つくる ステップの 正誤
+  const sol = (t, o) => ({ terms: t, ops: o });
+  check('しきを つくる：たしざん・かけざんは いれかえても せいかい（8＋5＝5＋8・3×4＝4×3）', exprOk([8, 5], ['+'], sol([8, 5], ['+'])) && exprOk([5, 8], ['+'], sol([8, 5], ['+'])) && exprOk([4, 3], ['×'], sol([3, 4], ['×'])));
+  check('しきを つくる：ひきざんは じゅんばん こてい（13−5 は せいかい、5−13 は ちがう）・きごうが ちがえば ちがう', exprOk([13, 5], ['-'], sol([13, 5], ['-'])) && !exprOk([5, 13], ['-'], sol([13, 5], ['-'])) && !exprOk([13, 5], ['+'], sol([13, 5], ['-'])) && !exprOk([8, 5], ['×'], sol([8, 5], ['+'])));
+  check('しきを つくる：つかわない かずを つかうと ちがう（こたえが おなじ でも）・3つの かずは ひく かずを ひいた まま なら じゅんばんを かえても よい', !exprOk([9, 4], ['+'], sol([8, 5], ['+'])) && exprOk([100, 20, 30], ['-', '-'], sol([100, 30, 20], ['-', '-'])) && exprOk([5, 9, 3], ['+', '-'], sol([9, 5, 3], ['+', '-'])) && !exprOk([30, 100, 20], ['-', '-'], sol([100, 30, 20], ['-', '-'])) && !exprOk([3, 9, 5], ['-', '+'], sol([9, 5, 3], ['+', '-'])));
+  check('しきを つくる：B10 の つかわない かずを 入れた 式は ぜんぶ ちがう', yob.every((g) => !exprOk([g.extra[0], g.sol.terms[1]], g.sol.ops, g.sol) && !exprOk([g.sol.terms[0], g.extra[0]], g.sol.ops, g.sol) && exprOk(g.sol.terms, g.sol.ops, g.sol)));
+  check('word：だんの かずの ひょう（B1〜B10）と WORD_DAN が おなじ かず', WORD_DAN.length === 10 && DAN_MAX.word === 10);
 }
 // ---- たんげんと せいちょう ----
 {
-  check('たんげんは 4つ：たしざん・ひきざん・まぜまぜ・ぶんしょうもんだい', UNITS.map((u) => u.id).join() === 'add,sub,mix,word');
-  check('はじめから えらべるのは たしざん・ひきざん。まぜまぜは 枝 1つめ（3）、ぶんしょうもんだいは 2つめ（5）', learnUnitOpen({}, 'add') && learnUnitOpen({}, 'sub') && !learnUnitOpen({}, 'mix') && !learnUnitOpen({}, 'word') && learnUnitOpen({ learn: 1 }, 'mix') && !learnUnitOpen({ learn: 1 }, 'word') && learnUnitOpen({ learn: 2 }, 'word') && PB_TREE_LEARN.nodes.map((x) => `${x.unit}${x.cost}`).join() === 'mix3,word5');
+  check('たんげんは 5つ：たしざん・ひきざん・まぜまぜ・ぶんしょうもんだい・かけざん', UNITS.map((u) => u.id).join() === 'add,sub,mix,word,mul');
+  check('かけざんは がくしゅうの 枝の 3つめ（5ポイント・ぶんしょうもんだいの あと）', !learnUnitOpen({}, 'mul') && !learnUnitOpen({ learn: 2 }, 'mul') && learnUnitOpen({ learn: 3 }, 'mul') && PB_TREE_LEARN.nodes[2].unit === 'mul' && PB_TREE_LEARN.nodes[2].cost === 5 && PB_TREE_LEARN.nodes.length === 3);
+  check('はじめから えらべるのは たしざん・ひきざん。まぜまぜは 枝 1つめ（3）、ぶんしょうもんだいは 2つめ（5）', learnUnitOpen({}, 'add') && learnUnitOpen({}, 'sub') && !learnUnitOpen({}, 'mix') && !learnUnitOpen({}, 'word') && learnUnitOpen({ learn: 1 }, 'mix') && !learnUnitOpen({ learn: 1 }, 'word') && learnUnitOpen({ learn: 2 }, 'word') && PB_TREE_LEARN.nodes.map((x) => `${x.unit}${x.cost}`).join() === 'mix3,word5,mul5');
   check('がくしゅうの 枝は「パック」の 枝とは べつ。まえからの 枝（キャパシティ・パック・もんだい・デッキの わく）は そのまま', PB_TREE_LEARN.id === 'learn' && PB_TREE.map((t) => t.id).join() === 'cap,pack,quiz,deck' && PB_TREE.filter((t) => !t.free).flatMap((t) => t.nodes).reduce((t, x) => t + x.cost, 0) === 38);
   check('がくしゅうの せいちょうポイント：初クリア（10もん せいかい）3・3つの かずの 初かいほう 2・スーパーフィーバー 初とつにゅう 2・20もん れんぞく 3', LEARN_GP.clear === 3 && LEARN_GP.tri === 2 && LEARN_GP.sf === 2 && LEARN_GP.s20 === 3 && CLEAR_OK === 10);
   check('パックと ねだんは そのまま（16しゅるい・100）。はじめの コイン 200・もんだい 10・かち 50・ボス 100', packsFor().length === 16 && PB.pack === 100 && PB.start === 200 && PB.quiz === 10 && PB.win === 50 && PB.boss === 100 && PB.exact === 10 && PB.exactMax === 5);

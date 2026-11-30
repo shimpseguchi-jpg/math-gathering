@@ -433,7 +433,7 @@ export const PB_TREE = [
 // 合体版「さんすうオリパ」だけ：がくしゅうの 枝（たんげんを ふやす）。ほかの 枝と おなじ「左から じゅんばん」。tree.learn ＝ とった 数（1：まぜまぜ、2：ぶんしょうもんだい）
 // たしざん・ひきざんは はじめから。docs/SANSU_ORIPA.md 4章
 export const PB_TREE_LEARN = { id: 'learn', mark: '＋', name: 'がくしゅう', note: 'がくしゅうの たんげんが ふえる',
-  nodes: [{ cost: 3, unit: 'mix', text: 'がくしゅうに「まぜまぜ」' }, { cost: 5, unit: 'word', text: 'がくしゅうに「ぶんしょうもんだい」' }] };
+  nodes: [{ cost: 3, unit: 'mix', text: 'がくしゅうに「まぜまぜ」' }, { cost: 5, unit: 'word', text: 'がくしゅうに「ぶんしょうもんだい」' }, { cost: 5, unit: 'mul', text: 'がくしゅうに「かけざん」' }] };
 export const learnUnitOpen = (tree = {}, unit) => { const i = PB_TREE_LEARN.nodes.findIndex((n) => n.unit === unit); return i < 0 || (tree.learn || 0) > i; };
 export const ORIPA_NAME = 'Mathematics of the Gathering〜さんすうオリパ〜';
 export const capOf = (tree = {}) => PB.cap + PB.capStep * (tree.cap || 0);
