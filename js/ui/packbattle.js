@@ -440,7 +440,8 @@ function tcgMenu() {
 const POCKETS = 9;
 let BPAGE = 0; // いま ひらいて いる ページ（0 ＝ ひょうし）
 // only：のせる カードを しぼる（がくしゅうモードは おためしパックで 手に 入る カード だけ）。しぼる ときは パックに ない カード（その ほか）も のせない
-function binderPages(only = null) {
+// flow：セットの きれめで ページを かえず、ぜんぶを つづけて 9ポケットずつ（がくしゅうモード。ならびは セット じゅん・ID じゅんの まま）
+function binderPages(only = null, flow = false) {
   const seen = new Set(), sets = [];
   const idKey = (id) => { const m = /^([A-Z]+)(\d+)$/.exec(id); return m ? [m[1], +m[2]] : [id, 0]; };
   for (const p of packsFor()) {
@@ -451,6 +452,7 @@ function binderPages(only = null) {
   const extra = only ? [] : kinds().filter((id) => !seen.has(id)); // パックに ない カード（はじめの デッキ など）
   if (extra.length) sets.push({ name: 'その ほか', ids: extra });
   const pages = [{ cover: true }];
+  if (flow) { const all = sets.flatMap((x) => x.ids); for (let i = 0; i < all.length; i += POCKETS) pages.push({ flow: true, ids: all.slice(i, i + POCKETS), from: i + 1, to: Math.min(all.length, i + POCKETS), of: all.length }); return { sets, pages }; }
   sets.forEach((st, si) => { st.first = pages.length; for (let i = 0; i < st.ids.length; i += POCKETS) pages.push({ set: si, ids: st.ids.slice(i, i + POCKETS), part: i / POCKETS + 1, parts: Math.ceil(st.ids.length / POCKETS) }); });
   return { sets, pages };
 }
@@ -460,7 +462,7 @@ function collection(fromLearn = HUB !== 'tcg') {
   look();
   const setName = (n) => (fromLearn ? n.replace(/パック$/, '') : n);
   // がくしゅうモードの バインダーは「おためしパックで 手に 入る カード」だけ：ふつうの 枠の プール（みならい＋第1弾＋第2弾）と とくべつ枠の レジェンド 20しゅ（2026-11-30）
-  const B = binderPages(fromLearn ? new Set([...trialPack().ids, ...TRIAL_LEGENDS]) : null), all = B.sets.flatMap((x) => x.ids), haveK = all.filter((id) => own(id) > 0).length;
+  const B = binderPages(fromLearn ? new Set([...trialPack().ids, ...TRIAL_LEGENDS]) : null, fromLearn), all = B.sets.flatMap((x) => x.ids), haveK = all.filter((id) => own(id) > 0).length;
   BPAGE = Math.max(0, Math.min(B.pages.length - 1, BPAGE));
   const inDecks = (id) => S.decks.reduce((t, d) => t + (d.cards || []).filter((x) => x === id).length, 0);
   const pocket = (id) => {
@@ -476,8 +478,10 @@ function collection(fromLearn = HUB !== 'tcg') {
         <p class="bd-rate" id="bd-rate"><b>${haveK}</b> / ${all.length}しゅるい<small>（${pct}%）</small></p>
         <p class="bd-total">ぜんぶで <b>${fromLearn ? all.reduce((t, id) => t + own(id), 0) : totalCards()}</b>まい</p>
         <div class="bd-meter"><i style="width:${pct}%"></i></div>
-        <ol class="bd-index">${B.sets.map((st) => `<li><button type="button" class="bd-jump" data-page="${st.first}"><span>${ruby(setName(st.name))}</span><small>${st.ids.filter((id) => own(id) > 0).length} / ${st.ids.length}</small></button></li>`).join('')}</ol></div>`;
+        ${fromLearn ? '' : `<ol class="bd-index">${B.sets.map((st) => `<li><button type="button" class="bd-jump" data-page="${st.first}"><span>${ruby(setName(st.name))}</span><small>${st.ids.filter((id) => own(id) > 0).length} / ${st.ids.length}</small></button></li>`).join('')}</ol>`}</div>`;
     }
+    if (pg.flow) return `<p class="bd-head"><b>カード ${pg.from}〜${pg.to}</b><small>/ ${pg.of}しゅるい</small></p>
+      <div class="bd-grid">${pg.ids.map(pocket).join('')}${Array.from({ length: POCKETS - pg.ids.length }, () => '<div class="bd-pocket bd-blank"></div>').join('')}</div>`;
     const st = B.sets[pg.set];
     return `<p class="bd-head"><b>${ruby(setName(st.name))}</b><small>${pg.part} / ${pg.parts}</small></p>
       <div class="bd-grid">${pg.ids.map(pocket).join('')}${Array.from({ length: POCKETS - pg.ids.length }, () => '<div class="bd-pocket bd-blank"></div>').join('')}</div>`;

@@ -168,15 +168,21 @@ const bl2 = await page.locator('#sheet:not([hidden]) .fcard').count();
 await sheetClick('バインダーに もどる');
 await page.click('.bd-top [data-back]'); await page.locator('.oripa-doors').waitFor();
 const stB = await state();
-check('①c がくしゅうモード（TCGモードが ひらく まえ）から カードバインダーが ひらける。TCGモードと おなじ バインダー（ひょうしの 所持率・9ポケット・大きく 見る）で、おためしで あつめた カードが 見られる。「ホームへ」で もどる', !stB.tcg && bl0.h === 'カードバインダー' && /ホームへ/.test(bl0.back) && new RegExp(`^${[...TRIAL_SCOPE].filter((id) => stB.cards[id] > 0).length} / ${TRIAL_SCOPE.size}しゅるい`).test(bl0.rate) && bl0.jumps === 10 && bl1.pockets === 9 && bl2 === 1 && (await gos()) === 'learn,trial,binder,gate', JSON.stringify({ bl0, bl1, bl2 }));
+check('①c がくしゅうモード（TCGモードが ひらく まえ）から カードバインダーが ひらける。TCGモードと おなじ バインダー（ひょうしの 所持率・9ポケット・大きく 見る）で、おためしで あつめた カードが 見られる。「ホームへ」で もどる', !stB.tcg && bl0.h === 'カードバインダー' && /ホームへ/.test(bl0.back) && new RegExp(`^${[...TRIAL_SCOPE].filter((id) => stB.cards[id] > 0).length} / ${TRIAL_SCOPE.size}しゅるい`).test(bl0.rate) && bl0.jumps === 0 && bl1.pockets === 9 && bl2 === 1 && (await gos()) === 'learn,trial,binder,gate', JSON.stringify({ bl0, bl1, bl2 }));
 // がくしゅうモードの バインダーは おためしで 手に 入る カード だけ（ふつうの 枠の プール ＋ とくべつ枠の レジェンド 20しゅ）。ぶんぼも その かず
 {
   await page.click('.oripa-doors [data-go=binder]'); await page.locator('.binder').waitFor();
   const rate = await page.evaluate(() => { const m = /(\d+) \/ (\d+)/.exec(document.getElementById('bd-rate').innerText); return m && [+m[1], +m[2]]; });
-  const sets = await page.locator('.bd-jump').count(), ids = [];
-  for (let i = 0; i < 80 && !(await page.locator('[data-next]').isDisabled()); i++) { await page.click('[data-next]'); ids.push(...await page.locator('.bd-pocket[data-card], .bd-pocket[data-empty]').evaluateAll((xs) => xs.map((x) => x.dataset.card || x.dataset.empty))); }
+  const sets = await page.locator('.bd-jump').count(), ids = [], pagesIds = [];
+  for (let i = 0; i < 80 && !(await page.locator('[data-next]').isDisabled()); i++) { await page.click('[data-next]'); const pi = await page.locator('.bd-pocket[data-card], .bd-pocket[data-empty]').evaluateAll((xs) => xs.map((x) => x.dataset.card || x.dataset.empty)); pagesIds.push(pi); ids.push(...pi); }
   const outside = ids.filter((id) => !TRIAL_SCOPE.has(id)), stS = await state(), ownIn = [...TRIAL_SCOPE].filter((id) => stS.cards[id] > 0).length;
-  check(`①c がくしゅうモードの バインダーは おためしパックで 手に 入る カード だけ（みならい・第1弾・第2弾の プール ＋ とくべつ枠の 番外編 レジェンド 12しゅ ＝ ${TRIAL_SCOPE.size}しゅるい）。プールの そとの カードは のらない。所持率の ぶんぼも ${TRIAL_SCOPE.size}`, !!rate && rate[1] === TRIAL_SCOPE.size && rate[0] === ownIn && outside.length === 0 && new Set(ids).size === TRIAL_SCOPE.size && ids.length === TRIAL_SCOPE.size && sets === 10, JSON.stringify({ rate, sets, n: ids.length, outside: outside.slice(0, 5) }));
+  check(`①c がくしゅうモードの バインダーは おためしパックで 手に 入る カード だけ（みならい・第1弾・第2弾の プール ＋ とくべつ枠の 番外編 レジェンド 12しゅ ＝ ${TRIAL_SCOPE.size}しゅるい）。プールの そとの カードは のらない。所持率の ぶんぼも ${TRIAL_SCOPE.size}`, !!rate && rate[1] === TRIAL_SCOPE.size && rate[0] === ownIn && outside.length === 0 && new Set(ids).size === TRIAL_SCOPE.size && ids.length === TRIAL_SCOPE.size, JSON.stringify({ rate, n: ids.length, outside: outside.slice(0, 5) }));
+  // セットごとの ページわけ なし：ぜんぶを つづけて 9ポケットずつ（さいごの ページ いがいは ぜんぶ 9まい）。セットの きれめでも ページを かえない（1ページに 2つの セットの カードが ならぶ）。ひょうしに セットの もくじ なし
+  const setOf = (id) => packsFor().find((p) => p.ids.includes(id))?.id;
+  const mixed = pagesIds.filter((pi) => new Set(pi.map(setOf)).size >= 2);
+  const p1n = packsFor().find((p) => p.id === 'p1').ids.filter((id) => TRIAL_SCOPE.has(id)).length;
+  const brk = pagesIds.findIndex((pi) => pi.some((id) => setOf(id) !== 'p1')); // みならいの おわる ページ
+  check('①c がくしゅうモードの バインダーは セットごとの ページわけ なし：セットの きれめで ページを かえず つづけて 9ポケットずつ（みならいの さいごと 第1弾の はじめが おなじ ページ）。ひょうしに セットの もくじ なし（所持率・まい数は ある）', sets === 0 && pagesIds.length === Math.ceil(TRIAL_SCOPE.size / 9) && pagesIds.slice(0, -1).every((pi) => pi.length === 9) && mixed.length >= 1 && brk === Math.floor((p1n - 1) / 9) && pagesIds[brk].some((id) => setOf(id) === 'p1') && pagesIds[brk].some((id) => setOf(id) === 's1'), JSON.stringify({ sets, pages: pagesIds.length, mixed: mixed.length, brk, p1n, brkSets: pagesIds[brk]?.map(setOf).join(',') }));
   await page.click('.bd-top [data-back]'); await page.locator('.oripa-doors').waitFor();
 }
 
