@@ -18,6 +18,8 @@ const ROOT = dirname(FILE);
 const { packsFor, trialPack, TRIAL_LEGENDS } = await import(pathToFileURL(join(ROOT, 'js/data/packbattle.js')).href);
 const TRIAL_SCOPE = new Set([...trialPack().ids, ...TRIAL_LEGENDS]); // がくしゅうモードの バインダーに のる カード（おためしで 手に 入る もの）
 const { BY_ID } = await import(pathToFileURL(join(ROOT, 'js/data/cards.js')).href);
+const { CARD_ART } = await import(pathToFileURL(join(ROOT, 'js/data/cardart.js')).href);
+const ART_CRE = Object.keys(CARD_ART).filter((id) => BY_ID[id]?.types?.includes('creature')); // イラストの ある クリーチャー（第25弾：かんたんバトルの カットイン）
 const { ANTE_POOLS } = await import(pathToFileURL(join(ROOT, 'js/data/antepools.js')).href); // アンティの あいてごとの 報酬プール
 // がくしゅうモードの カード（第15弾）：カードの 文・効果・キーワード・レアリティを 出さない（名前・色・イラスト・コスト・P/T だけ）
 const { CARD_TEXT } = await import(pathToFileURL(join(ROOT, 'js/data/texts.js')).href);
@@ -315,6 +317,52 @@ check('①c がくしゅうモード（TCGモードが ひらく まえ）から
   const j1 = await judge(2, 6, 6), j2 = await judge(1, 3, 5), j3 = await judge(1, 7, 5);
   check('①d 10ターン おわり：ライフが おなじ ＝ クリア（いちばん つよい あいて ＋80コイン）・すくない ＝ まけ・多い ＝ かち（ふつうの あいて ＋50コイン）', j1.r === 'かった！' && /10ターン おわり/.test(j1.j) && /おなじ/.test(j1.j) && /＋80コイン/.test(j1.rw) && j1.st.pts === pts0 + 110 && j2.r === 'まけちゃった…' && j2.st.pts === pts0 + 110 && j3.r === 'かった！' && /＋50コイン/.test(j3.rw) && j3.st.pts === pts0 + 160 && j3.st.easy.wins.kh3 === 1 && j3.st.easy.wins.pb1 === 1 && j3.st.tcg === 0 && j3.st.gp === stK.gp, JSON.stringify({ j1: [j1.r, j1.j, j1.rw], j2: [j2.r, j2.j], j3: [j3.r, j3.rw], pts: j3.st.pts }));
   check('①d かんたんバトルの 画面に「TCGモード」の ことばが 出ない', !/TCG/.test(await text('main')) && !/TCG/.test(menuT));
+  // ---- 第25弾：かんたんバトルの カットイン・むらさきの まるの コストを なくす ----
+  {
+    await page.locator('.eb-foe').first().click(); await page.locator('.eb-battle').waitFor();
+    const costB = await page.locator('.eb-battle .eb-cost').count(), cardCost = await page.locator('#eb-hand .eb-card .card').first().evaluate((c) => !!c.querySelector('.card-cost, .cost, [class*="cost"]'));
+    const [A1, A2, A3] = ART_CRE;
+    const cut = () => page.evaluate(() => { const c = document.getElementById('cutin'); return c && { cls: c.className, id: c.dataset.card, t: c.innerText.replace(/\s+/g, ' '), img: !!c.querySelector('.ci-art img'), tf: getComputedStyle(c.querySelector('.ci-art img')).transform }; });
+    const mk = (uid, id, side) => ({ uid, id, side, cost: 0, p: 2, t: 2, dmg: 0, tapped: false, fresh: true, blocked: false });
+    // じぶんの カード：てふだから 出す → 金の 帯・そのままの むき・名前 だけ
+    await eb(([c]) => { const B = globalThis.__eb, s = B.s; window.__cutLog = []; s.P.bf.length = 0; s.E.bf.length = 0; s.who = 'P'; s.P.mana = 5; s.P.hand.unshift(c); B.render(); }, [mk(9301, A1, 'P')]);
+    await page.click('#eb-hand [data-act="9301"]'); await page.locator('#cutin').waitFor({ timeout: 3000 }).catch(() => {});
+    const own = await cut();
+    await shot('25_easy_cutin_own');
+    await page.click('#cutin'); await page.waitForTimeout(150);
+    const ownLog = await page.evaluate(() => window.__cutLog.slice());
+    // CPU の カード：場に 出る → 赤／紫の 帯・左右 はんてん。タップ しなければ じぶんで きえる
+    await eb(([c]) => { const B = globalThis.__eb; B.s.E.bf.push(c); B.render(); }, [mk(9302, A2, 'E')]);
+    await page.locator('#cutin').waitFor({ timeout: 3000 }).catch(() => {});
+    const foe = await cut();
+    await shot('25_easy_cutin_foe');
+    await page.waitForFunction(() => !document.getElementById('cutin'), null, { timeout: 4000 }).catch(() => {});
+    // おなじ カードは かた がわ 1回：もう 1まい 出しても・かきなおしても 出ない（あいての がわで おなじ カードなら べつ）
+    await eb(([a, b]) => { const B = globalThis.__eb; B.s.P.bf.push(a); B.render(); B.render(); B.s.E.bf.push(b); B.render(); }, [mk(9303, A1, 'P'), mk(9304, A2, 'E')]);
+    await page.waitForTimeout(300);
+    const again = await page.evaluate(() => window.__cutLog.slice());
+    // うごきを へらす せってい：うごかさず ふわっと
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await eb(([c]) => { const B = globalThis.__eb; B.s.P.bf.push(c); B.render(); }, [mk(9305, A3, 'P')]);
+    await page.locator('#cutin').waitFor({ timeout: 3000 }).catch(() => {});
+    const still = await cut();
+    await page.emulateMedia({ reducedMotion: null });
+    await page.waitForFunction(() => !document.getElementById('cutin'), null, { timeout: 4000 }).catch(() => {});
+    const log = await page.evaluate(() => window.__cutLog.slice());
+    const nm = (id) => BY_ID[id] && (BY_ID[id].name || '');
+    check('第25弾 かんたんバトルの カットイン（じぶん）：イラストの ある カードを 出すと 金の 帯（そのままの むき）。出るのは 絵と 名前 だけ（カードの 文・レアリティは 出ない）',
+      !!own && /own/.test(own.cls) && /move/.test(own.cls) && own.id === A1 && own.img && own.tf === 'none' && /きみの カード/.test(own.t) && own.t.length < 60, JSON.stringify(own));
+    check('第25弾 かんたんバトルの カットイン：タップで とばせる（すぐ きえる）', ownLog.length === 1 && ownLog[0].ms < 900, JSON.stringify(ownLog));
+    check('第25弾 かんたんバトルの カットイン（CPU）：赤／紫の 帯・絵は 左右 はんてん。タップ しなければ じぶんで きえる', !!foe && /foe/.test(foe.cls) && foe.id === A2 && /あいての カード/.test(foe.t) && /matrix\(-1/.test(foe.tf) && log.find((x) => x.id === A2)?.ms >= 1000, JSON.stringify({ foe, ms: log.find((x) => x.id === A2)?.ms }));
+    check('第25弾 かんたんバトルの カットイン：1バトルで おなじ がわの おなじ カードは 1回 だけ（もう 1まい 出しても・かきなおしても 出ない）', again.length === 2 && again.filter((x) => x.id === A1).length === 1 && again.filter((x) => x.id === A2).length === 1, JSON.stringify(again.map((x) => `${x.foe ? 'E' : 'P'}:${x.id}`)));
+    check('第25弾 かんたんバトルの カットイン：うごきを へらす せっていでは うごかさず ふわっと 出る', !!still && /still/.test(still.cls) && still.id === A3, JSON.stringify(still));
+    // むらさきの まるの コストは 出ない（カードの 左上の コストは のこる）。デッキえらびの 画面も
+    await page.click('[data-quit]'); await sheetClick('やめる'); await page.locator('.eb-menu').waitFor();
+    await page.click('[data-pick]'); await page.locator('.eb-pickscr').waitFor();
+    const costP = await page.locator('.eb-pickscr .eb-cost').count(), purple = await page.evaluate(() => [...document.querySelectorAll('main *')].filter((e) => getComputedStyle(e).backgroundColor === 'rgb(58, 12, 163)').length);
+    check('第25弾 かんたんバトル：むらさきの まるの コスト（.eb-cost）は 出ない（たいせん・デッキえらび）。カードの 左上の コストは のこる', costB === 0 && costP === 0 && purple === 0 && cardCost, JSON.stringify({ costB, costP, purple, cardCost }));
+    await page.click('.eb-pickscr [data-cancel]'); await page.locator('.eb-menu').waitFor();
+  }
   await page.click('[data-back]'); await page.locator('.oripa-doors').waitFor();
   // テストで ふやした コインを もとに もどす（あとの テストの コインの けいさんを かえない）
   await page.evaluate(([k, p]) => { const v = JSON.parse(localStorage.getItem(k)); v.pts = p; localStorage.setItem(k, JSON.stringify(v)); }, [KEY, pts0]); await page.reload(); await page.locator('.oripa-doors').waitFor();
