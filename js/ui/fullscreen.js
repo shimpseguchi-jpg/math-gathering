@@ -33,4 +33,9 @@ export function setFull(v) {
   if (v) enter(); else leave();
 }
 // どこを タップしても（シートの ボタンは とちゅうで とめるので、さきに うけとる）。せっていの ボタンは setFull に まかせる
-document.addEventListener('click', (e) => { if (fullOn() && !e.target.closest?.('[data-full]')) enter(); }, true);
+// 2026-12-01（第20弾）：手書きの 画面（かきかえ）と canvas の 上では ぜんがめんに しない。かいて いる とちゅうで 画面の 大きさが かわると、
+//   マスの 位置が うごいて 線が ゆびから ずれる ため（ぜんがめんの 出入りは ホーム・がくしゅうメニューの 右上の ボタンか、ほかの 画面の タップで）
+document.addEventListener('click', (e) => { if (fullOn() && !e.target.closest?.('[data-full], canvas, main.kk, [data-nofull]')) enter(); }, true);
+// ぜんがめんの あいだは :root に is-full（css：iPad の Safari が 左上に 出す「×」の ところを あける）
+const mark = () => root.classList.toggle('is-full', isFull());
+for (const ev of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(ev, mark);

@@ -972,6 +972,134 @@ check('はじめから やりなおす：コイン 200・せいちょうポイ�
   else if (await page.locator('.battle').count()) { await page.click('[data-act=menu]'); await sheetClick('TCGモードへ もどる'); }
 }
 
+// ---- 第20弾：ぜんがめんと かきかえ・タップの かさなり（2026-12-01）----
+{
+  const { tapOverlaps } = await import(pathToFileURL(join(ROOT, 'tools/tapcheck.mjs')).href);
+  const pg = await browser.newPage({ viewport: { width: 1180, height: 820 }, deviceScaleFactor: 2, hasTouch: true });
+  pg.on('pageerror', (e) => errors.push(e.message));
+  pg.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  pg.on('request', (r) => { if (!/^(file:|data:|blob:|about:)/.test(r.url()) || (r.url().startsWith('file:') && r.url().split('#')[0] !== base)) outside.push(r.url()); });
+  await pg.goto(url); await pg.evaluate(() => localStorage.clear()); await pg.reload(); await pg.locator('.oripa-doors').waitFor();
+  const full = () => pg.evaluate(() => ({ fs: !!document.fullscreenElement, cls: document.documentElement.classList.contains('is-full') }));
+  const kq = () => pg.evaluate(() => window.__oripaTest.kaki());
+  const pads = () => pg.evaluate(() => window.__oripaTest.kakiPads());
+  // マスの 画素が いまの 大きさと そろって いるか（ずれ なし）
+  const fitted = async () => (await pads()).every((p) => Math.abs(p.px - Math.round(p.w * p.dpr)) <= 1);
+  // お手本の 線を マウスで ほんとうに かく（0〜100 → いまの マスの 画面の 位置）。mid(k, j)：k本めの 線の とちゅう（j てんめ）で よぶ
+  const sizes = []; // かいた マスの 大きさ（第20弾：マスを 大きく）
+  const drawModel = async (mid) => {
+    sizes.push({ vw: pg.viewportSize().width, n: (await pads()).length, w: Math.round(Math.min(...(await pads()).map((p) => p.w))) });
+    const q = await kq(), models = await pg.evaluate(() => { const T = window.__oripaTest; return [...T.kaki().cells].map((c) => T.kakiModel(c)); });
+    // mid：もんだいの とちゅう（1本め を かいた あと、2本め の まえ。1本 だけの ときは かく まえ）で よぶ
+    let k = 0; const total = models.reduce((t, m) => t + m.length, 0), midAt = Math.min(1, total - 1);
+    for (let i = 0; i < models.length; i++) for (const st of models[i]) {
+      if (mid && k === midAt) await mid();
+      const at = async (p) => { const r = (await pads())[i]; return [r.x + (p[0] / 100) * r.w, r.y + (p[1] / 100) * r.w]; };
+      await pg.mouse.move(...(await at(st[0]))); await pg.mouse.down();
+      for (let j = 1; j < st.length; j++) await pg.mouse.move(...(await at(st[j])), { steps: 2 });
+      await pg.mouse.up(); k++;
+    }
+    return q;
+  };
+  const judge = async () => { await pg.click('[data-done]'); await pg.waitForTimeout(250); const r = await kq(); return r.result; };
+  // 1) がくしゅうメニューの 右上の「ぜんがめん」→ かきかえ → お手本どおりに かいて 合格
+  await pg.click('[data-go=learn]'); await pg.locator('.lq-menu').waitFor();
+  const fb = await pg.locator('.lq-menu [data-full]').boundingBox(), hb = await pg.locator('.lq-menu .oripa-head').boundingBox(); // 見出しの 右上（よこ画面は 左の れつの 見出し）
+  await pg.click('.lq-menu [data-full]'); await pg.waitForTimeout(400);
+  const f1 = await full();
+  await pg.click('[data-kaki]'); await pg.locator('main.kk').waitFor(); await pg.waitForTimeout(200);
+  const kb = await pg.locator('main.kk [data-menu]').first().boundingBox();
+  const fit1 = await fitted();
+  await drawModel(); const r1 = await judge();
+  await pg.screenshot({ path: `${out}/oripa_30_kaki_full.png` });
+  check('ぜんがめん：がくしゅうメニューの 見出しの 右上の ボタンで ぜんがめんに なる（:root.is-full）。上を あけて「もどる」が 左上の ×（64×64）の 下に こない', f1.fs && f1.cls && fb.x + fb.width >= hb.x + hb.width - 30 && fb.y < hb.y + 80 && !(fb.x < 64 && fb.y < 64) && kb && kb.y >= 56, JSON.stringify({ f1, fb: [fb.x, fb.y], hb: [hb.x, hb.width], kb: kb && [kb.x, kb.y] }));
+  check('ぜんがめん：かきかえで お手本どおりに ゆび（マウス）で かくと 合格（マスの 画素が いまの 大きさと そろって いる）', fit1 && r1 === 'pass', JSON.stringify({ fit1, r1 }));
+  // 2) もんだいの とちゅう（1本めを かいた あと）で ぜんがめんを やめる（Safari の ×）＋ 画面の 大きさが かわる → そのまま かいて 合格
+  await pg.click('[data-next]'); await pg.waitForTimeout(200);
+  const before = await pads();
+  await drawModel(async () => { await pg.evaluate(() => document.exitFullscreen()); await pg.waitForFunction(() => !document.fullscreenElement); await pg.waitForTimeout(300); await pg.setViewportSize({ width: 390, height: 844 }); await pg.waitForTimeout(300); });
+  const f2 = await full(), after = await pads(), fit2 = await fitted(), r2 = await judge();
+  check('ぜんがめん：もんだいの とちゅう（1本め を かいた あと）で ぜんがめんを やめて 画面の 大きさが かわっても、線が ずれず 合格（マスを はかりなおす・かいた 線は のこる）', !f2.fs && !f2.cls && fit2 && r2 === 'pass' && after[0].px !== before[0].px, JSON.stringify({ f2, before: before[0], after: after[0], fit2, r2 }));
+  // 2b) 線を かいて いる まさに その とちゅうで 画面の 大きさが かわる（まれ）：その 1本 だけ とりけす（マスが ゆびの 下から うごくので、とんだ 線を のこさない）。
+  //     かいた ほかの 線は のこる。その あと かきなおせば 合格
+  await pg.click('[data-next]'); await pg.waitForTimeout(200);
+  {
+    const st = (await pg.evaluate(() => { const T = window.__oripaTest; return T.kakiModel(T.kaki().cells[0]); }))[0];
+    const at = async (p) => { const r = (await pads())[0]; return [r.x + (p[0] / 100) * r.w, r.y + (p[1] / 100) * r.w]; };
+    const line = async (mid) => { await pg.mouse.move(...(await at(st[0]))); await pg.mouse.down(); for (let j = 1; j < st.length; j++) { if (mid && j === Math.ceil(st.length / 2)) await mid(); await pg.mouse.move(...(await at(st[j])), { steps: 2 }); } await pg.mouse.up(); };
+    await line();
+    const n0 = (await kq()).pads[0];
+    await line(async () => { await pg.setViewportSize({ width: 1180, height: 820 }); await pg.waitForTimeout(300); });
+    const n1 = (await kq()).pads[0];
+    for (const b of await pg.locator('[data-clear]').all()) await b.click();
+    await drawModel(); const r2b = await judge();
+    check('かきかえ：線を かいて いる とちゅうで 画面の 大きさが かわると、その 1本 だけ とりけす（とんだ 線を のこさない・ほかの 線は のこる）。かきなおすと 合格', n0 === 1 && n1 === 1 && r2b === 'pass', JSON.stringify({ n0, n1, r2b }));
+  }
+  await pg.setViewportSize({ width: 390, height: 844 }); await pg.waitForTimeout(200);
+  // 3) もんだいの とちゅうで ぜんがめんに 入る（タップで 入る ときと おなじ）＋ 画面を まわす（たて → よこ）→ 合格
+  await pg.click('[data-next]'); await pg.waitForTimeout(200);
+  await drawModel(async () => { await pg.setViewportSize({ width: 1180, height: 820 }); await pg.waitForTimeout(200); await pg.evaluate(() => document.documentElement.requestFullscreen()); await pg.waitForTimeout(400); });
+  const f3 = await full(), fit3 = await fitted(), r3 = await judge();
+  check('ぜんがめん：もんだいの とちゅうで ぜんがめんに 入って 画面を まわしても、線が ずれず 合格', f3.fs && f3.cls && fit3 && r3 === 'pass', JSON.stringify({ f3, fit3, r3 }));
+  // 4) 「はなした」が とどかなかった（ぜんがめんの 出入りで きえた）あとでも、つぎの 線が かける（かけなく ならない）
+  await pg.click('[data-next]'); await pg.waitForTimeout(200);
+  await pg.evaluate(() => { const c = document.querySelector('canvas.kk-pad'), r = c.getBoundingClientRect(); c.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 77, pointerType: 'mouse', isPrimary: true, button: 0, clientX: r.left + 5, clientY: r.top + 5, bubbles: true, cancelable: true })); });
+  await drawModel(); const r4 = await judge();
+  check('かきかえ：まえの 線の「はなした」が とどかなくても、つぎの 線から ふつうに かけて 合格（ふれた だけの 点は のこさない）', r4 === 'pass', r4);
+  // マスの 大きさ：1マスの ことばは 300px いじょう、2マス いじょうでも 1マス 104px いじょう（スマホは 2だんに おる）。大きな マスで かいて 合格して いる（1〜4）
+  const sizeOk = sizes.length >= 4 && sizes.every((x) => x.w >= (x.n === 1 ? 300 : 104));
+  check('かきかえの マスが 大きい（1マス：300px いじょう・2マス いじょう：1マス 104px いじょう）。大きな マスに ゆびで かいて 合格', sizeOk && [r1, r2, r3, r4].every((r) => r === 'pass'), JSON.stringify(sizes));
+  // 5) かきかえの マスを タップしても ぜんがめんに 入らない（「いつも」の とき）
+  await pg.evaluate(() => document.exitFullscreen()); await pg.waitForTimeout(200);
+  await pg.click('[data-next]'); await pg.waitForTimeout(200);
+  const cb = await pg.locator('canvas.kk-pad').first().boundingBox(); await pg.mouse.click(cb.x + 20, cb.y + 20); await pg.waitForTimeout(250);
+  const f5 = await full();
+  check('ぜんがめん「いつも」でも、かきかえの 画面を タップしたときは ぜんがめんに 入らない（かいて いる とちゅうで マスが うごかない）', !f5.fs, JSON.stringify(f5));
+  await pg.close();
+
+  // 6) タップできる ものどうしの かさなり・ちかすぎ（4px より せまい）：おもな 画面 ぜんぶを 3つの 画面の 大きさで。ぜんがめんの ときは 左上（×）も
+  const bad = [];
+  for (const vp of [{ width: 390, height: 844 }, { width: 1180, height: 820 }, { width: 820, height: 1180 }]) {
+    const p = await browser.newPage({ viewport: vp, hasTouch: true });
+    p.on('pageerror', (e) => errors.push(e.message));
+    await p.goto(url); await p.evaluate(() => localStorage.clear()); await p.reload(); await p.locator('.oripa-doors').waitFor();
+    await p.evaluate((k) => { const v = JSON.parse(localStorage.getItem(k)); v.tcg = 1; v.pts = 9999; v.lgate = { add: 1, sub: 1, mix: 1, word: 1, mul: 1 }; v.opened = 3; for (const id of ['W10', 'W02', 'W03', 'G01', 'G11', 'C18', 'R26', 'U08', 'W26', 'R12', 'R03', 'G31']) v.cards[id] = 4; localStorage.setItem(k, JSON.stringify(v)); }, KEY);
+    await p.reload(); await p.locator('.oripa-doors').waitFor();
+    const look = async (where) => {
+      await p.waitForTimeout(500);
+      const r = await tapOverlaps(p);
+      await p.evaluate(() => document.documentElement.classList.add('is-full')); await p.waitForTimeout(60);
+      const f = await tapOverlaps(p, { full: true });
+      await p.evaluate(() => document.documentElement.classList.remove('is-full'));
+      for (const x of [...r.pairs, ...f.pairs]) bad.push(`${vp.width} ${where} かさなり ${x.a} × ${x.b}`);
+      for (const x of r.near) bad.push(`${vp.width} ${where} ちかい(${x.gap}px) ${x.a} × ${x.b}`);
+      for (const x of f.blocked) bad.push(`${vp.width} ${where} ぜんがめんの 左上 ${x}`);
+    };
+    const t = (sel) => p.locator(sel).first().click({ timeout: 3000 }).catch(() => {});
+    await look('ホーム');
+    await t('[data-go=learn]'); await look('がくしゅうメニュー');
+    for (const u of ['add', 'word', 'mul']) { await t(`[data-unit=${u}]`); await p.waitForTimeout(2500); await look(`もんだい ${u}`); await t('[data-menu]'); await p.waitForTimeout(300); }
+    await t('[data-kaki]'); await look('かきかえ'); await t('[data-skip]'); await look('かきかえ こたえ');
+    await t('[data-menu]'); await t('[data-back]'); await p.locator('.oripa-doors').waitFor();
+    await t('[data-go=trial]'); await look('おためし'); await t('[data-back]');
+    await t('[data-go=binder]'); await look('バインダー'); await t('[data-next]'); await look('バインダー ページ');
+    await t('.bd-card, .bd-slot [data-card], [data-card]'); await p.waitForTimeout(300); await look('バインダー カード');
+    await p.reload(); await p.locator('.oripa-doors').waitFor();
+    await t('[data-go=easy]'); await look('かんたんバトル'); await t('[data-pick]'); await look('かんたんバトル デッキ');
+    for (const id of ['W10', 'W02', 'W03', 'G01', 'G11']) await t(`.eb-opt[data-id="${id}"]`);
+    await t('[data-ok]'); await p.waitForTimeout(200); await t('.eb-foe'); await look('かんたんバトル たたかい');
+    await p.reload(); await p.locator('.oripa-doors').waitFor();
+    await t('[data-go=tcg]'); await look('TCGメニュー');
+    for (const g of ['grow', 'deck', 'shop', 'zukan', 'quiz']) { if (await p.locator(`main.tcg-menu [data-go=${g}]`).count()) { await t(`main.tcg-menu [data-go=${g}]`); await look(`TCG ${g}`); await t('[data-back], .oripa-back'); await p.waitForTimeout(300); if (!(await p.locator('main.tcg-menu').count())) { await p.reload(); await p.locator('.oripa-doors').waitFor(); await t('[data-go=tcg]'); } } }
+    await t('main.tcg-menu [data-go=battle]'); await look('アリーナ');
+    await t('[data-foe]'); await p.waitForTimeout(500);
+    if (await p.locator('#sheet:not([hidden]) button:has-text("はじめる")').count()) await t('#sheet:not([hidden]) button:has-text("はじめる")');
+    await p.locator('.battle').waitFor({ timeout: 5000 }).catch(() => {}); await p.waitForTimeout(1500); await look('バトル');
+    await p.close();
+  }
+  check('タップの かさなり：おもな 画面（ホーム・がくしゅう・もんだい・かきかえ・バインダー・かんたんバトル・TCG・バトル）で、タップできる ものどうしが かさならず 4px いじょう はなれて いる。ぜんがめんの とき 左上（×）に タップできる ものが ない', bad.length === 0, bad.slice(0, 6).join(' ｜ '));
+}
+
 // ---- 第22弾：だんの さかいめ（せいちょうで ひらく）と セーブの ひきつぎ ----
 {
   await page.setViewportSize({ width: 390, height: 844 });
