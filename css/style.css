@@ -2581,3 +2581,6 @@ main.tv { max-width: 1180px; margin-inline: auto; }
 .tv-ok { display: block; font-style: normal; font-size: 11px; color: #1b7a43; font-weight: 800; }
 .tv-n { font-weight: 800; } .tv-at { font-size: 12px; opacity: 0.8; } .tv-none { padding: 20px; opacity: 0.7; }
 @media (max-width: 560px) { .cn-no { min-height: 56px; font-size: 24px; } }
+/* パックを あける 間（第21弾）：あけられない あいだの おしらせ */
+.pack-wait { margin: 0; padding: 10px 14px; border-radius: 14px; background: #eef1fb; color: #3b3486; font-weight: 800; text-align: center; }
+.pack-wait b { color: #5b4bd6; }
