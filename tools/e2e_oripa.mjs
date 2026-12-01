@@ -550,7 +550,7 @@ check('④b ホーム：「？？？」が「TCGモード」の パネルに か
 await page.reload(); await page.locator('.oripa-doors').waitFor();
 check('④b ひらいた ことは セーブに のこる（よみこみなおしても TCGモード）', (await gos()) === 'learn,trial,binder,easy,tcg' && (await state()).tcg === 1);
 await page.click('.oripa-doors [data-go=tcg]'); await page.locator('main.tcg-menu').waitFor(); await shot('07d_tcg');
-check('④b TCGの メニュー：せいちょう・デッキ・バトル・パック（TCG）の 4つ ＋ 小さい 入口（コレクション・もんだい）。みためは ドット。「ホームへ もどる」が ある', (await page.locator('.tcg-grid [data-go]').evaluateAll((xs) => xs.map((x) => x.dataset.go).join())) === 'grow,deck,battle,shop' && (await page.locator('.tcg-small [data-go]').evaluateAll((xs) => xs.map((x) => x.dataset.go).join())) === 'zukan,quiz' && /パック（TCG）/.test(await text('[data-go=shop]')) && (await page.evaluate(() => document.documentElement.dataset.theme)) === 'gba' && await page.locator('main.tcg-menu [data-home]').count() === 1);
+check('④b TCGの メニュー：せいちょう・デッキ・バトル・パック（TCG）の 4つ ＋ 小さい 入口（コレクション・QR で たいせん（第24弾）・もんだい）。みためは ドット。「ホームへ もどる」が ある', (await page.locator('.tcg-grid [data-go]').evaluateAll((xs) => xs.map((x) => x.dataset.go).join())) === 'grow,deck,battle,shop' && (await page.locator('.tcg-small [data-go]').evaluateAll((xs) => xs.map((x) => x.dataset.go).join())) === 'zukan,qr,quiz' && /パック（TCG）/.test(await text('[data-go=shop]')) && (await page.evaluate(() => document.documentElement.dataset.theme)) === 'gba' && await page.locator('main.tcg-menu [data-home]').count() === 1);
 // ---- コレクション ＝ カードバインダー（ひょうし → 3×3 の ページ。セット じゅん・ID じゅん）----
 await go('zukan'); await page.locator('.binder').waitFor(); await shot('07e_binder_cover');
 const stZ = await state();
@@ -1101,7 +1101,7 @@ check('はじめから やりなおす：コイン 200・せいちょうポイ�
     await t('[data-ok]'); await p.waitForTimeout(200); await t('.eb-foe'); await look('かんたんバトル たたかい');
     await p.reload(); await p.locator('.oripa-doors').waitFor();
     await t('[data-go=tcg]'); await look('TCGメニュー');
-    for (const g of ['grow', 'deck', 'shop', 'zukan', 'quiz']) { if (await p.locator(`main.tcg-menu [data-go=${g}]`).count()) { await t(`main.tcg-menu [data-go=${g}]`); await look(`TCG ${g}`); await t('[data-back], .oripa-back'); await p.waitForTimeout(300); if (!(await p.locator('main.tcg-menu').count())) { await p.reload(); await p.locator('.oripa-doors').waitFor(); await t('[data-go=tcg]'); } } }
+    for (const g of ['grow', 'deck', 'shop', 'zukan', 'quiz', 'qr']) { if (await p.locator(`main.tcg-menu [data-go=${g}]`).count()) { await t(`main.tcg-menu [data-go=${g}]`); await look(`TCG ${g}`); await t('[data-back], .oripa-back'); await p.waitForTimeout(300); if (!(await p.locator('main.tcg-menu').count())) { await p.reload(); await p.locator('.oripa-doors').waitFor(); await t('[data-go=tcg]'); } } }
     await t('main.tcg-menu [data-go=battle]'); await look('アリーナ');
     await t('[data-foe]'); await p.waitForTimeout(500);
     if (await p.locator('#sheet:not([hidden]) button:has-text("はじめる")').count()) await t('#sheet:not([hidden]) button:has-text("はじめる")');

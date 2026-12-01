@@ -16,6 +16,10 @@ import { oripaSync, syncNote } from './oripa-gas.js';
     const { numberPick } = await import('./oripa-class.js');
     await new Promise((ok) => numberPick(() => document.getElementById('app'), ok, true));
   }
+  // QR で たいせん（第24弾）：合体版 だけ（本編・単体版の ファイルには 入れない）
+  const [{ setQrBattle }, { qrMenu }] = await Promise.all([import('./packbattle.js'), import('./qrbattle.js')]);
+  setQrBattle(qrMenu);
+  if (/dbg/.test(location.hash)) window.__qrTest = await import('./qrlink.js'); // テスト用：接続コード・QR の よみかえし（tools/qr_e2e.mjs）
   pbMenu(() => document.getElementById('app'), null);
   syncNote(sheet); // とりこんだ ときなどの おしらせ
 })();

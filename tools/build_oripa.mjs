@@ -28,7 +28,8 @@ const fonts = `@font-face{font-family:'DotGothic16';font-style:normal;font-weigh
 const loading = readFileSync(join(ROOT, 'index.html'), 'utf8').match(/<style>[\s\S]*?<\/style>/)[0];
 const html = `<!doctype html>
 <!-- Mathematics of the Gathering〜さんすうオリパ〜（パック＆バトル 単体版 ＋ けいさんオリパの がくしゅう）。この ファイル 1つで あそべる。tools/build_oripa.mjs が つくる（じかに なおさない）
-     書体 DotGothic16：Copyright 2020 The DotGothic16 Project Authors、SIL Open Font License 1.1（tools/fonts/OFL.txt） -->
+     書体 DotGothic16：Copyright 2020 The DotGothic16 Project Authors、SIL Open Font License 1.1（tools/fonts/OFL.txt）
+     QR で たいせん（第24弾）：jsQR 1.4.0（Apache License 2.0）・qrcode-generator 2.0.4（Copyright (c) 2009 Kazuhiko Arase、MIT License）。js/vendor/README.md。「QR コード」は デンソーウェーブの 登録商標 -->
 <html lang="ja" data-theme="gba">
 <head>
   <meta charset="utf-8">
