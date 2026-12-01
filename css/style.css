@@ -2581,3 +2581,6 @@ main.tv { max-width: 1180px; margin-inline: auto; }
 .tv-ok { display: block; font-style: normal; font-size: 11px; color: #1b7a43; font-weight: 800; }
 .tv-n { font-weight: 800; } .tv-at { font-size: 12px; opacity: 0.8; } .tv-none { padding: 20px; opacity: 0.7; }
 @media (max-width: 560px) { .cn-no { min-height: 56px; font-size: 24px; } }
+/* だんの さかいめ（第22弾）：まだ ひらいて いない だん */
+.lq-dan.lock { opacity: 0.55; border-style: dashed; cursor: default; }
+.lq-dstars.gate { font-size: 13px; font-weight: 800; color: #8c7bb5; }

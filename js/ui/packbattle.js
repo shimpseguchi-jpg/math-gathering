@@ -9,7 +9,7 @@ import { CATS, QUIZ_SECONDS } from '../data/quiz.js';
 import {
   PB, PB_NAME, PB_STAGES, PB_STARTER, PB_TREE, quizGain, battleGain, deckProblems,
   foesOf, pbFloor, strongOk, strongFoe, PB_PASSIVE, topStage, endlessAt, PB_SIG, PB_PAL, SIG_COPIES, PB_MAIN, ghostDeck, antePick, antePool, capOf, deckMaxOf, packsFor, migrateProgress,
-  PB_UNLOCK, packOpen, unlockWins, unlockStage, PB_TREE_LEARN, learnUnitOpen, ORIPA_NAME, trialPick, trialPack, TRIAL_LEGENDS,
+  PB_UNLOCK, packOpen, unlockWins, unlockStage, PB_TREE_LEARN, learnUnitOpen, migrateLearnTree, ORIPA_NAME, trialPick, trialPack, TRIAL_LEGENDS,
 } from '../data/packbattle.js';
 import { HARD_TIERS, hardSession } from '../data/quiz2.js';
 import { PB_FACES } from '../data/pbfaces.js';
@@ -28,6 +28,7 @@ import { zukanPack } from './zukan.js';
 import { applyTheme } from './settings.js';
 import { isSolo, isOripa } from './solo.js';
 import { learnMenu, freshLearn, fixLearn } from './learn.js';
+import { danCap } from '../data/learn.js';
 import { easyMenu } from './easybattle.js';
 import { gasOn, classNo, STATE as GAS } from './oripa-gas.js';
 import { numberPick, teacherView } from './oripa-class.js';
@@ -55,7 +56,7 @@ const FILTER_KEY = SOLO ? 'mtg-build-filter-pb-solo' : 'mtg-build-filter-pb'; //
 //   gp：せいちょうポイント, tree：{ 枝の id: とった 数 } }
 const count = (ids) => ids.reduce((m, id) => { m[id] = (m[id] || 0) + 1; return m; }, {});
 const starterDeck = () => ({ id: 'd0', name: PB_STARTER.name, cards: [...PB_STARTER.cards] });
-const fresh = () => ({ v: 8, beat: {}, stage: 0, endless: 0, gp: 0, tree: {}, packs: {}, pts: PB.start, cards: count(PB_STARTER.cards), decks: [starterDeck()], active: 'd0', wins: 0, seed: Math.floor(Math.random() * 1e9), quiz: { n: 0, ok: 0, sessions: 0 }, cats: null, opened: 0, earned: 0, lost: 0, starter: 1, fresh: 0, open: ORIPA ? 1 : 0, ...(ORIPA ? { oripa: 1, learn: freshLearn(), tcg: 0 } : {}), ...(SOLO ? { solo: 1 } : {}) });
+const fresh = () => ({ v: 8, beat: {}, stage: 0, endless: 0, gp: 0, tree: {}, packs: {}, pts: PB.start, cards: count(PB_STARTER.cards), decks: [starterDeck()], active: 'd0', wins: 0, seed: Math.floor(Math.random() * 1e9), quiz: { n: 0, ok: 0, sessions: 0 }, cats: null, opened: 0, earned: 0, lost: 0, starter: 1, fresh: 0, open: ORIPA ? 1 : 0, ...(ORIPA ? { oripa: 1, learn: freshLearn(), tcg: 0, lgate: {} } : {}), ...(SOLO ? { solo: 1 } : {}) });
 function load() {
   try {
     const v = JSON.parse(localStorage.getItem(KEY) || 'null');
@@ -108,6 +109,10 @@ function load() {
       s.v = 8;
       if (ORIPA) {
         s.learn = fixLearn(v.learn); s.open = 1;
+        // がくしゅうの 枝の 作りかえ（2026-12-01 第22弾）：まえの tree.learn から lgate へ。まぜまぜ・ぶんしょうもんだいに つかった ポイントは かえす。
+        //   かけざんは ひらいた まま。さかいめより 先の だんに もう いる たんげんは ひらいた ことに する。いちど だけ（lgate が ある セーブは しない）
+        if (!v.lgate || typeof v.lgate !== 'object') { const m = migrateLearnTree(v.tree?.learn, s.learn.units); s.lgate = m.lgate; s.gp = (+s.gp || 0) + m.refund; s.tree = { ...(s.tree || {}) }; delete s.tree.learn; }
+        else s.lgate = { ...v.lgate };
         // TCGモード（2026-11-29）：まえの 合体版の セーブ（tcg が ない）で、もう あそんで いた 人は ひらいた ことに する
         //   あそんで いた ＝ パックを あけた・てきに かった・きそデッキより 多く カードを もって いる
         if (v.tcg == null) { const st = count(PB_STARTER.cards); s.tcg = v.opened > 0 || v.wins > 0 || Object.values(v.beat || {}).some((n) => n > 0) || Object.entries(v.cards).some(([id, n]) => n > (st[id] || 0)) ? 1 : 0; }
@@ -289,7 +294,7 @@ function homeGuide() {
 function homeOripa() {
   HUB = 'home';
   lookPop(); document.title = ORIPA_NAME;
-  const units = Object.keys(S.learn.units).filter((u) => learnUnitOpen(S.tree, u)).length;
+  const units = Object.keys(S.learn.units).filter((u) => learnUnitOpen(S.lgate, u)).length;
   const nx = !learnOk() || S.pts < PB.pack ? 'learn' : !S.opened ? 'trial' : S.tcg ? 'tcg' : 'learn';
   const panel = (go, cls, ico, name, sub, em) => `<li><button type="button" class="pop-panel ${cls} ${nx === go ? 'next' : ''}" data-go="${go}"><b class="pop-ico">${ico}</b><span><i class="st-title">${name}</i><small>${sub}</small></span>${em ? `<em>${em}</em>` : ''}</button></li>`;
   app().innerHTML = `<main class="zukan construct pb oripa pop">
@@ -529,9 +534,10 @@ function learn() {
   lookPop();
   learnMenu({ app: APP, get: () => S, save, back: home, name: ORIPA_NAME, fullBtn, fullTap,
     // がくしゅうモードの 画面では TCGモード・せいちょうに ふれない（2026-11-30）：ロックの たんげんは「まだ ひらいて いない」だけ
-    goGrow: () => sheet('<p>この たんげんは まだ ひらいて いないよ。</p><p class="zk-note">いまは ひらいて いる たんげんで けいさん しよう。</p>', [{ label: 'とじる', value: 0, kind: 'primary' }], { title: 'がくしゅう' }),
+    goGrow: (what) => sheet(what === 'dan' ? '<p>この だんは まだ ひらいて いないよ。</p><p class="zk-note">いまは ひらいて いる だんで けいさん しよう。</p>' : '<p>この たんげんは まだ ひらいて いないよ。</p><p class="zk-note">いまは ひらいて いる たんげんで けいさん しよう。</p>', [{ label: 'とじる', value: 0, kind: 'primary' }], { title: 'がくしゅう' }),
     lockText: () => 'まだ ひらいて いない',
-    unitOpen: (u) => learnUnitOpen(S.tree, u), unitCost: (u) => PB_TREE_LEARN.nodes.find((n) => n.unit === u)?.cost || 0 });
+    unitOpen: (u) => learnUnitOpen(S.lgate, u), unitCost: (u) => PB_TREE_LEARN.nodes.find((n) => n.unit === u)?.cost || 0,
+    danCap: (u) => danCap(u, S.lgate) }); // だんの さかいめ（第22弾）：ひらいて いなければ そこまで
 }
 function home() {
   if (ORIPA) return HUB === 'tcg' && S.tcg ? tcgMenu() : homeOripa();
@@ -1060,12 +1066,17 @@ function grow() {
     return `<li><button type="button" class="em-node ${st}" data-b="${b.id}" data-i="${i}" data-pack="${n.pack}"><span class="em-lv">${b.mark}<b>${i + 1}</b></span><span class="em-text">${ruby(c(n.text))}</span>
       <small class="em-foe">${ps.open ? '' : `${ruby(ps.u.who)}を あと ${ps.left}回`}</small><em>${ps.open ? 'ひらいた' : `${n.cost}ポイント`}</em></button></li>`;
   };
+  // 「がくしゅう」の 枝（合体版・第22弾）：どれからでも。とった ものは lgate
+  const learnNode = (b, n, i) => {
+    const on = !!S.lgate?.[n.gate], st = on ? 'on' : S.gp >= n.cost ? 'can' : 'lock';
+    return `<li><button type="button" class="em-node ${st}" data-b="${b.id}" data-i="${i}" data-gate="${n.gate}"><span class="em-lv">${b.mark}<b>${i + 1}</b></span><span class="em-text">${ruby(c(n.text))}</span><em>${on ? 'ひらいた' : `${n.cost}ポイント`}</em></button></li>`;
+  };
   app().innerHTML = `<main class="zukan construct pb emblem">
     <p class="eyebrow">${NAME}</p>
     <h2>せいちょう</h2>
     <p class="em-pts">せいちょうポイント <b id="pb-gp">${S.gp}</b><small>たたかいに かつと ＋${PB.gpWin}、ステージを クリアすると ＋${PB.gpStage}。${ORIPA ? 'コイン' : 'もんだいの ポイント（P）'}とは べつ${ORIPA ? '。がくしゅうでも もらえる（はじめての クリアなど）' : ''}</small></p>
-    <p class="zk-note">えだごとに、左から じゅんばんに とれる（「パック」の えだは どれからでも）。カードは つよく ならない：できる ことが ふえる。</p>
-    ${TREE.map((b) => `<section class="em-branch ${b.free ? 'em-any' : ''}" data-branch="${b.id}"><h3>${b.mark} ${esc(b.name)}<small>${esc(c(b.note))}</small></h3><ol class="em-nodes">${b.nodes.map((n, i) => (b.free ? packNode : node)(b, n, i)).join('')}</ol></section>`).join('')}
+    <p class="zk-note">えだごとに、左から じゅんばんに とれる（「パック」と「がくしゅう」の えだは どれからでも）。カードは つよく ならない：できる ことが ふえる。</p>
+    ${TREE.map((b) => `<section class="em-branch ${b.free ? 'em-any' : ''}" data-branch="${b.id}"><h3>${b.mark} ${esc(b.name)}<small>${esc(c(b.note))}</small></h3><ol class="em-nodes">${b.nodes.map((n, i) => (b.learn ? learnNode : b.free ? packNode : node)(b, n, i)).join('')}</ol></section>`).join('')}
     <button type="button" class="btn ghost" data-back="1">${homeL()}</button>
   </main>`;
   app().onclick = async (e) => {
@@ -1073,6 +1084,14 @@ function grow() {
     if (el.dataset.back) return home();
     const b = TREE.find((x) => x.id === el.dataset.b); if (!b) return;
     const i = +el.dataset.i, lv = S.tree[b.id] || 0, n = b.nodes[i];
+    if (b.learn) {
+      if (S.lgate?.[n.gate]) return toast('もう ひらいて いる');
+      if (S.gp < n.cost) return toast(`せいちょうポイントが たりない（あと ${n.cost - S.gp}）`);
+      const v = await sheet(`<p><b>${b.mark} ${esc(b.name)} ${i + 1}</b></p><p>${ruby(c(n.text))}</p><p class="cs-math">${S.gp} − ${n.cost} ＝ <b>${S.gp - n.cost}</b>ポイント</p>`,
+        [{ label: 'ひらく', value: 1, kind: 'primary' }, { label: 'やめる', value: 0 }], { title: 'せいちょう' });
+      if (v && S.gp >= n.cost && !S.lgate?.[n.gate]) { S.gp -= n.cost; S.lgate = { ...(S.lgate || {}), [n.gate]: 1 }; save(); toast('ひらいた！ がくしゅうで すすめるよ'); }
+      return grow();
+    }
     if (b.free) {
       const p = packById(n.pack), ps = packState(p), name = p.name.replace(/（[^）]*）/g, '');
       if (ps.open) return toast('もう ひらいて いる（ショップで 買える）');
