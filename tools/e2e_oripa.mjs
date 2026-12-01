@@ -387,7 +387,7 @@ check('② たんげんは 5つ。はじめから たしざん・ひきざん・
   const ka = seen.kata, kj = seen.kanji;
   check('②k 2しゅるいの もんだいが 出る：① ひらがなの ことば → カタカナ（もじの 数だけ マス）② みじかい 文の 中の「ひらがな」の ことば → かんじ（1マス）', !!ka && !!kj && /^[ぁ-んー]+$/.test(ka.prompt) && /^[ァ-ヶー]+$/.test(ka.cells) && ka.pads === [...ka.cells].length && /「[ぁ-ん]+」/.test(kj.prompt) && /^[一-龯]$/.test(kj.cells) && kj.pads === 1, JSON.stringify({ ka: ka && [ka.prompt, ka.cells, ka.pads], kj: kj && [kj.prompt, kj.cells, kj.pads] }));
   // マス：お手本の 線は 出さない（かく まえの マスに あかい 線が ない）。指で かくと 画が ふえる・「けす」で きえる
-  const red = () => page.evaluate(() => [...document.querySelectorAll('canvas.kk-pad')].reduce((t, c) => { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 16) if (d[i] > 220 && d[i + 1] < 170 && d[i + 1] > 100 && d[i + 2] < 150) n++; return t + n; }, 0));
+  const red = () => page.evaluate(() => [...document.querySelectorAll('canvas.kk-pad')].reduce((t, c) => { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 16) if (d[i] > 220 && d[i + 1] > 100 && d[i + 1] < 200 && d[i + 2] < 190 && d[i] - d[i + 2] > 50) n++; return t + n; }, 0));
   const red0 = await red();
   const bx = await page.locator('canvas.kk-pad').first().boundingBox();
   await page.mouse.move(bx.x + bx.width * 0.2, bx.y + bx.height * 0.3); await page.mouse.down();
