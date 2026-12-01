@@ -52,7 +52,9 @@ const check = (name, ok, got = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${n
 const serverSave = (user) => { setUser(user); const r = G.mtgOripaLoad(); return r && JSON.parse(r.data); };
 const mainOf = (o) => (o ? JSON.parse(o['motg-sansu-oripa-v1'] || 'null') : null);
 // 端末を 1つ ひらく：user＝学校アカウント、local＝その 端末に もとから ある セーブ（さいしょの 1回 だけ 入れる）
-async function device(user, local = null) {
+// no：出席番号の 画面が 出たら えらぶ 番号（第19弾）。dev.picked：その 画面が 出たか
+const OWNER = 'sensei@school.ed.jp';
+async function device(user, local = null, no = 1) {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
   await ctx.addInitScript(([u, l]) => {
     window.__gasUser = u;
@@ -60,8 +62,15 @@ async function device(user, local = null) {
   }, [user, local]);
   const page = await ctx.newPage();
   page.on('pageerror', (e) => errors.push(e.message));
-  await page.goto(url); await page.locator('.oripa-doors').waitFor({ timeout: 20000 }); await page.waitForTimeout(300);
-  return { ctx, page };
+  await page.goto(url); await page.locator('.oripa-doors, .cn-pick').first().waitFor({ timeout: 20000 });
+  let picked = null;
+  if (await page.locator('.cn-pick').count()) {
+    picked = { home: await page.locator('.oripa-doors').count(), btns: await page.locator('.cn-no').count(), guide: (await page.locator('.cn-pick .pb-guide').innerText()).replace(/\s+/g, ' '), back: await page.locator('.cn-pick [data-back]').count() };
+    await page.click(`.cn-no[data-no="${no}"]`); await page.locator('#sheet:not([hidden]) button:has-text("これで いい")').click();
+    await page.locator('.oripa-doors').waitFor({ timeout: 10000 });
+  }
+  await page.waitForTimeout(300);
+  return { ctx, page, picked };
 }
 const note = async (page) => { const t = await page.evaluate(() => document.querySelector('#sheet:not([hidden]) .sheet-title')?.textContent || ''); const b = t ? (await page.locator('#sheet .sheet-body').innerText()).replace(/\s+/g, ' ') : ''; return { t, b }; };
 const closeNote = async (page) => { if (await page.locator('#sheet:not([hidden]) button').count()) await page.locator('#sheet:not([hidden]) button').first().click(); await page.waitForTimeout(150); };
@@ -70,13 +79,16 @@ const waitSent = async (page, pred, ms = 8000) => { for (let t = 0; t < ms; t +=
 
 // ① はじめて GAS 版を ひらく 端末（まえから この 端末に セーブが ある）→ サーバーへ 1回 だけ とりこむ
 const local = { 'motg-sansu-oripa-v1': JSON.stringify({ v: 8, oripa: 1, open: 1, pts: 777, gp: 5, cards: { W10: 2, W02: 2, W03: 1, G01: 2, G11: 1, C18: 1, W31: 1, W101: 1, G09: 1 }, decks: [], beat: {}, tcg: 1, learn: { units: {}, kaki: { ok: 4, clear: 0 }, combo: 0 } }) };
-const A = await device('taro@school.ed.jp', local);
+const A = await device('taro@school.ed.jp', local, 12);
 const nA = await note(A.page);
 await A.page.screenshot({ path: `${out}/oripa_gas_1_import.png` });
 const sv1 = mainOf(serverSave('taro@school.ed.jp'));
 check('① はじめて GAS 版を ひらいた 端末に セーブが あれば、サーバーへ 1回 だけ とりこむ。とりこんだ ことが わかる おしらせ（コイン・カードの 数）', nA.t === 'セーブを とりこんだ' && /とりこんだ/.test(nA.b) && /コイン 777/.test(nA.b) && sv1?.pts === 777 && sv1.tcg === 1 && sv1.learn.kaki.ok === 4 && rpc.includes('mtgOripaImport'), JSON.stringify({ nA, pts: sv1?.pts }));
 await closeNote(A.page);
 check('① 画面は いつもの ホーム（コインは とりこんだ セーブの まま）', (await coins(A.page)) === '777' && await A.page.locator('.oripa-doors [data-go=tcg]').count() === 1, await coins(A.page));
+check('①b GAS 版で はじめて ひらくと、がくしゅうを はじめる まえに 1回 だけ 出席番号を えらぶ（大きな 数字の ボタン 1〜40・もどる なし）', !!A.picked && A.picked.home === 0 && A.picked.btns === 40 && A.picked.back === 0 && /しゅっせき ばんごう/.test(A.picked.guide), JSON.stringify(A.picked));
+await waitSent(A.page, () => serverSave('taro@school.ed.jp')?.['motg-sansu-oripa:no'] === '12');
+check('①b 出席番号は セーブに 入って サーバーに のこる。ホームに「ばんごうを かえる（12ばん）」。先生で ない アカウントには「先生用」は 出ない', serverSave('taro@school.ed.jp')?.['motg-sansu-oripa:no'] === '12' && /12ばん/.test(await A.page.locator('[data-cno]').innerText()) && await A.page.locator('[data-teacher]').count() === 0, JSON.stringify(serverSave('taro@school.ed.jp')?.['motg-sansu-oripa:no']));
 // ② あそぶと（がくしゅうで せいかい）セーブが サーバーへ（2.5びょう まとめて）
 await A.page.click('[data-go=learn]'); await A.page.click('[data-unit=add]');
 for (let i = 0; i < 80; i++) { const q = await A.page.evaluate(() => window.__oripaTest.peek()); if (q && !q.busy && !q.spin) break; await A.page.waitForTimeout(100); }
@@ -101,7 +113,7 @@ const C = await device('taro@school.ed.jp', other);
 const nC = await note(C.page);
 check('⑤ サーバーに もう セーブが あれば、端末の セーブは とりこまない（サーバーの セーブで あそぶ・サーバーは かわらない）。この 端末で はじめて ひらいた ときは「とりこまなかった」と しらせる', nC.t === 'サーバーの セーブ' && /とりこまずに/.test(nC.b) && (await coins(C.page)) === String(ptsA) && mainOf(serverSave('taro@school.ed.jp')).pts === ptsA, JSON.stringify({ nC, c: await coins(C.page) }));
 // ⑥ ほかの 子（べつの アカウント）は じぶんの セーブ（はじめは はじめから）
-const D = await device('hanako@school.ed.jp');
+const D = await device('hanako@school.ed.jp', null, 3);
 check('⑥ ほかの 子の アカウントは べつの セーブ（はじめは 200コイン から）', (await coins(D.page)) === '200' && !(await note(D.page)).t, await coins(D.page));
 // ⑦ サーバーに つながらない：この 端末の セーブで あそぶ（おしらせ）。サーバーの セーブは かわらない
 down = true;
@@ -112,8 +124,25 @@ check('⑦ サーバーに つながらない ときは、この 端末の セ�
 // ⑧ 本編の ひきつぎとは べつ・シートに メールアドレスは 書かない
 setUser('taro@school.ed.jp');
 check('⑧ オリパの セーブは 本編の ひきつぎ（mtgSaveDownload）とは べつ。シートに メールアドレスは 書かない', G.mtgSaveDownload() === null && !JSON.stringify(book.sheets['ひきつぎ'].sh.cells).includes('taro') && book.sheets['ひきつぎ'].sh.cells.length >= 2);
+// ⑩ べつの 端末（おなじ アカウント）では もう きかない。「ばんごうを かえる」で なおせる
+check('⑩ おなじ アカウントの べつの 端末では 出席番号を もう きかない（サーバーの セーブに ある）', B.picked === null && /12ばん/.test(await B.page.locator('[data-cno]').innerText()), JSON.stringify(B.picked));
+await B.page.click('[data-cno]'); await B.page.locator('.cn-pick').waitFor();
+const chg = { back: await B.page.locator('.cn-pick [data-back]').count(), on: await B.page.locator('.cn-no.on').getAttribute('data-no') };
+await B.page.click('.cn-no[data-no="7"]'); await B.page.locator('#sheet:not([hidden]) button:has-text("これで いい")').click(); await B.page.locator('.oripa-doors').waitFor();
+const sent7 = await waitSent(B.page, () => serverSave('taro@school.ed.jp')?.['motg-sansu-oripa:no'] === '7');
+check('⑩「ばんごうを かえる」で えらびなおせる（いまの 番号が 光る・もどる あり）→ サーバーに のこる', chg.back === 1 && chg.on === '12' && sent7 && /7ばん/.test(await B.page.locator('[data-cno]').innerText()), JSON.stringify(chg));
+// ⑪ 先生（管理者）の アカウント：出席番号は きかない・ホームに「先生用」→ 一覧に 出席番号の じゅんで 出る
+const T = await device(OWNER);
+const tHome = { cno: await T.page.locator('[data-cno]').count(), teacher: await T.page.locator('[data-teacher]').count() };
+await T.page.click('[data-teacher]'); await T.page.locator('#tv-table').waitFor();
+await T.page.screenshot({ path: `${out}/oripa_gas_3_teacher.png` });
+const tv = await T.page.evaluate(() => [...document.querySelectorAll('#tv-table tbody tr')].map((tr) => [...tr.children].map((c) => c.innerText.replace(/\s+/g, ' ').trim())));
+const taro = tv.find((r) => r[0] === '7'), hana = tv.find((r) => r[0] === '3');
+check('⑪ 先生の アカウント：出席番号は きかない・ホームに「先生用」の 入口', T.picked === null && tHome.teacher === 1, JSON.stringify({ picked: T.picked, tHome }));
+check('⑪ 先生画面：出席番号を 登録すると 一覧に 出る（出席番号の じゅん・単元ごとの だんと せいかい数・かきかえ・コイン）。よむ だけ', !!taro && !!hana && tv.indexOf(hana) < tv.indexOf(taro) && /1だん 1もん/.test(taro[1]) && /4/.test(taro[6]) && taro[7] === String(ptsA) && (await T.page.locator('#tv-table input, #tv-table button').count()) === 0, JSON.stringify(tv));
+await T.page.click('.tv [data-back]'); await T.page.locator('.oripa-doors').waitFor();
 // ⑨ あそびかたは かわらない：GAS の 上でも サーバーの きのう（リアルタイムたいせん など）は 出さない
-check('⑨ GAS の 上でも あそびかたは ファイル版と おなじ（サーバーは セーブ だけ。セーブ いがいの サーバーの よびだしは しない）', rpc.every((f) => /^mtgOripa(Load|Save|Import)$/.test(f)), [...new Set(rpc)].join(','));
+check('⑨ GAS の 上でも あそびかたは ファイル版と おなじ（サーバーは セーブ・先生か どうか・先生画面 だけ。リアルタイムたいせん など ほかの サーバーの よびだしは しない）', rpc.every((f) => /^mtgOripa(Load|Save|Import|Class)$|^mtgConfig$/.test(f)), [...new Set(rpc)].join(','));
 check('エラーが 出ない', errors.length === 0, errors.slice(0, 3).join(' ｜ '));
 await browser.close(); server.close();
 console.log(fails.length ? `FAILED: ${fails.length}\n${fails.join('\n')}` : 'ALL OK');

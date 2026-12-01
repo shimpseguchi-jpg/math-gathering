@@ -709,6 +709,33 @@ function mtgOripaSave(data) { return saveTo_(oripaWho_(), data, false); }
 // → { imported: true, at, size } か { imported: false, at, data（サーバーの セーブ） }
 function mtgOripaImport(data) { return saveTo_(oripaWho_(), data, true); }
 
+// ───── さんすうオリパの 先生画面（2026-12-01 第19弾）：先生だけ。ぜんいんの オリパの セーブから がくしゅうの すすみ だけを ぬきだす ─────
+// カード・デッキ など がくしゅう いがいは かえさない。出席番号（ORIPA_NO）は 子どもが 登録した 目じるし（かさなりの チェックは しない）
+var ORIPA_MAIN = 'motg-sansu-oripa-v1', ORIPA_NO = 'motg-sansu-oripa:no';
+var ORIPA_UNITS = ['add', 'sub', 'mix', 'word', 'mul']; // たしざん・ひきざん・まぜまぜ・ぶんしょうもんだい・かけざん（js/data/learn.js の UNITS）
+// セーブ（オリパの キー ぜんぶの JSON）→ { no, units: { add: { dan, ok, clear } … }, kaki: { ok, clear }, pts, gp }
+function oripaProgress_(data) {
+  var o = JSON.parse(data || '{}'), m = JSON.parse(o[ORIPA_MAIN] || '{}'), l = m.learn || {}, u = l.units || {}, k = l.kaki || {};
+  var no = Math.floor(num_(o[ORIPA_NO]));
+  var units = {};
+  ORIPA_UNITS.forEach(function (id) { var x = u[id] || {}; units[id] = { dan: Math.max(1, Math.floor(num_(x.dan)) || 1), ok: Math.max(0, Math.floor(num_(x.ok))), clear: x.clear ? 1 : 0 }; });
+  return { no: no >= 1 && no <= 99 ? no : '未登録', units: units, kaki: { ok: Math.max(0, Math.floor(num_(k.ok))), clear: k.clear ? 1 : 0 }, pts: Math.floor(num_(m.pts)), gp: Math.floor(num_(m.gp)) };
+}
+// → { rows: [{ no（数 か「未登録」）, at（さいごに あずけた 時刻 ミリ秒）, units, kaki, pts, gp }]（出席番号の じゅん・未登録は さいご）, at }
+function mtgOripaClass() {
+  needAdmin_();
+  var rows = [];
+  rows_('save').forEach(function (r) {
+    if (!/:oripa$/.test(String(r[0]))) return;
+    var p;
+    try { p = oripaProgress_(r.slice(3).map(str_).join('')); } catch (err) { return; } // こわれた セーブは とばす
+    p.at = ms_(r[1]);
+    rows.push(p);
+  });
+  rows.sort(function (a, b) { var na = typeof a.no === 'number' ? a.no : 1e9, nb = typeof b.no === 'number' ? b.no : 1e9; return na - nb || b.at - a.at; });
+  return { rows: rows, at: Date.now() };
+}
+
 // ───── あいことば（docs/PROMO.md 2.2）─────
 // ことばは 3つの 番号「a-b-c」（なまえの 定型語 NAME_A・NAME_B と かず）。プルダウンで えらぶので 打ちまちがいが ない
 // 1つの アカウントで 1つの ことばは 1回だけ

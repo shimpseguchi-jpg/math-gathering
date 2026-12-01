@@ -29,6 +29,8 @@ import { applyTheme } from './settings.js';
 import { isSolo, isOripa } from './solo.js';
 import { learnMenu, freshLearn, fixLearn } from './learn.js';
 import { easyMenu } from './easybattle.js';
+import { gasOn, classNo, STATE as GAS } from './oripa-gas.js';
+import { numberPick, teacherView } from './oripa-class.js';
 import { fullCan, isFull, setFull, homeTip } from './fullscreen.js';
 import { soundOn, setSound, sfx } from './sfx.js';
 import { nextStep as titleStep, unlockSheet, NEWS_TEXT } from './unlock.js';
@@ -262,10 +264,14 @@ const TCG_PASS = 'nozomi';
 let HUB = 'home';
 const homeL = () => (ORIPA && HUB === 'tcg' ? 'TCGモードへ' : 'ホームへ');
 const lookPop = () => { const r = document.documentElement; r.classList.add('pb-on'); r.dataset.theme = 'pop'; setPlainCards(true); }; // がくしゅうモード：カードは 名前・色・イラスト・コスト・P/T だけ（第15弾）
-const foot = () => `<div class="row-btns pb-solo"><button type="button" class="btn" data-snd="1" aria-pressed="${soundOn()}">おと ${soundOn() ? 'あり' : 'なし'}</button><button type="button" class="btn ghost" data-reset="1">はじめから やりなおす</button></div>`;
+// GAS 版（サーバーに のこせて いる とき）だけ：「ばんごうを かえる」。先生（mtgConfig の admin）だけ：「先生用」（第19弾）
+const gasBtns = () => (ORIPA && gasOn() ? `<button type="button" class="btn" data-cno="1">ばんごうを かえる（${classNo() ? `${classNo()}ばん` : 'まだ'}）</button>${GAS.admin ? '<button type="button" class="btn primary" data-teacher="1">先生用</button>' : ''}` : '');
+const foot = () => `<div class="row-btns pb-solo"><button type="button" class="btn" data-snd="1" aria-pressed="${soundOn()}">おと ${soundOn() ? 'あり' : 'なし'}</button>${gasBtns()}<button type="button" class="btn ghost" data-reset="1">はじめから やりなおす</button></div>`;
 async function footTap(b, again) {
   if (b.dataset.full) { await fullTap(); again(); return true; }
   if (b.dataset.snd) { setSound(!soundOn()); again(); return true; }
+  if (b.dataset.cno && gasOn()) { numberPick(app, () => again()); return true; }
+  if (b.dataset.teacher && gasOn() && GAS.admin) { teacherView(app, () => again()); return true; }
   if (b.dataset.reset) {
     const v = await sheet(S.tcg ? '<p>コイン・カード・デッキ・がくしゅうの すすみ・たおした てきの 数を ぜんぶ けして、はじめから やりなおす？ TCGモードも また ロックに もどる。もとに もどせない。</p>' : '<p>コイン・カード・がくしゅうの すすみを ぜんぶ けして、はじめから やりなおす？ もとに もどせない。</p>', [{ label: 'やりなおす', value: 1 }, { label: 'やめる', value: 0, kind: 'primary' }], { title: 'はじめから やりなおす' });
     if (v) { S = fresh(); VIEW = null; save(); }

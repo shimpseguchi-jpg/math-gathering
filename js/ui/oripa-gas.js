@@ -26,7 +26,7 @@ function unpackOripa(json) {
 }
 
 let on = false, quiet = false, last = '', timer = 0, sending = false, again = false;
-export const STATE = { mode: 'local', at: 0, sent: 0, fail: 0 }; // mode：local（GAS で ない）・server・imported・kept（サーバーに あった ので とりこまない）・new・offline
+export const STATE = { mode: 'local', at: 0, sent: 0, fail: 0, admin: false }; // admin：先生（mtgConfig の admin。先生画面の 入口を 出す） // mode：local（GAS で ない）・server・imported・kept（サーバーに あった ので とりこまない）・new・offline
 // サーバーへ おくる（かわって いなければ おくらない）
 function flush() {
   clearTimeout(timer); timer = 0;
@@ -62,6 +62,8 @@ export async function oripaSync() {
   } else STATE.mode = 'new';
   on = true;
   localStorage.setItem(SEEN, '1');
+  // 先生か どうか（本編の GAS 版と おなじ mtgConfig の admin）。わからない ときは 先生で ない
+  try { STATE.admin = !!(await call('mtgConfig', undefined, 10000, true))?.admin; } catch { STATE.admin = false; }
   // セーブが かわったら おくる：localStorage の 書きこみを 見はる（oripa-on.js の キーの つけかえの あと）
   const P = Storage.prototype, set = P.setItem, del = P.removeItem;
   P.setItem = function (k, v) { const x = set.call(this, k, v); if (this === localStorage) later(); return x; };
@@ -70,6 +72,14 @@ export async function oripaSync() {
   window.addEventListener('pagehide', flush);
   return STATE;
 }
+// サーバーに のこせて いる（GAS 版で サーバーに つながった）か
+export const gasOn = () => on;
+// 出席番号（第19弾）：セーブの キー motg-sansu-oripa:no（サーバーに のこる）。目じるし だけ（かさなりの チェックは しない）
+const NO_KEY = 'motg-sansu-oripa:no';
+export const classNo = () => { const n = Math.floor(+localStorage.getItem(NO_KEY)); return n >= 1 && n <= 99 ? n : 0; };
+export const setClassNo = (n) => { localStorage.setItem(NO_KEY, String(n)); };
+// 先生画面の 一覧（先生だけ。サーバーが 先生か しらべる）
+export const classList = () => call('mtgOripaClass', undefined, 30000);
 // いまの セーブで おわらせる（テスト・「はじめから やりなおす」の あとなど）
 export const oripaFlush = flush;
 

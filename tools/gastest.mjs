@@ -271,5 +271,29 @@ throws(() => G.mtgAdminUpdate(), '子どもは 最新に できない');
   m.G.mtgAdminUpdate();
   ok(m.G.doGet({ parameter: { app: 'oripa' } }).content.includes('oripa-built'), 'mtgAdminUpdate の あとは とって きた オリパを 出す'); }
 
+// ---- さんすうオリパの 先生画面（第19弾）：先生だけ・がくしゅうの すすみ だけ ----
+{ const m = makeGas('taro@school.ed.jp'), O = m.G;
+  const sv = (no, learn, pts, gp, extra = {}) => JSON.stringify({ 'motg-sansu-oripa-v1': JSON.stringify({ pts, gp, cards: { W10: 3, R26: 1 }, decks: [{ id: 'd0', cards: ['W10'] }], tcg: 1, learn, ...extra }), ...(no ? { 'motg-sansu-oripa:no': String(no) } : {}) });
+  O.mtgOripaSave(sv(12, { units: { add: { ok: 31, clear: 1, dan: 4 }, sub: { ok: 3, clear: 0, dan: 1 }, mix: { ok: 0, dan: 1 }, word: { ok: 12, clear: 1, dan: 2 }, mul: { ok: 0 } }, kaki: { ok: 11, clear: 1 } }, 410, 9));
+  m.setUser('hanako@school.ed.jp'); O.mtgOripaSave(sv(3, { units: { add: { ok: 5, dan: 2 } }, kaki: { ok: 2, clear: 0 } }, 120, 0));
+  m.setUser('jiro@school.ed.jp'); O.mtgOripaSave(sv(0, { units: {} }, 200, 0));
+  m.setUser('saburo@school.ed.jp'); O.mtgSaveUpload('{"mtg-adventure-v1":"x"}'); // 本編の ひきつぎ（一覧には 出ない）
+  m.setUser('taro@school.ed.jp');
+  throws(() => O.mtgOripaClass(), '先生画面：先生で ない アカウントは よべない');
+  m.setUser('');
+  throws(() => O.mtgOripaClass(), '先生画面：ログイン なしも よべない');
+  m.setUser(OWNER);
+  const cl = O.mtgOripaClass(), rs = cl.rows;
+  ok(rs.length === 3 && rs.map((r) => r.no).join() === '3,12,未登録', `先生画面：先生は よべる。オリパの セーブ だけ（本編の ひきつぎは 出ない）・出席番号の じゅん・未登録は さいご（${rs.map((r) => r.no).join()}）`);
+  const t = rs[1];
+  ok(t.units.add.dan === 4 && t.units.add.ok === 31 && t.units.add.clear === 1 && t.units.sub.dan === 1 && t.units.sub.ok === 3 && t.units.sub.clear === 0 && t.units.word.clear === 1 && t.units.mix.ok === 0 && t.units.mul.dan === 1 && t.kaki.ok === 11 && t.kaki.clear === 1 && t.pts === 410 && t.gp === 9 && t.at > 0,
+    `先生画面：セーブから 単元ごとの だん・せいかい数・初クリア、かきかえの 合格数、コイン・GP を ぬきだす ${JSON.stringify(t)}`);
+  ok(Object.keys(t).sort().join() === 'at,gp,kaki,no,pts,units' && !JSON.stringify(cl).includes('W10') && !JSON.stringify(cl).includes('decks'), '先生画面：カード・デッキは かえさない（がくしゅうの すすみ だけ）');
+  ok(Object.keys(t.units).join() === 'add,sub,mix,word,mul' && rs[2].units.add.dan === 1 && rs[2].units.add.ok === 0, '先生画面：単元は 5つ（まだ ない 単元は 1だん・0もん）');
+  m.setUser('ume@school.ed.jp'); O.mtgOripaSave('{"motg-sansu-oripa-v1":"こわれた"}');
+  m.setUser(OWNER); ok(O.mtgOripaClass().rows.length === 3, '先生画面：こわれた セーブは とばす（ほかの 子は 出る）');
+  O.mtgAdminSave({ admins: [['tanaka@school.ed.jp', '2組']] }); m.setUser('tanaka@school.ed.jp');
+  ok(O.mtgOripaClass().rows.length === 3, '先生画面：かんりしゃ シートに 書いた 先生も よべる'); }
+
 console.log(bad ? `\n${bad}こ NG` : '\nぜんぶ OK');
 process.exit(bad ? 1 : 0);
