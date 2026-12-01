@@ -983,7 +983,9 @@ check('はじめから やりなおす：コイン 200・せいちょうポイ�
   // マスの 画素が いまの 大きさと そろって いるか（ずれ なし）
   const fitted = async () => (await pads()).every((p) => Math.abs(p.px - Math.round(p.w * p.dpr)) <= 1);
   // お手本の 線を マウスで ほんとうに かく（0〜100 → いまの マスの 画面の 位置）。mid(k, j)：k本めの 線の とちゅう（j てんめ）で よぶ
+  const sizes = []; // かいた マスの 大きさ（第20弾：マスを 大きく）
   const drawModel = async (mid) => {
+    sizes.push({ vw: pg.viewportSize().width, n: (await pads()).length, w: Math.round(Math.min(...(await pads()).map((p) => p.w))) });
     const q = await kq(), models = await pg.evaluate(() => { const T = window.__oripaTest; return [...T.kaki().cells].map((c) => T.kakiModel(c)); });
     let k = 0;
     for (let i = 0; i < models.length; i++) for (const st of models[i]) {
@@ -997,7 +999,7 @@ check('はじめから やりなおす：コイン 200・せいちょうポイ�
   const judge = async () => { await pg.click('[data-done]'); await pg.waitForTimeout(250); const r = await kq(); return r.result; };
   // 1) がくしゅうメニューの 右上の「ぜんがめん」→ かきかえ → お手本どおりに かいて 合格
   await pg.click('[data-go=learn]'); await pg.locator('.lq-menu').waitFor();
-  const fb = await pg.locator('.lq-menu [data-full]').boundingBox();
+  const fb = await pg.locator('.lq-menu [data-full]').boundingBox(), hb = await pg.locator('.lq-menu').boundingBox();
   await pg.click('.lq-menu [data-full]'); await pg.waitForTimeout(400);
   const f1 = await full();
   await pg.click('[data-kaki]'); await pg.locator('main.kk').waitFor(); await pg.waitForTimeout(200);
@@ -1005,17 +1007,17 @@ check('はじめから やりなおす：コイン 200・せいちょうポイ�
   const fit1 = await fitted();
   await drawModel(); const r1 = await judge();
   await pg.screenshot({ path: `${out}/oripa_30_kaki_full.png` });
-  check('ぜんがめん：がくしゅうメニューの 右上の ボタンで ぜんがめんに なる（:root.is-full）。上を あけて「もどる」が 左上の ×（64×64）の 下に こない', f1.fs && f1.cls && fb.x > 1180 / 2 && kb && kb.y >= 56, JSON.stringify({ f1, fb: [fb.x, fb.y], kb: kb && [kb.x, kb.y] }));
+  check('ぜんがめん：がくしゅうメニューの 右上の ボタンで ぜんがめんに なる（:root.is-full）。上を あけて「もどる」が 左上の ×（64×64）の 下に こない', f1.fs && f1.cls && fb.x + fb.width >= hb.x + hb.width - 30 && fb.y < hb.y + 80 && kb && kb.y >= 56, JSON.stringify({ f1, fb: [fb.x, fb.y], hb: [hb.x, hb.width], kb: kb && [kb.x, kb.y] }));
   check('ぜんがめん：かきかえで お手本どおりに ゆび（マウス）で かくと 合格（マスの 画素が いまの 大きさと そろって いる）', fit1 && r1 === 'pass', JSON.stringify({ fit1, r1 }));
   // 2) もんだいの とちゅう（1本めを かいて いる あいだ）で ぜんがめんを やめる（Safari の ×）＋ 画面の 大きさが かわる → そのまま かいて 合格
   await pg.click('[data-next]'); await pg.waitForTimeout(200);
   const before = await pads();
-  await drawModel(async () => { await pg.evaluate(() => document.exitFullscreen()); await pg.setViewportSize({ width: 820, height: 1180 }); await pg.waitForTimeout(300); });
+  await drawModel(async () => { await pg.evaluate(() => document.exitFullscreen()); await pg.waitForFunction(() => !document.fullscreenElement); await pg.waitForTimeout(300); await pg.setViewportSize({ width: 390, height: 844 }); await pg.waitForTimeout(300); });
   const f2 = await full(), after = await pads(), fit2 = await fitted(), r2 = await judge();
   check('ぜんがめん：かいて いる とちゅうで ぜんがめんを やめて 画面の 大きさが かわっても、線が ずれず 合格（マスを はかりなおす）', !f2.fs && !f2.cls && fit2 && r2 === 'pass' && after[0].px !== before[0].px, JSON.stringify({ f2, before: before[0], after: after[0], fit2, r2 }));
   // 3) とちゅうで ぜんがめんに 入る（タップで 入る ときと おなじ）＋ 画面を まわす（たて → よこ）→ 合格
   await pg.click('[data-next]'); await pg.waitForTimeout(200);
-  await drawModel(async () => { await pg.evaluate(() => document.documentElement.requestFullscreen()); await pg.setViewportSize({ width: 1180, height: 820 }); await pg.waitForTimeout(300); });
+  await drawModel(async () => { await pg.setViewportSize({ width: 1180, height: 820 }); await pg.waitForTimeout(200); await pg.evaluate(() => document.documentElement.requestFullscreen()); await pg.waitForTimeout(400); });
   const f3 = await full(), fit3 = await fitted(), r3 = await judge();
   check('ぜんがめん：かいて いる とちゅうで ぜんがめんに 入って 画面を まわしても、線が ずれず 合格', f3.fs && f3.cls && fit3 && r3 === 'pass', JSON.stringify({ f3, fit3, r3 }));
   // 4) 「はなした」が とどかなかった（ぜんがめんの 出入りで きえた）あとでも、つぎの 線が かける（かけなく ならない）
@@ -1023,6 +1025,9 @@ check('はじめから やりなおす：コイン 200・せいちょうポイ�
   await pg.evaluate(() => { const c = document.querySelector('canvas.kk-pad'), r = c.getBoundingClientRect(); c.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 77, pointerType: 'mouse', isPrimary: true, button: 0, clientX: r.left + 5, clientY: r.top + 5, bubbles: true, cancelable: true })); });
   await drawModel(); const r4 = await judge();
   check('かきかえ：まえの 線の「はなした」が とどかなくても、つぎの 線から ふつうに かけて 合格（ふれた だけの 点は のこさない）', r4 === 'pass', r4);
+  // マスの 大きさ：1マスの ことばは 300px いじょう、2マス いじょうでも 1マス 104px いじょう（スマホは 2だんに おる）。大きな マスで かいて 合格して いる（1〜4）
+  const sizeOk = sizes.length >= 4 && sizes.every((x) => x.w >= (x.n === 1 ? 300 : 104));
+  check('かきかえの マスが 大きい（1マス：300px いじょう・2マス いじょう：1マス 104px いじょう）。大きな マスに ゆびで かいて 合格', sizeOk && [r1, r2, r3, r4].every((r) => r === 'pass'), JSON.stringify(sizes));
   // 5) かきかえの マスを タップしても ぜんがめんに 入らない（「いつも」の とき）
   await pg.evaluate(() => document.exitFullscreen()); await pg.waitForTimeout(200);
   await pg.click('[data-next]'); await pg.waitForTimeout(200);
