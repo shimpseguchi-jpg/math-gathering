@@ -974,9 +974,10 @@ div.zk-card { cursor: default; }
 .piles.foe .gyc i { font-size: 6px; padding: 5px 2px 0; } .piles.foe .gyc b { font-size: 9px; padding: 1px 2px; }
 .foe .cb.th3, .foe .cb.th4 { box-shadow: 1.5px 1.5px 0 #0b1020, 3px 3px 0 var(--enemy-2); }
 /* 手札：おうぎ形。はいりきらない ぶんだけ かさねる（margin の 100% は 手札の はば）。まんなかが 高く、はしは すこし かたむく。おした カードは 上に 出る */
-.hand { justify-content: center; align-items: flex-end; overflow: visible; gap: 0; padding: 12px 6px 6px; }
-.hand-slot { margin-left: calc(-1 * max(0px, (var(--n) * var(--cw) - 100%) / (var(--n) - 1))); transform-origin: 50% 125%; transform: translateY(calc(var(--oy) * var(--oy) * 1px)) rotate(calc(var(--o) * 1.6deg)); transition: transform 0.15s; z-index: 0; }
-.hand-slot:first-child { margin-left: 0; }
+/* 2026-12-01（第20弾）：カードどうしを かさねない（となりの カードを まちがえて おさない ように 6px あける）。はいりきらない ときは よこに スクロール */
+.hand { justify-content: flex-start; align-items: flex-end; overflow-x: auto; overflow-y: hidden; gap: 6px; padding: 18px 6px 8px; scrollbar-width: thin; -webkit-overflow-scrolling: touch; }
+.hand-slot { transform-origin: 50% 125%; transform: translateY(calc(var(--oy) * var(--oy) * 1px)) rotate(calc(var(--o) * 1.6deg)); transition: transform 0.15s; z-index: 0; }
+.hand-slot:first-child { margin-left: auto; } .hand-slot:last-child { margin-right: auto; } /* はいる ときは まんなかに */
 .hand-slot:active, .hand-slot:focus-visible { transform: translateY(-12px) scale(1.04); z-index: 2; }
 @media (hover: hover) { .hand-slot:hover { transform: translateY(-14px) scale(1.06); z-index: 2; } .hand-slot:hover .card { transform: none; } }
 .actions .btn.primary { flex: 2 1 auto; }
@@ -1955,7 +1956,7 @@ body[data-mat]:not([data-mat="plain"]):has(.battle) .zone { backdrop-filter: blu
 .lq-steps { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; font-size: 13px; font-weight: 700; }
 .lq-steps span { padding: 3px 10px; border-radius: 999px; background: #e6def7; color: #8c7bb5; } .lq-steps span.on { background: #6a1fd0; color: #fff; } .lq-steps span.done { background: #12b35f; color: #fff; }
 .lq-story { font-size: clamp(19px, 5.6vw, 26px); font-weight: 700; line-height: 2; text-align: left; width: 100%; }
-.lq-tok { display: inline; font: inherit; color: inherit; background: none; border: 0; border-bottom: 4px solid transparent; border-radius: 8px; padding: 0 4px; margin: 0 1px; cursor: default; }
+.lq-tok { display: inline; font: inherit; line-height: 1.5; vertical-align: baseline; color: inherit; background: none; border: 0; border-bottom: 4px solid transparent; border-radius: 8px; padding: 0 4px; margin: 0 3px; cursor: default; }
 .lq-story.pick .lq-tok { background: #f1ecfb; border-bottom-color: #cfc0f0; cursor: pointer; }
 .lq-tok.ng { background: #ffd9d9 !important; } .lq-tok.pulse { animation: lq-pk 0.7s ease-in-out infinite alternate; }
 .lq-tok.found .kw { background: linear-gradient(transparent 45%, #ffe04a 45%); color: #e8360c; font-weight: 900; }
@@ -2072,6 +2073,7 @@ main.pb.lq { box-sizing: border-box; }
   :root.oripa .lq > .lq-top, :root.oripa .lq > .lq-bar { grid-column: 1 / -1; margin: 0; }
   :root.oripa .lq > .lq-board { grid-column: 1; min-height: 0; padding: 34px 20px 18px; gap: 16px; }
   :root.oripa .lq > .lq-side { grid-column: 2; margin: 0; display: flex; flex-direction: column; min-height: 0; }
+  :root.oripa main.pb.lq.kk { grid-template-columns: minmax(0, 1fr) 230px; } /* かきかえ：右の ボタンの はばを へらして マスを 大きく（第20弾） */
   :root.oripa .lq-pad { flex: 1; grid-template-rows: repeat(4, 1fr); gap: 10px; } :root.oripa .lq-key { font-size: 40px; min-height: 0; } :root.oripa .lq-key.del, :root.oripa .lq-key.go { font-size: 22px; }
   :root.oripa .lq-top h2 { font-size: 30px !important; } :root.oripa .lq-coin b { font-size: 30px; } :root.oripa .lq-combo { font-size: 24px; } :root.oripa .lq-tag { font-size: 19px; padding: 3px 18px; }
   :root.oripa .lq-eq { font-size: 104px; } :root.oripa .lq-eq.slotq { font-size: 80px; } :root.oripa .lq-eq.pq { font-size: 70px; }
@@ -2473,7 +2475,7 @@ main.eb { max-width: 980px; margin-inline: auto; }
 .eb-opt .card { width: 84px; } .eb-opt small { font-size: 12px; font-weight: 700; }
 .eb-opt.on { border-color: #e5383b; background: #ffe5ec; box-shadow: 0 0 0 3px #ffd166; }
 .eb-opt.eb-no { filter: grayscale(1); opacity: 0.45; cursor: not-allowed; }
-.eb-pickacts { position: sticky; bottom: 8px; display: flex; gap: 10px; justify-content: center; padding: 8px; }
+.eb-pickacts { position: static; display: flex; gap: 10px; justify-content: center; padding: 8px; }
 .eb-pickacts .btn { min-height: 52px; min-width: 150px; font-size: 17px; }
 .eb-battle { display: flex; flex-direction: column; gap: 8px; padding: 10px; }
 .eb-side { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 18px; background: #fff; box-shadow: 0 3px 10px rgba(90, 70, 160, 0.14); font-weight: 700; }
@@ -2484,7 +2486,7 @@ main.eb { max-width: 980px; margin-inline: auto; }
 .eb-field, .eb-hand { display: flex; flex-wrap: wrap; gap: 8px; min-height: 120px; padding: 8px; border-radius: 18px; background: rgba(255, 255, 255, 0.55); align-items: flex-start; }
 .eb-hand { background: rgba(255, 209, 102, 0.3); }
 .eb-msg { margin: 0; min-height: 28px; text-align: center; font-weight: 800; font-size: 17px; }
-.eb-card { position: relative; width: 92px; transition: transform 0.2s; }
+.eb-card { position: relative; display: flex; flex-direction: column; align-items: center; gap: 10px; width: 92px; transition: transform 0.2s; }
 .eb-card .eb-main { display: block; width: 100%; padding: 0; border: 3px solid transparent; border-radius: 12px; background: none; cursor: pointer; }
 .eb-card .eb-main .card { width: 100%; }
 .eb-card.can .eb-main { border-color: #ffd166; box-shadow: 0 0 0 2px #fb8500; }
@@ -2493,9 +2495,10 @@ main.eb { max-width: 980px; margin-inline: auto; }
 .eb-card.hl .eb-main { border-color: #e5383b; box-shadow: 0 0 0 4px #ff8fab; }
 .eb-cost, .eb-pt { position: absolute; padding: 1px 7px; border-radius: 999px; font-weight: 900; font-size: 14px; color: #fff; pointer-events: none; }
 .eb-cost { top: -6px; left: -6px; background: #3a0ca3; }
-.eb-pt { bottom: -6px; right: -6px; background: #d62828; }
+.eb-pt { bottom: 34px; right: -6px; background: #d62828; }
 .eb-dmg { font-style: normal; margin-left: 3px; color: #ffd166; }
-.eb-info { position: absolute; top: -8px; right: -8px; width: 28px; height: 28px; border-radius: 50%; border: 2px solid #fff; background: #4361ee; color: #fff; font-weight: 900; cursor: pointer; }
+/* 第20弾：「？」は カードの 上に かさねず 下に（カードを おす つもりで「？」を おさない ように） */
+.eb-info { position: static; width: 40px; height: 30px; border-radius: 999px; border: 2px solid #fff; background: #4361ee; color: #fff; font-weight: 900; cursor: pointer; }
 .eb-acts { display: flex; gap: 10px; justify-content: center; }
 .eb-acts .btn { min-height: 54px; min-width: 160px; font-size: 18px; }
 .eb-stat { text-align: center; }
@@ -2540,18 +2543,20 @@ main.eb { max-width: 980px; margin-inline: auto; }
 .fcard.plain .fc-color { font-size: 15px; }
 .fcard.plain .fc-pt { font-size: 22px; }
 /* ---- かきかえ（がくしゅう。第16弾）：マスと うすい 十字 だけ ---- */
-main.kk .kk-board { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+main.kk .kk-board { display: flex; flex-direction: column; align-items: center; gap: 10px; padding-inline: 8px; }
 main.kk .kk-sub { margin: 0; font-size: 17px; font-weight: 700; text-align: center; }
 main.kk .kk-big { font-size: clamp(34px, 9vw, 60px); font-weight: 900; letter-spacing: 0.08em; text-align: center; line-height: 1.25; }
 main.kk .kk-big.s { font-size: clamp(24px, 6.5vw, 40px); letter-spacing: 0.04em; }
 main.kk .kk-big em { font-style: normal; color: #e5383b; background: #fff3c4; border-radius: 10px; padding: 0 6px; }
-main.kk .kk-pads { display: flex; flex-wrap: nowrap; justify-content: center; gap: 8px; width: 100%; }
-main.kk .kk-padw { display: flex; flex-direction: column; align-items: center; gap: 4px; width: min(130px, calc((100% - (var(--n) - 1) * 8px) / var(--n))); }
-main.kk .kk-padw.one { width: min(68vw, 280px); }
-main.kk .kk-pad { width: 100%; aspect-ratio: 1; border-radius: 10px; touch-action: none; display: block; background: #fffdf6; box-shadow: 0 3px 10px rgba(90, 70, 160, 0.18); }
+/* 2026-12-01（第20弾）：マスを 大きく（もとの かきとりアプリ：1マスの ことばは 340px まで、2マス いじょうは 1マス 170px まで・よこ 1れつ）。
+   1年生が ゆびでも ペンでも かける ように、1マスは 小さくても 104px。はいらない ときは 2だんに おる（スマホの 5もじ：3＋2） */
+main.kk .kk-pads { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px 10px; width: 100%; }
+main.kk .kk-padw { display: flex; flex-direction: column; align-items: center; gap: 6px; width: max(104px, min(190px, calc((100% - (var(--n) - 1) * 10px) / var(--n)))); }
+main.kk .kk-padw.one { width: min(100%, 380px, max(240px, 100svh - 340px)); }
+main.kk .kk-pad { width: 100%; aspect-ratio: 1; border-radius: 12px; touch-action: none; display: block; background: #fffdf6; box-shadow: 0 3px 10px rgba(90, 70, 160, 0.18); }
 main.kk .kk-padw.okc .kk-pad { box-shadow: 0 0 0 3px #52b788; }
 main.kk .kk-padw.ngc .kk-pad { box-shadow: 0 0 0 3px #f4a261; }
-main.kk .kk-clear { width: 100%; min-height: 34px; padding: 2px; font-size: 13px; }
+main.kk .kk-clear { width: 100%; min-height: 40px; padding: 2px; font-size: 15px; }
 main.kk .kk-ans { font-size: 26px; font-weight: 900; }
 main.kk .kk-fb { width: 100%; padding: 10px 14px; border-radius: 14px; background: #fff3e0; color: #5a3d00; font-weight: 700; text-align: center; display: flex; flex-direction: column; gap: 4px; }
 main.kk .kk-fb.good { background: #e3f6ea; color: #1b5e3a; font-size: 20px; display: block; }
@@ -2581,6 +2586,11 @@ main.tv { max-width: 1180px; margin-inline: auto; }
 .tv-ok { display: block; font-style: normal; font-size: 11px; color: #1b7a43; font-weight: 800; }
 .tv-n { font-weight: 800; } .tv-at { font-size: 12px; opacity: 0.8; } .tv-none { padding: 20px; opacity: 0.7; }
 @media (max-width: 560px) { .cn-no { min-height: 56px; font-size: 24px; } }
+
+/* 2026-12-01（第20弾）ぜんがめんの とき：iPad の Safari は 左上に「ぜんがめんを やめる ×」を 出す。
+   その 下に「もどる」などが こない ように、上を 56px あける（ぜんがめんの 出入りの ボタンは ホームと がくしゅうメニューの 右上 だけ） */
+:root.is-full #app { padding-top: max(56px, env(safe-area-inset-top, 0px)); }
+@media (orientation: portrait) { :root.oripa #app:has(> main.kk) { max-width: 1000px; } :root.oripa main.pb.lq.kk { max-width: none; } } /* かきかえ：たて画面でも マスを 大きく（第20弾） */
 /* パックを あける 間（第21弾）：あけられない あいだの おしらせ */
 .pack-wait { margin: 0; padding: 10px 14px; border-radius: 14px; background: #eef1fb; color: #3b3486; font-weight: 800; text-align: center; }
 .pack-wait b { color: #5b4bd6; }
