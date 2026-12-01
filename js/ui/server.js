@@ -2,7 +2,12 @@
 // はじめに mtgConfig を よんで、先生の せってい（パックの 弾・つかわない 弾・レイドの 期間）と、ひらいた 人が 先生か どうかを もらう
 import { busy } from './loading.js';
 
-export const hasServer = () => !!(window.google && window.google.script && window.google.script.run);
+// gasRun：GAS の 上で うごいて いるか（google.script.run が ある）
+export const gasRun = () => !!(window.google && window.google.script && window.google.script.run);
+// さんすうオリパ（合体版）は GAS の 上でも サーバーを セーブ だけに つかう（あそびかたは ファイル版と おなじ。js/ui/oripa-gas.js）
+let SAVE_ONLY = false;
+export const setSaveOnly = () => { SAVE_ONLY = true; };
+export const hasServer = () => !SAVE_ONLY && gasRun();
 // まって いる あいだは「よみこみちゅう」を 出す（quiet の ときは 出さない）
 export function call(fn, arg, ms = 20000, quiet = false) {
   if (!quiet) busy(true);

@@ -1,0 +1,85 @@
+// さんすうオリパ（合体版）を GAS の 上で ひらいた とき の セーブ（2026-12-01 第18弾。docs/SANSU_ORIPA.md 18章）
+// ・GAS の 上（google.script.run が ある）：セーブを サーバー（スプレッドシートの「ひきつぎ」シート。本編の ひきつぎとは べつの 行）に のこす
+//   ひらいた とき：サーバーの セーブを よんで この 端末に うつしてから 画面を 出す（本編の GAS 版が さいしょに mtgConfig を よむのと おなじ ながれ）
+//   あそんで いる あいだ：セーブが かわる たびに（2.5びょう まとめて）サーバーへ。画面を とじる／うらに まわる ときも すぐ おくる
+// ・はじめて GAS 版を ひらいた とき、サーバーに まだ セーブが なく、この 端末に セーブが あれば 1回 だけ とりこむ（サーバーに もう あれば とりこまない）
+// ・GAS の 上で ない とき（ファイル・試遊リンク）は なにも しない（いままで どおり 端末の 中だけ）
+// セーブ ＝ この アプリの キー ぜんぶ（motg-sansu-oripa で はじまる もの：コイン・GP・カード・デッキ・たんげん・TCGモード・かきかえ・おと など）
+import { gasRun, call } from './server.js';
+
+const PRE = 'motg-sansu-oripa', MAIN = 'motg-sansu-oripa-v1', SEEN = 'motg-sansu-oripa:gas-seen'; // SEEN：この 端末で GAS 版を ひらいた ことが ある（セーブには 入れない）
+const SKIP = (k) => k === SEEN || k.endsWith(':mtg-server-conf') || k.endsWith(':mtg-debug'); // せっていの おぼえ・デバッグ・ひらいた しるしは のぞく
+const own = (k) => k.startsWith(PRE) && !SKIP(k);
+export function packOripa() {
+  const o = {};
+  for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (own(k)) o[k] = localStorage.getItem(k); }
+  return JSON.stringify(o);
+}
+function unpackOripa(json) {
+  const o = JSON.parse(json || '{}'), old = [];
+  for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (own(k)) old.push(k); }
+  quiet = true;
+  try {
+    old.forEach((k) => localStorage.removeItem(k));
+    for (const [k, v] of Object.entries(o)) if (own(k) && typeof v === 'string') localStorage.setItem(k, v);
+  } finally { quiet = false; }
+}
+
+let on = false, quiet = false, last = '', timer = 0, sending = false, again = false;
+export const STATE = { mode: 'local', at: 0, sent: 0, fail: 0 }; // mode：local（GAS で ない）・server・imported・kept（サーバーに あった ので とりこまない）・new・offline
+// サーバーへ おくる（かわって いなければ おくらない）
+function flush() {
+  clearTimeout(timer); timer = 0;
+  if (!on) return;
+  if (sending) { again = true; return; }
+  const data = packOripa();
+  if (data === last) return;
+  sending = true;
+  call('mtgOripaSave', data, 30000, true)
+    .then((r) => { last = data; STATE.at = r?.at || Date.now(); STATE.sent++; })
+    .catch(() => { STATE.fail++; timer = setTimeout(flush, 15000); }) // つながらない ときは あとで もう いちど
+    .finally(() => { sending = false; if (again) { again = false; flush(); } });
+}
+const later = () => { if (on && !quiet) { clearTimeout(timer); timer = setTimeout(flush, 2500); } };
+
+// ひらいた とき（画面を 出す まえ）に よぶ。→ STATE
+export async function oripaSync() {
+  if (!gasRun()) return STATE;
+  const local = packOripa(), hasLocal = !!localStorage.getItem(MAIN), first = !localStorage.getItem(SEEN);
+  let r;
+  try { r = await call('mtgOripaLoad', undefined, 20000, true); } catch {
+    STATE.mode = 'offline'; return STATE; // サーバーに つながらない：この 端末の セーブで あそぶ（サーバーへは おくらない。つぎに ひらいた とき サーバーの セーブが つかわれる）
+  }
+  // サーバーに セーブが ある：サーバーの セーブで あそぶ。この 端末で はじめて GAS 版を ひらいて、ちがう セーブが あった ときは「とりこまなかった」と しらせる
+  if (r && r.data) { const differ = first && hasLocal && JSON.parse(r.data)[MAIN] !== localStorage.getItem(MAIN); unpackOripa(r.data); last = r.data; STATE.mode = differ ? 'kept' : 'server'; STATE.at = r.at; }
+  else if (hasLocal) {
+    // はじめての GAS 版：端末の セーブを 1回 だけ とりこむ。そのあいだに ほかで セーブが できて いたら とりこまない
+    try {
+      const x = await call('mtgOripaImport', local, 30000, true);
+      if (x && x.imported) { last = local; STATE.mode = 'imported'; STATE.at = x.at; }
+      else if (x && x.data) { unpackOripa(x.data); last = x.data; STATE.mode = 'kept'; STATE.at = x.at; }
+    } catch { STATE.mode = 'offline'; return STATE; }
+  } else STATE.mode = 'new';
+  on = true;
+  localStorage.setItem(SEEN, '1');
+  // セーブが かわったら おくる：localStorage の 書きこみを 見はる（oripa-on.js の キーの つけかえの あと）
+  const P = Storage.prototype, set = P.setItem, del = P.removeItem;
+  P.setItem = function (k, v) { const x = set.call(this, k, v); if (this === localStorage) later(); return x; };
+  P.removeItem = function (k) { const x = del.call(this, k); if (this === localStorage) later(); return x; };
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flush(); });
+  window.addEventListener('pagehide', flush);
+  return STATE;
+}
+// いまの セーブで おわらせる（テスト・「はじめから やりなおす」の あとなど）
+export const oripaFlush = flush;
+
+// ひらいた あとに 出す おしらせ（とりこんだ か どうか）。sheet は view.js の もの
+export function syncNote(sheet) {
+  let s = null;
+  try { s = JSON.parse(localStorage.getItem(MAIN) || 'null'); } catch { /* */ }
+  const what = s ? `コイン ${s.pts ?? 0}・カード ${Object.values(s.cards || {}).reduce((t, n) => t + n, 0)}まい` : '';
+  if (STATE.mode === 'imported') return sheet(`<p>この たんまつの セーブを サーバーに とりこんだよ。</p><p class="zk-note">${what}。これからは サーバーに のこるので、たんまつを かえても つづきから あそべるよ。</p>`, [{ label: 'わかった', value: 1, kind: 'primary' }], { title: 'セーブを とりこんだ', dismiss: false });
+  if (STATE.mode === 'kept') return sheet(`<p>サーバーに もう セーブが あったので、この たんまつの セーブは とりこまずに、サーバーの セーブで あそぶよ。</p><p class="zk-note">${what}</p>`, [{ label: 'わかった', value: 1, kind: 'primary' }], { title: 'サーバーの セーブ', dismiss: false });
+  if (STATE.mode === 'offline') return sheet('<p>サーバーに つながらなかったので、いまは この たんまつの セーブで あそぶよ。</p><p class="zk-note">つながる ときに ひらきなおすと、サーバーの セーブで あそべるよ。</p>', [{ label: 'わかった', value: 1, kind: 'primary' }], { title: 'サーバーに つながらない', dismiss: false });
+  return null;
+}

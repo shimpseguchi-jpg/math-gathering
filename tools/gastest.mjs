@@ -227,5 +227,49 @@ throws(() => G.mtgAdminUpdate(), '子どもは 最新に できない');
   m.G.mtgAdminUpdate();
   ok(m.G.doGet().content.includes('pack-js'), 'mtgAdminUpdate の あとは とって きた ゲームを 出す（おなじ 版でも）'); }
 
+// ---- さんすうオリパ（?app=oripa。2026-12-01 第18弾）：おなじ デプロイで くばる・セーブは「ひきつぎ」シートの べつの 行 ----
+{ const m = makeGas('taro@school.ed.jp'), O = m.G, oRows = () => (m.book.sheets['ひきつぎ']?.sh.cells || []).slice(1).filter((r) => r && r.some((x) => x !== ''));
+  ok(O.doGet({ parameter: { app: 'oripa' } }).content === 'FILE:oripa' && O.doGet({ parameter: {} }).content === 'FILE:index' && O.doGet().content === 'FILE:index', 'オリパ：?app=oripa で oripa.html、ふだんは 本編の index.html');
+  ok(O.mtgOripaLoad() === null, 'オリパ：はじめは サーバーに セーブが ない');
+  const dev = JSON.stringify({ 'motg-sansu-oripa-v1': JSON.stringify({ pts: 777, gp: 3, cards: { W10: 2 }, learn: { kaki: { ok: 4, clear: 0 } }, tcg: 1 }), 'motg-sansu-oripa:mtg-sound-v1': '1' });
+  const im = O.mtgOripaImport(dev);
+  ok(im.imported === true && im.size === dev.length && O.mtgOripaLoad().data === dev, 'オリパ：はじめて ひらいた 端末の セーブを とりこむ');
+  const other = JSON.stringify({ 'motg-sansu-oripa-v1': JSON.stringify({ pts: 5 }) });
+  const im2 = O.mtgOripaImport(other);
+  ok(im2.imported === false && im2.data === dev && O.mtgOripaLoad().data === dev, 'オリパ：サーバーに もう セーブが ある ときは とりこまない（上書き しない。サーバーの セーブを かえす）');
+  const later = JSON.stringify({ 'motg-sansu-oripa-v1': JSON.stringify({ pts: 990, gp: 6, cards: { W10: 3, G01: 1 } }) });
+  O.mtgOripaSave(later);
+  ok(O.mtgOripaLoad().data === later && oRows().length === 1, 'オリパ：あずけなおすと 上書き（1人 1行）');
+  const big = JSON.stringify({ 'motg-sansu-oripa-v1': 'y'.repeat(130000) });
+  O.mtgOripaSave(big); ok(O.mtgOripaLoad().data === big, 'オリパ：大きな セーブも わけて のこす'); O.mtgOripaSave(later);
+  ok(O.mtgSaveDownload() === null, 'オリパの セーブは 本編の ひきつぎとは べつ（本編の もどすには 出ない）');
+  O.mtgSaveUpload('{"mtg-adventure-v1":"x"}');
+  ok(O.mtgOripaLoad().data === later && O.mtgSaveDownload().data === '{"mtg-adventure-v1":"x"}' && oRows().length === 2, '本編の ひきつぎを あずけても オリパの セーブは かわらない');
+  ok(!JSON.stringify(m.book.sheets['ひきつぎ'].sh.cells).includes('taro'), 'オリパ：シートに メールアドレスが ない');
+  m.setUser('hanako@school.ed.jp');
+  ok(O.mtgOripaLoad() === null, 'オリパ：ほかの 人の セーブは 見えない');
+  throws(() => O.mtgOripaSave('こわれた'), 'オリパ：こわれた セーブは うけとらない');
+  m.setUser('');
+  throws(() => O.mtgOripaLoad(), 'オリパ：ログイン していないと つかえない');
+  // ゲームを 最新に する：oripa.html も とる（あたらしい 版なら シートから 出す）
+  m.setUser(OWNER);
+  const bumpO = (n, t) => (n === 'oripa.html' ? t.replace(/<!--oripa-built:(\d+)/, (_, b) => `<!--oripa-built:${+b + 1000}`) : n === 'index.html' ? t.replace(/<!--mtg-built:(\d+)/, (_, b) => `<!--mtg-built:${+b + 1000}`) : t);
+  m.setWeb(bumpO);
+  const inf = O.mtgAdminUpdate();
+  const oh = O.doGet({ parameter: { app: 'oripa' } }).content;
+  ok(inf.oripa.from === 'github' && m.fetched.some((u) => u.endsWith('/gas/oripa.html')) && oh.includes('<!--oripa-built:') && oh.includes('pack-js') && oh.length > 2000000, `最新に する：oripa.html も とって シートから 出す（${oh.length}字）`);
+  ok(O.doGet().content.includes('<!--mtg-built:') && !O.doGet().content.includes('oripa-built'), '最新に しても 本編は 本編の まま');
+  for (const k of Object.keys(m.cache)) if (k.startsWith('oripa:')) delete m.cache[k];
+  ok(O.doGet({ parameter: { app: 'oripa' } }).content === oh, 'オリパ：キャッシュが きえても シートから おなじ もの');
+  m.setWeb((n, t) => (n === 'oripa.html' ? null : bumpO(n, t)));
+  const inf2 = O.mtgAdminUpdate();
+  ok(inf2.from === 'github' && inf2.oripa.from === 'file' && O.doGet({ parameter: { app: 'oripa' } }).content === 'FILE:oripa', 'oripa.html の ない ブランチ：本編だけ 最新に して、オリパは 上げた ファイル');
+  m.setWeb((n, t) => (n === 'oripa.html' ? t.replace(/server:\w+/, 'server:zzzz') : bumpO(n, t)));
+  throws(() => O.mtgAdminUpdate(), 'オリパの サーバーの 版が あわない ときは 最新に しない'); }
+{ const m = makeGas(OWNER); m.setNoFile(true);
+  ok(/mtgAdminUpdate/.test(m.G.doGet({ parameter: { app: 'oripa' } }).content), 'oripa.html が ない ときは あんないを 出す');
+  m.G.mtgAdminUpdate();
+  ok(m.G.doGet({ parameter: { app: 'oripa' } }).content.includes('oripa-built'), 'mtgAdminUpdate の あとは とって きた オリパを 出す'); }
+
 console.log(bad ? `\n${bad}こ NG` : '\nぜんぶ OK');
 process.exit(bad ? 1 : 0);

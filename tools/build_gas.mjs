@@ -55,6 +55,27 @@ if (!html.includes('<!--mtg-built:')) throw new Error('版の しるしが な�
 if (html.includes('src="js/') || html.includes('href="css/')) throw new Error('のこった ファイル よみこみが ある');
 writeFileSync(join(OUT, 'index.html'), html);
 
+// さんすうオリパ（合体版。2026-12-01）：おなじ GAS の プロジェクトで くばる（URL の おしりに ?app=oripa）。docs/SANSU_ORIPA.md 18章
+//   sansu-oripa.html（build_oripa.mjs）を もとに、本編と おなじ ように CSS と JS を base64 に して LOADER で うごかす
+execFileSync('node', ['tools/build_oripa.mjs'], { cwd: ROOT, stdio: 'ignore' });
+const ORIPA_SRC = readFileSync(join(ROOT, 'sansu-oripa.html'), 'utf8');
+const oripaHtml = (() => {
+  const bodyAt = ORIPA_SRC.indexOf('<div id="sheet" hidden></div>'), sAt = ORIPA_SRC.indexOf('<script>', bodyAt), sEnd = ORIPA_SRC.lastIndexOf('</script>');
+  if (bodyAt < 0 || sAt < 0 || sEnd < sAt) throw new Error('sansu-oripa.html の かたちが ちがう');
+  const ojs = ORIPA_SRC.slice(sAt + '<script>'.length, sEnd);
+  const head = ORIPA_SRC.slice(0, bodyAt), styles = [...head.matchAll(/<style>([\s\S]*?)<\/style>/g)];
+  if (styles.length < 3) throw new Error('sansu-oripa.html の CSS が ない');
+  const ocss = styles.slice(1).map((m) => m[1]).join('\n'); // 1つめ（よみこみちゅうの しるし）は そのまま
+  let h = ORIPA_SRC.slice(0, sAt) + `<div id="pack-css" hidden>\n${b64(ocss)}</div>\n<div id="pack-js" hidden>\n${b64(ojs)}</div>\n<script>\n${LOADER}</script>` + ORIPA_SRC.slice(sEnd + '</script>'.length);
+  for (const m of styles.slice(1)) h = h.replace(m[0], '');
+  h = h.replace(/ *<meta name="viewport"[^>]*>\n?/, '') // GAS では Code.gs の addMetaTag で つける
+    .replace('<head>', '<head>\n<base target="_top">')
+    .replace(/^(<!doctype html>\n)/i, `$1<!--oripa-built:${BUILT} server:${SERVER}-->\n`);
+  if (!h.includes('<!--oripa-built:') || /<style>[^<]{20000}/.test(h)) throw new Error('oripa.html の 版の しるし／CSS が おかしい');
+  return h;
+})();
+writeFileSync(join(OUT, 'oripa.html'), oripaHtml);
+
 // Code.gs：サーバーが デッキを チェック できるように、カードの 点数と 色を 書きこむ
 const { BY_ID, SETS } = await import(join(ROOT, 'js/data/cards.js'));
 const PTS = { C: 1, U: 2, R: 3, L: 4, B: 0 };
@@ -66,7 +87,7 @@ const sets = { // 弾：先生が せってい シートで えらべる もの
   released: SETS.filter((x) => x.released).map((x) => x.id),
 };
 const code = TEMPLATE.replace('/*CARDS*/{}', JSON.stringify(cards))
-  .replace('/*BUILT*/0', String(BUILT)).replace("/*SERVER*/''", `'${SERVER}'`)
+  .replace('/*BUILT*/0', String(BUILT)).replace("/*SERVER*/''", `'${SERVER}'`).replace('/*ORIPA_BUILT*/0', String(BUILT))
   .replace(/\/\*SETS\*\/\{[^}]*\}/, JSON.stringify(sets));
 writeFileSync(join(OUT, 'Code.gs'), code);
 // 「ゲームを 最新に する」で サーバーが とる カードの 一覧（新しい カードを サーバーの デッキ チェックが しって いるように）
@@ -75,4 +96,4 @@ writeFileSync(join(OUT, 'appsscript.json'), JSON.stringify({
   timeZone: 'Asia/Tokyo', exceptionLogging: 'STACKDRIVER', runtimeVersion: 'V8',
   webapp: { executeAs: 'USER_DEPLOYING', access: 'DOMAIN' }, // 学内（ドメイン内）だけ。ひらいた 人の 学校アカウントが わかる
 }, null, 2) + '\n');
-console.log(`gas/ に できた：index.html ${(Buffer.byteLength(html) / 1024).toFixed(0)}KB、Code.gs（カード ${Object.keys(cards).length}種）`);
+console.log(`gas/ に できた：index.html ${(Buffer.byteLength(html) / 1024).toFixed(0)}KB、oripa.html ${(Buffer.byteLength(oripaHtml) / 1024).toFixed(0)}KB、Code.gs（カード ${Object.keys(cards).length}種）`);
