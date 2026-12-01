@@ -6,13 +6,15 @@ import { UNITS, UNIT_NAME, newQ, mult, cnt, opCh, SF_COMBO, LEARN_COIN, LEARN_GP
 import { gxConfettiHTML } from './gacha.js';
 import { sfx, beep } from './sfx.js';
 import { esc } from './view.js';
+import { kakiStart } from './kakikae.js';
 
 // がくしゅうの セーブ（パック＆バトルの セーブの learn）：
 // { units：{ たんげん: { ok：せいかいした 数（あわせて）, clear：初クリアの ごほうびを もらった, tri：3つの かずの 初かいほうの ごほうびを もらった } },
 //   combo：いまの れんぞく せいかい, best：れんぞくの さいこう, sf：スーパーフィーバー 初とつにゅうの ごほうび, s20：20もん れんぞくの ごほうび }
 // だんの ある たんげん（たしざん・ひきざん・まぜまぜ・かけざん）は ほかに dan：いまの だん（1〜）, up：その だんで れんぞく せいかい, dn：れんぞく まちがい
 const unit0 = (id) => (DAN[id] ? { ok: 0, clear: 0, tri: 0, dan: 1, up: 0, dn: 0, top: 0 } : { ok: 0, clear: 0, tri: 0 }); // top：さいごの だんに じどうで とどいた（ごうかな えんしゅつは 1回 だけ）
-export const freshLearn = () => ({ units: Object.fromEntries(UNITS.map((u) => [u.id, unit0(u.id)])), combo: 0, best: 0, sf: 0, s20: 0 });
+// kaki：かきかえ（第16弾。けいさんの たんげん UNITS とは べつ。だんは ない）{ ok：合格した 数, clear：初クリアの ごほうびを もらった }
+export const freshLearn = () => ({ units: Object.fromEntries(UNITS.map((u) => [u.id, unit0(u.id)])), kaki: { ok: 0, clear: 0 }, combo: 0, best: 0, sf: 0, s20: 0 });
 export function fixLearn(v) {
   const f = freshLearn(), n = (x) => Math.max(0, Math.min(999999, Math.floor(+x || 0)));
   if (!v || typeof v !== 'object') return f;
@@ -22,7 +24,7 @@ export function fixLearn(v) {
     // だん：まえの セーブには ない → 1だんから（ほかの データは かえない）
     if (DAN[u.id]) Object.assign(f.units[u.id], { dan: Math.max(1, Math.min(DAN_MAX[u.id], n(x.dan) || 1)), up: Math.min(DAN_UP, n(x.up)), dn: Math.min(DAN_DOWN, n(x.dn)), top: x.top ? 1 : 0 });
   }
-  return { ...f, combo: Math.min(9999, n(v.combo)), best: Math.min(9999, n(v.best)), sf: v.sf ? 1 : 0, s20: v.s20 ? 1 : 0 };
+  return { ...f, kaki: { ok: n(v.kaki?.ok), clear: v.kaki?.clear ? 1 : 0 }, combo: Math.min(9999, n(v.combo)), best: Math.min(9999, n(v.best)), sf: v.sf ? 1 : 0, s20: v.s20 ? 1 : 0 };
 }
 
 let O = null; // { app, get：セーブ, save, back, unitOpen(id), unitCost(id), goGrow, name, lockText(id)：ロックの ことば（なければ ふつうの） }
@@ -107,7 +109,7 @@ export function learnMenu(o) {
       <li><span>れんぞく せいかい</span><b>${l.combo}</b><small>もん（さいこう ${l.best}）</small></li>
     </ul>
     <p class="pb-guide">${l.combo >= 5 ? `フィーバー中！ コイン ${l.combo >= 10 ? 3 : 2}ばい。まちがえなければ つづくよ。` : 'たんげんを えらんで けいさん しよう。だんが 上がるほど 1もんの コインが ふえるよ。5もん れんぞくで フィーバー（コイン 2ばい）、10もんで 3ばい！'}</p>
-    <ol class="pb-steps">${UNITS.map(row).join('')}</ol>
+    <ol class="pb-steps">${UNITS.map(row).join('')}${kakiRow(UNITS.length)}</ol>
     <button type="button" class="btn ghost" data-back="1">ホームへ</button>
   </main>`;
   app().onclick = (e) => {
@@ -117,7 +119,20 @@ export function learnMenu(o) {
     if (b.dataset.locked) return O.goGrow();
     if (b.dataset.dpick) { sfx.tap(); return danPick(b.dataset.dpick); }
     if (b.dataset.unit) { sfx.tap(); return start(b.dataset.unit); }
+    if (b.dataset.kaki) { sfx.tap(); return kaki(); }
   };
+}
+// ---- かきかえ（第16弾）：ひらがなを 見て、おもいだして カタカナ・漢字を 手書きで かく。はじめから えらべる（せいちょうで ひらかない）・だん なし ----
+// コイン・れんぞく・フィーバーの ばいりつ・初クリア（10もん）の せいちょうポイントは ほかの たんげんと おなじ。画面は ui/kakikae.js
+function kakiRow(i) {
+  const x = L().kaki || { ok: 0, clear: 0 };
+  return `<li class="lq-row"><button type="button" class="st-ep lq-unit open kk-unit" data-kaki="1"><b><i class="pb-num">${i + 1}</i><i class="lq-mark">ア</i></b>
+      <span><i class="st-title">かきかえ</i><small>ひらがなを カタカナ・かんじに かきかえる（てがき）・ごうかく ${x.ok}もん${x.clear ? '（クリア）' : ''}</small></span>
+      <em>はじめる</em></button></li>`;
+}
+function kaki() {
+  st = { mode: 'kaki', hell: false, combo: L().combo }; Q = null;
+  kakiStart({ app, get: () => S(), save: () => O.save(), back: () => learnMenu(), gp, pop, cheer });
 }
 // だんを えらぶ（じぶんで えらんだ だんが いまの だんに なる）
 function danPick(u) {

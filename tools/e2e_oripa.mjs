@@ -321,6 +321,63 @@ check('①c がくしゅうモード（TCGモードが ひらく まえ）から
 await go('learn');
 await shot('02_learn_menu');
 check('② たんげんは 5つ（かけざんが ふえた）。はじめは たしざん・ひきざん だけ えらべる（まぜまぜ 3・ぶんしょうもんだい 5・かけざん 5 は ロック）', (await page.locator('[data-unit]').evaluateAll((xs) => xs.map((x) => `${x.dataset.unit}${x.dataset.locked ? '×' : ''}`).join())) === 'add,sub,mix×,word×,mul×' && ['mix', 'word', 'mul'].every(async () => true) && /まだ ひらいて いない/.test(await text('[data-unit=mix]')) && /まだ ひらいて いない/.test(await text('[data-unit=word]')) && /まだ ひらいて いない/.test(await text('[data-unit=mul]')));
+// ---- ②k かきかえ（第16弾）：ひらがなを 見て、おもいだして カタカナ・漢字を 手書きで かく ----
+{
+  const kk = () => page.evaluate(() => window.__oripaTest.kaki());
+  const kst = await state(), save0 = { pts: kst.pts, gp: kst.gp, combo: kst.learn.combo, best: kst.learn.best, s20: kst.learn.s20 };
+  const rowT = await text('[data-kaki]');
+  check('②k かきかえ：がくしゅうの たんげんの さいご（6つめ）に「かきかえ」。はじめから えらべる（ロック なし・だん なし・せいちょうで ひらかない）', await page.locator('[data-kaki]').count() === 1 && !(await page.locator('[data-kaki][data-locked]').count()) && /かきかえ/.test(rowT) && !/だん/.test(rowT) && /はじめる/.test(rowT) && (await page.locator('.pb-steps > li').count()) === 6, rowT);
+  await page.click('[data-kaki]'); await page.locator('main.kk').waitFor(); await shot('02k_kaki');
+  // 2しゅるいの もんだい（「わからない」で どんどん すすめて しらべる）
+  const seen = {};
+  for (let i = 0; i < 40 && Object.keys(seen).length < 2; i++) {
+    const q = await kk(); seen[q.form] ||= { ...q, pads: await page.locator('canvas.kk-pad').count(), prompt: await text('#kk-prompt') };
+    await page.click('[data-skip]'); await page.locator('[data-next]').waitFor(); await page.click('[data-next]');
+  }
+  const ka = seen.kata, kj = seen.kanji;
+  check('②k 2しゅるいの もんだいが 出る：① ひらがなの ことば → カタカナ（もじの 数だけ マス）② みじかい 文の 中の「ひらがな」の ことば → かんじ（1マス）', !!ka && !!kj && /^[ぁ-んー]+$/.test(ka.prompt) && /^[ァ-ヶー]+$/.test(ka.cells) && ka.pads === [...ka.cells].length && /「[ぁ-ん]+」/.test(kj.prompt) && /^[一-龯]$/.test(kj.cells) && kj.pads === 1, JSON.stringify({ ka: ka && [ka.prompt, ka.cells, ka.pads], kj: kj && [kj.prompt, kj.cells, kj.pads] }));
+  // マス：お手本の 線は 出さない（かく まえの マスに あかい 線が ない）。指で かくと 画が ふえる・「けす」で きえる
+  const red = () => page.evaluate(() => [...document.querySelectorAll('canvas.kk-pad')].reduce((t, c) => { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 16) if (d[i] > 220 && d[i + 1] < 170 && d[i + 1] > 100 && d[i + 2] < 150) n++; return t + n; }, 0));
+  const red0 = await red();
+  const bx = await page.locator('canvas.kk-pad').first().boundingBox();
+  await page.mouse.move(bx.x + bx.width * 0.2, bx.y + bx.height * 0.3); await page.mouse.down();
+  for (let k = 1; k <= 8; k++) await page.mouse.move(bx.x + bx.width * (0.2 + k * 0.07), bx.y + bx.height * 0.3);
+  await page.mouse.up(); await page.waitForTimeout(100);
+  const drawn = (await kk()).pads[0];
+  await page.locator('[data-clear="0"]').click(); const cleared = (await kk()).pads[0];
+  check('②k マスは うすい 十字 だけ（お手本の 線・かきはじめの しるしは 出ない）。ゆびで かくと 画が かける・「けす」で きえる', red0 === 0 && drawn === 1 && cleared === 0, JSON.stringify({ red0, drawn, cleared }));
+  // 不合格：ちがう 形 → その場で「おしい」。しからない ことば・こたえ・お手本（あかい うすい 字）を 見せる。コインは ふえない・れんぞくは 0
+  let q = await kk(); const p0 = (await state()).pts;
+  await page.evaluate(() => { const T = window.__oripaTest, q = T.kaki(); [...q.cells].forEach((c, i) => T.kakiWrite(i, [[[10, 10], [90, 90]]])); });
+  await page.click('[data-done]'); await page.waitForTimeout(250);
+  const f = { q: await kk(), fb: await text('#kk-fb'), red: await red(), pts: (await state()).pts }; await shot('02k_kaki_fail');
+  check('②k 不合格：その場で「おしい！」・「こたえ：〇〇」と 正しい 字の お手本（あかい うすい 字）を 見せる。しからない。コインは ふえない', f.q.result === 'fail' && f.fb.includes(`こたえ：${q.cells}`) && /おしい/.test(f.fb) && !/ざんねん|ちがう|だめ|ばつ/.test(f.fb) && f.red > 0 && f.pts === p0 && f.q.combo === 0, JSON.stringify({ r: f.q.result, fb: f.fb, red: f.red }));
+  await page.click('[data-next]');
+  // 合格：お手本どおりに かく（テスト用の 書きこみ）→ 10コイン・合格の 数が ふえる
+  const pass = async () => { const pts = (await state()).pts; await page.evaluate(() => { const T = window.__oripaTest, q = T.kaki(); [...q.cells].forEach((c, i) => T.kakiWrite(i, T.kakiModel(c))); }); await page.click('[data-done]'); await page.waitForTimeout(250); const r = { q: await kk(), fb: await text('#kk-fb'), d: (await state()).pts - pts, st: await state() }; await page.click('[data-next]'); await page.waitForTimeout(150); return r; };
+  const ok1 = await pass();
+  check('②k 合格：その場で「できた！」・10コイン ふえる・合格の 数（kaki.ok）が ふえる・れんぞく ＋1', ok1.q.result === 'pass' && /できた/.test(ok1.fb) && ok1.d === 10 && ok1.st.learn.kaki.ok === 1 && ok1.q.combo === 1, JSON.stringify({ r: ok1.q.result, d: ok1.d, ok: ok1.st.learn.kaki.ok }));
+  // れんぞく・フィーバーの ばいりつは ほかの たんげんと おなじ（5れんぞくから 2ばい）
+  const ds = []; for (let i = 0; i < 4; i++) ds.push((await pass()).d);
+  // 初クリア（合格 10もん）：せいちょうポイント ＋3（1回 だけ）
+  await page.evaluate((k) => { const v = JSON.parse(localStorage.getItem(k)); v.learn.kaki.ok = 9; localStorage.setItem(k, JSON.stringify(v)); }, KEY);
+  await page.click('[data-menu]'); await page.reload(); await page.locator('.oripa-doors').waitFor(); await go('learn'); await page.click('[data-kaki]'); await page.locator('main.kk').waitFor();
+  const g0 = (await state()).gp, c10 = await pass(), c11 = await pass();
+  check('②k れんぞく・フィーバー：2〜4れんぞくは 10コイン、5れんぞくで 2ばい（20コイン）。初クリア（合格 10もん）で せいちょうポイント ＋3（1回 だけ）', ds.join() === '10,10,10,20' && c10.st.gp === g0 + 3 && c10.st.learn.kaki.clear === 1 && c11.st.gp === g0 + 3, JSON.stringify({ ds, gp: [g0, c10.st.gp, c11.st.gp] }));
+  // 「ひょう」：カタカナの もんだいは 五十音（ひらがな・カタカナ）、かんじの もんだいは 1年の かんじ 80字
+  const hy = {};
+  for (let i = 0; i < 40 && Object.keys(hy).length < 2; i++) {
+    const qq = await kk();
+    if (!hy[qq.form]) { await page.click('[data-hyo]'); await page.waitForTimeout(200); hy[qq.form] = { t: await sheetTitle(), kana: await page.locator('#kk-hykana > span:not(.gap)').count(), kanji: await page.locator('#kk-hykanji > span').count() }; await sheetClick('とじる'); }
+    await page.click('[data-skip]'); await page.click('[data-next]');
+  }
+  check('②k「ひょう」：カタカナの もんだいでは 五十音の ひょう（ひらがな・カタカナ 46）、かんじの もんだいでは 1ねんせいの かんじ（80字）。見るだけ', hy.kata?.kana === 46 && /ひょう/.test(hy.kata.t) && hy.kanji?.kanji === 80 && /かんじ/.test(hy.kanji.t), JSON.stringify(hy));
+  await page.click('[data-menu]'); await page.locator('.lq-menu').waitFor();
+  check('②k メニューに 合格の 数と クリアが 出る', /ごうかく 11もん（クリア）/.test(await text('[data-kaki]')), await text('[data-kaki]'));
+  // テストで ふえた コイン・せいちょうポイント・れんぞくを もとに もどす（あとの テストの けいさんを かえない）
+  await page.evaluate(([k, o]) => { const v = JSON.parse(localStorage.getItem(k)); Object.assign(v, { pts: o.pts, gp: o.gp }); Object.assign(v.learn, { combo: o.combo, best: o.best, s20: o.s20 }); localStorage.setItem(k, JSON.stringify(v)); }, [KEY, save0]);
+  await page.reload(); await page.locator('.oripa-doors').waitFor(); await go('learn');
+}
 await grab('がくしゅうメニュー');
 check('② だんの ひょうじ：ひらいて いる たんげんに「1だん」と「だんを えらぶ」が ある（ロックの たんげんには ない）', /1だん/.test(await text('[data-unit=add]')) && (await page.locator('[data-dpick]').evaluateAll((xs) => xs.map((x) => x.dataset.dpick).join())) === 'add,sub' && /1けた＋1けた（くりあがり）/.test(await text('[data-unit=add]')));
 await page.click('[data-unit=mix]');

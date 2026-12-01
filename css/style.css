@@ -2539,3 +2539,28 @@ main.eb { max-width: 980px; margin-inline: auto; }
 .fcard.plain .fc-plain { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 12px 10px; font-weight: 800; }
 .fcard.plain .fc-color { font-size: 15px; }
 .fcard.plain .fc-pt { font-size: 22px; }
+/* ---- かきかえ（がくしゅう。第16弾）：マスと うすい 十字 だけ ---- */
+main.kk .kk-board { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+main.kk .kk-sub { margin: 0; font-size: 17px; font-weight: 700; text-align: center; }
+main.kk .kk-big { font-size: clamp(34px, 9vw, 60px); font-weight: 900; letter-spacing: 0.08em; text-align: center; line-height: 1.25; }
+main.kk .kk-big.s { font-size: clamp(24px, 6.5vw, 40px); letter-spacing: 0.04em; }
+main.kk .kk-big em { font-style: normal; color: #e5383b; background: #fff3c4; border-radius: 10px; padding: 0 6px; }
+main.kk .kk-pads { display: flex; flex-wrap: nowrap; justify-content: center; gap: 8px; width: 100%; }
+main.kk .kk-padw { display: flex; flex-direction: column; align-items: center; gap: 4px; width: min(130px, calc((100% - (var(--n) - 1) * 8px) / var(--n))); }
+main.kk .kk-padw.one { width: min(68vw, 280px); }
+main.kk .kk-pad { width: 100%; aspect-ratio: 1; border-radius: 10px; touch-action: none; display: block; background: #fffdf6; box-shadow: 0 3px 10px rgba(90, 70, 160, 0.18); }
+main.kk .kk-padw.okc .kk-pad { box-shadow: 0 0 0 3px #52b788; }
+main.kk .kk-padw.ngc .kk-pad { box-shadow: 0 0 0 3px #f4a261; }
+main.kk .kk-clear { width: 100%; min-height: 34px; padding: 2px; font-size: 13px; }
+main.kk .kk-ans { font-size: 26px; font-weight: 900; }
+main.kk .kk-fb { width: 100%; padding: 10px 14px; border-radius: 14px; background: #fff3e0; color: #5a3d00; font-weight: 700; text-align: center; display: flex; flex-direction: column; gap: 4px; }
+main.kk .kk-fb.good { background: #e3f6ea; color: #1b5e3a; font-size: 20px; display: block; }
+main.kk .kk-side { display: flex; flex-direction: column; gap: 10px; }
+main.kk .kk-side .btn { min-height: 56px; font-size: 20px; }
+.kk-sheet .kk-hy { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
+.kk-sheet .kk-hy span, .kk-sheet .kk-hyk span { display: flex; flex-direction: column; align-items: center; padding: 4px 0; border-radius: 8px; background: #f4f0ff; font-size: 20px; font-weight: 800; }
+.kk-sheet .kk-hy span small, .kk-sheet .kk-hyk span small { font-size: 15px; color: #6a3fd6; }
+.kk-sheet .kk-hy .gap { background: none; }
+.kk-sheet .kk-hyk { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; }
+.kk-sheet .kk-hyk span small { font-size: 10px; }
+.kk-sheet .kk-hyh { margin: 10px 0 4px; }

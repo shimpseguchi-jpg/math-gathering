@@ -1,0 +1,146 @@
+// がくしゅうの「かきかえ」（2026-12-01 第16弾）：ひらがなを 見て、おもいだして カタカナ・漢字を 手書きで かく
+// もとは ユーザーの アプリ「かきとり」（kakitori-app-v22.html）の かきかえ モード。判定は engine/kakikae.js、ことばと 字形は data/kakikae.js
+// かきかえの やくそく：お手本の 線・かきはじめ／かきおわりの しるしは 出さない。マスと うすい 十字 だけ（おもいだして かく）
+// 1. ひらがな語 → カタカナ：ことばの もじの 数だけ マス。2. ひらがな語 → 漢字：みじかい 文の 中で、その ことばだけ ひらがな → 漢字で かく
+// 判定は その場で。合格で 10コイン（れんぞく・フィーバーの ばいりつは ほかの たんげんと おなじ）。不合格は しからない ことばで、正しい 字の お手本を 見せる
+// 「ひょう」：五十音の ひょう（漢字の もんだいでは 1年の 漢字）。見るだけ（ひらいた 回数などは きろく しない）
+import { KK_KATA_WORDS, KK_KANJI_WORDS, KK_KANJI } from '../data/kakikae.js';
+import { judgeCell, cellModel, kataToHira, hiraToKata } from '../engine/kakikae.js';
+import { mult, LEARN_COIN, LEARN_GP, CLEAR_OK } from '../data/learn.js';
+import { esc, sheet, toast } from './view.js';
+import { sfx } from './sfx.js';
+
+let C = null, Q = null, recent = [], lastForm = '';
+const S = () => C.get(), L = () => S().learn;
+const app = () => C.app();
+const K = () => { const l = L(); l.kaki ||= { ok: 0, clear: 0 }; return l.kaki; };
+
+// ctx：{ app, get, save, back（がくしゅうの メニューへ）, gp(n, why), pop(html, cls, ms), cheer(combo) }
+export function kakiStart(ctx) { C = ctx; Q = null; next(); render(); }
+
+const pickFresh = (list, key) => { const a = list.filter((x) => !recent.includes(key(x))); const x = a[Math.floor(Math.random() * a.length)] || list[0]; recent = [...recent.slice(-11), key(x)]; return x; };
+function next() {
+  // 2しゅるいを まぜる（おなじ しゅるいが 3かい つづかない ていど）
+  const form = lastForm && Math.random() < 0.35 ? lastForm : lastForm === 'kata' ? 'kanji' : lastForm === 'kanji' ? 'kata' : Math.random() < 0.5 ? 'kata' : 'kanji';
+  lastForm = form;
+  if (form === 'kata') { const w = pickFresh(KK_KATA_WORDS, (x) => x); Q = { form, word: w, prompt: kataToHira(w), cells: [...w] }; }
+  else { const it = pickFresh(KK_KANJI_WORDS, (x) => `${x.c}:${x.pre}${x.yomi}${x.post}`); Q = { form, item: it, cells: [it.c] }; }
+  Q.pads = Q.cells.map(() => []); Q.done = false; Q.result = ''; Q.ok = [];
+}
+
+// ---- 画面 ----
+function render() {
+  const c = L().combo, m = mult({}, c + 1);
+  const cb = c >= 2 ? `<span class="lq-combo ${c >= 10 ? 'c10' : c >= 5 ? 'c5' : ''}" id="lq-combo">${c >= 5 ? `フィーバー×${c >= 10 ? 3 : 2}　` : ''}${c}れんぞく！</span>` : '<span class="lq-combo" id="lq-combo"></span>';
+  const one = Q.cells.length === 1;
+  const prompt = Q.form === 'kata'
+    ? `<p class="kk-sub">この ことばを、<b>カタカナ</b>で かこう（1マスに 1もじ）。</p><div class="kk-big" id="kk-prompt">${esc(Q.prompt)}</div>`
+    : `<p class="kk-sub">「　」の ことばを、<b>かんじ</b>で かこう。</p><div class="kk-big s" id="kk-prompt">${esc(Q.item.pre)}<em>「${esc(Q.item.yomi)}」</em>${esc(Q.item.post)}</div>`;
+  const pads = Q.cells.map((ch, i) => `<div class="kk-padw ${one ? 'one' : ''} ${Q.done ? (Q.ok[i] ? 'okc' : 'ngc') : ''}"><canvas class="kk-pad" data-i="${i}"></canvas>${Q.done ? `<div class="kk-ans">${esc(ch)}</div>` : `<button type="button" class="btn kk-clear" data-clear="${i}">けす</button>`}</div>`).join('');
+  const fb = !Q.done ? '' : Q.result === 'pass'
+    ? `<div class="kk-fb good" id="kk-fb" data-res="pass"><b>できた！</b> おもいだして かけたね。</div>`
+    : `<div class="kk-fb" id="kk-fb" data-res="${Q.result}"><b>こたえ：${esc(Q.cells.join(''))}</b><span>${Q.result === 'skip' ? 'だいじょうぶ。' : 'おしい！ '}あかい うすい 字が お手本だよ。つぎも ちょうせん しよう</span></div>`;
+  app().innerHTML = `<main class="zukan construct pb lq pop kk ${c >= 10 ? 'fv10' : c >= 5 ? 'fv' : ''}" data-unit="kaki" data-form="${Q.form}">
+    <div class="lq-top"><button type="button" class="btn ghost" data-menu="1">◀ もどる</button><h2>かきかえ <i class="lq-dan-chip kk-kind">${Q.form === 'kata' ? 'カタカナ' : 'かんじ'}</i></h2><span class="lq-coin">コイン <b id="lq-coin">${S().pts}</b></span></div>
+    <div class="lq-bar">${cb}<span class="lq-dcoin" id="kk-coin">かけると <b>${LEARN_COIN * m}</b>コイン${m > 1 ? `<small>（${LEARN_COIN}×${m}ばい）</small>` : ''}</span></div>
+    <div class="lq-board kk-board" id="kk-board">${prompt}<div class="kk-pads" id="kk-pads" style="--n:${Q.cells.length}">${pads}</div>${fb}</div>
+    <div class="lq-side kk-side">
+      ${Q.done ? '<button type="button" class="btn primary kk-next" data-next="1">つぎへ ▶</button>'
+        : '<button type="button" class="btn primary kk-done" data-done="1">できた！</button><button type="button" class="btn ghost kk-skip" data-skip="1">わからない</button>'}
+      <button type="button" class="btn kk-hyo" data-hyo="1">ひょう</button>
+    </div>
+  </main>`;
+  app().onclick = click;
+  initPads();
+}
+
+// ---- マス（canvas）：かきとりの kkInitPads・kkDrawPad の うつし ----
+let PADS = [], act = null;
+function drawGrid(x, sz) {
+  x.clearRect(0, 0, sz, sz);
+  x.fillStyle = '#fffdf6'; x.fillRect(0, 0, sz, sz);
+  x.strokeStyle = 'rgba(120,110,160,.22)'; x.lineWidth = Math.max(1, sz * 0.006); x.setLineDash([sz * 0.03, sz * 0.03]);
+  x.beginPath(); x.moveTo(sz / 2, 0); x.lineTo(sz / 2, sz); x.moveTo(0, sz / 2); x.lineTo(sz, sz / 2); x.stroke(); x.setLineDash([]);
+  x.strokeStyle = 'rgba(80,70,130,.55)'; x.lineWidth = Math.max(1.5, sz * 0.012); x.strokeRect(1, 1, sz - 2, sz - 2);
+}
+function drawStrokes(x, strokes, sz, col, w) {
+  const k = sz / 100; x.save(); x.lineCap = 'round'; x.lineJoin = 'round'; x.strokeStyle = col; x.lineWidth = sz * w;
+  for (const st of strokes) { if (!st.length) continue; x.beginPath(); x.moveTo(st[0][0] * k, st[0][1] * k); for (const p of st.slice(1)) x.lineTo(p[0] * k, p[1] * k); if (st.length === 1) x.lineTo(st[0][0] * k + 0.5, st[0][1] * k + 0.5); x.stroke(); }
+  x.restore();
+}
+function drawPad(i) {
+  const P = PADS[i]; if (!P) return;
+  drawGrid(P.ctx, P.size);
+  if (Q.done && !Q.ok[i]) drawStrokes(P.ctx, cellModel(Q.cells[i]).strokes, P.size, 'rgba(240,138,123,.62)', 0.07); // こたえあわせの あとだけ お手本を かさねる
+  drawStrokes(P.ctx, Q.pads[i], P.size, '#2f2b40', Q.cells.length > 1 ? 0.05 : 0.036);
+}
+function initPads() {
+  PADS = []; act = null;
+  for (const el of app().querySelectorAll('canvas.kk-pad')) {
+    const i = +el.dataset.i, css = el.getBoundingClientRect().width || 200, dpr = window.devicePixelRatio || 1;
+    el.width = el.height = Math.round(css * dpr);
+    const ctx = el.getContext('2d'); PADS[i] = { el, ctx, size: el.width }; drawPad(i);
+    const pt = (e) => { const b = el.getBoundingClientRect(); return [Math.max(0, Math.min(100, ((e.clientX - b.left) / b.width) * 100)), Math.max(0, Math.min(100, ((e.clientY - b.top) / b.height) * 100))]; };
+    el.addEventListener('pointerdown', (e) => { if (Q.done || act || (e.pointerType === 'mouse' && e.button !== 0)) return; e.preventDefault(); act = { id: e.pointerId, i, st: [pt(e)] }; try { el.setPointerCapture(e.pointerId); } catch { /* */ } });
+    el.addEventListener('pointermove', (e) => {
+      if (!act || act.id !== e.pointerId || act.i !== i) return; e.preventDefault();
+      const p = pt(e), l = act.st[act.st.length - 1]; if (Math.hypot(p[0] - l[0], p[1] - l[1]) < 0.6) return;
+      const k = PADS[i].size / 100, x = PADS[i].ctx; x.save(); x.lineCap = 'round'; x.strokeStyle = '#2f2b40'; x.lineWidth = PADS[i].size * (Q.cells.length > 1 ? 0.05 : 0.036);
+      x.beginPath(); x.moveTo(l[0] * k, l[1] * k); x.lineTo(p[0] * k, p[1] * k); x.stroke(); x.restore(); act.st.push(p);
+    });
+    const up = (e) => { if (!act || act.id !== e.pointerId || act.i !== i) return; const st = act.st; act = null; if (st.length === 1) st.push([st[0][0] + 0.6, st[0][1] + 0.6]); if (Q.done) return; Q.pads[i].push(st); drawPad(i); };
+    el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+    for (const tn of ['touchstart', 'touchmove', 'touchend']) el.addEventListener(tn, (e) => e.preventDefault(), { passive: false });
+    el.addEventListener('contextmenu', (e) => e.preventDefault());
+  }
+}
+
+// ---- こたえあわせ ----
+function judge(skip) {
+  if (Q.done) return;
+  if (!skip && !Q.pads.every((p) => p.length)) return toast(Q.cells.length > 1 ? 'ぜんぶの マスに かいてね。わからない ときは「わからない」で だいじょうぶ' : 'かいてから おしてね。わからない ときは「わからない」で だいじょうぶ');
+  Q.ok = Q.cells.map((c, i) => !skip && judgeCell(c, Q.pads[i]));
+  Q.result = skip ? 'skip' : Q.ok.every(Boolean) ? 'pass' : 'fail';
+  Q.done = true;
+  const l = L(), k = K();
+  if (Q.result === 'pass') {
+    l.combo = (l.combo || 0) + 1; k.ok++;
+    const m = mult({}, l.combo), g = LEARN_COIN * m;
+    S().pts += g; S().earned = (S().earned || 0) + g;
+    const ch = C.cheer(l.combo), body = `${ch[1]}<small>コイン ＋${g}${m > 1 ? `（${m}ばい！）` : ''}</small>`;
+    C.pop(ch[0] ? body : `<span>${body}</span>`, `p${ch[0]}`, [900, 850, 950, 1000][ch[0]]);
+    (l.combo >= 5 ? sfx.rare : sfx.uncommon)();
+    if (!k.clear && k.ok >= CLEAR_OK) { k.clear = 1; C.gp(LEARN_GP.clear, `かきかえを ${CLEAR_OK}もん クリア`); }
+    if (!l.s20 && l.combo >= 20) { l.s20 = 1; C.gp(LEARN_GP.s20, '20もん れんぞく せいかい'); }
+    if (l.combo > (l.best || 0)) l.best = l.combo;
+  } else { l.combo = 0; sfx.tap(); }
+  C.save(); render();
+}
+function click(e) {
+  const b = e.target.closest('button'); if (!b || b.disabled) return;
+  const d = b.dataset;
+  if (d.menu) { sfx.tap(); Q = null; return C.back(); }
+  if (d.clear != null) { if (Q.done) return; Q.pads[+d.clear] = []; drawPad(+d.clear); return; }
+  if (d.done) return judge(false);
+  if (d.skip) return judge(true);
+  if (d.next) { sfx.tap(); next(); return render(); }
+  if (d.hyo) return hyo();
+}
+// 「ひょう」：カタカナの もんだいは 五十音（うえ ひらがな・した カタカナ）、漢字の もんだいは 1年の 漢字 80字。見ている あいだは かけない（シートが 前に 出る）
+const ROWS = ['あいうえお', 'かきくけこ', 'さしすせそ', 'たちつてと', 'なにぬねの', 'はひふへほ', 'まみむめも', 'や　ゆ　よ', 'らりるれろ', 'わ　　　を', 'ん'];
+const DAKU = ['がぎぐげご', 'ざじずぜぞ', 'だぢづでど', 'ばびぶべぼ', 'ぱぴぷぺぽ'];
+function hyo() {
+  sfx.tap();
+  const cell = (c) => (c === '　' ? '<span class="gap"></span>' : `<span>${c}<small>${hiraToKata(c)}</small></span>`);
+  const body = Q.form === 'kata'
+    ? `<div class="kk-hy" id="kk-hykana">${ROWS.map((r) => { const cs = [...r]; while (cs.length < 5) cs.push('　'); return cs.map(cell).join(''); }).join('')}</div>
+      <h4 class="kk-hyh">てんてん・まる</h4><div class="kk-hy">${DAKU.map((r) => [...r].map(cell).join('')).join('')}</div>
+      <p class="zk-note">うえが ひらがな、したが カタカナ。ちいさい「ゃ・ゅ・ょ・っ」は「ャ・ュ・ョ・ッ」、のばす おとは「ー」。</p>`
+    : `<div class="kk-hyk" id="kk-hykanji">${KK_KANJI.map(([c, y]) => `<span>${esc(c)}<small>${esc(y)}</small></span>`).join('')}</div>`;
+  return sheet(`${body}<p class="zk-note kk-credit">はんていの 字の かたちは KanjiVG（CC BY-SA 3.0）を もとに しています。</p>`, [{ label: 'とじる', value: 0, kind: 'primary' }], { title: Q.form === 'kata' ? 'ひらがな・カタカナの ひょう' : '1ねんせいの かんじ', cls: 'kk-sheet' });
+}
+
+// テスト用（e2e_oripa）：いまの もんだい・マスに 画を かきこむ・お手本の 画
+export const kakiPeek = () => (Q ? { form: Q.form, cells: Q.cells.join(''), prompt: Q.form === 'kata' ? Q.prompt : `${Q.item.pre}「${Q.item.yomi}」${Q.item.post}`, done: Q.done, result: Q.result, ok: Q.ok, pads: Q.pads.map((p) => p.length), combo: L().combo } : null);
+export const kakiWrite = (i, strokes) => { if (!Q || Q.done) return; Q.pads[i] = strokes.map((s) => s.map((p) => p.slice())); drawPad(i); };
+export const kakiModel = (c) => cellModel(c).strokes;
