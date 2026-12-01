@@ -2088,7 +2088,7 @@ main.pb.lq { box-sizing: border-box; }
   :root.oripa .pb .st-ch > ol { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: stretch; }
   :root.oripa .pb .st-ch > ol > li { display: flex; } :root.oripa .pb .st-ch > ol > li > .st-ep { flex: 1; }
   :root.oripa .pb.emblem .em-nodes { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
-  :root.oripa .study { max-width: 900px; margin-inline: auto; }
+  :root.oripa #app:has(> main.study) { max-width: 1180px; } :root.oripa .study { max-width: none; } :root.oripa .study > *:not(.nav-row) { width: 100%; max-width: 900px; margin-inline: auto; box-sizing: border-box; } /* 第23弾：「もどる」は 画面の 左上、なかみは まんなか */
 }
 
 
@@ -2237,7 +2237,7 @@ main.pb.lq { box-sizing: border-box; }
   :root.oripa main.pb .pop-panel.p-learn .st-title { font-size: 46px; } :root.oripa main.pb .pop-panel .st-title { font-size: 30px; } :root.oripa .pop-panel small { font-size: 16px; }
   :root.oripa main.pb.oripa > .oripa-doors .pop-panel { min-height: 120px; }
   :root.oripa .tcg-panel { min-height: 200px; } :root.oripa main.pb .tcg-panel .st-title { font-size: 30px; } :root.oripa .tcg-panel small { font-size: 14px; } :root.oripa .tcg-panel .tcg-pico .pb-ico { width: 60px; height: 60px; }
-  :root.oripa main.pop-trial, :root.oripa main.pop-gate, :root.oripa main.pop-yay { max-width: 820px; margin-inline: auto; }
+  :root.oripa main.pop-trial, :root.oripa main.pop-gate, :root.oripa main.pop-yay { max-width: none; } :root.oripa :is(main.pop-trial, main.pop-gate, main.pop-yay) > *:not(.nav-row) { width: 100%; max-width: 820px; margin-inline: auto; box-sizing: border-box; } /* 第23弾 */
   :root.oripa main.pop-trial .pop-packs:not(.one) { display: grid; grid-template-columns: 1fr 1fr; }
   :root.oripa .oripa-coll .card { width: 96px; }
 }
@@ -2598,3 +2598,12 @@ main.tv { max-width: 1180px; margin-inline: auto; }
 /* だんの さかいめ（第22弾）：まだ ひらいて いない だん */
 .lq-dan.lock { opacity: 0.55; border-style: dashed; cursor: default; }
 .lq-dstars.gate { font-size: 13px; font-weight: 800; color: #8c7bb5; }
+
+/* 第23弾：「もどる」（◀ いく さき）は どの 画面でも 左上（画面の いちばん 上の 行の 左はし）に 1つ。学習モード・TCGモードで みためは ちがって いい */
+.nav-row { display: flex; justify-content: flex-start; align-items: center; margin: 0 0 8px; }
+.nav-back, .lq-top .nav-back { flex: none; width: auto; min-height: 44px; padding: 6px 14px; white-space: nowrap; }
+.qz-top .nav-back { order: -1; margin-right: auto; }
+.gacha > .nav-row { align-self: stretch; } /* 第23弾：まとめの 画面も 左上 */
+/* 第23弾：「◀ もどる」を 左上で よこ 1行に した ので、スマホの ぶんしょうもんだいの 見出しは 2行に おる（はみ出さない） */
+.lq-top { grid-template-columns: auto minmax(0, 1fr) auto; }
+@media (max-width: 560px) { .lq[data-unit=word] .lq-top h2, .lq.hell .lq-top h2 { white-space: normal; word-break: keep-all; overflow-wrap: normal; line-height: 1.15; } }

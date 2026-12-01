@@ -240,8 +240,21 @@ const stageLeft = (si) => (si < top() ? 0 : foesOf(si, S.seed).reduce((t, f) => 
 const stageNote = () => { const t = top(); return t >= PB_STAGES.length ? 'むげんの たたかい' : `ステージ ${t + 1}：${PB_STAGES[t].name}`; };
 
 // ---- ホーム ----
+// 第23弾：合体版で 画面が かわったら いちばん 上から 見せる（まえの 画面の スクロールの まま だと、左上の「◀ もどる」が 見えない）。
+// おなじ 画面の かきなおし（フィーバー・あいての ターン など で main の class が すこし かわる だけ）は そのまま
+const SCREEN_FLUX = new Set(['has-filter', 'two', 'hell', 'fv', 'fv10', 'foe-turn']);
+let lastScreen = null, screenWatch = null;
+function watchScreens() {
+  const el = APP?.(); if (!ORIPA || screenWatch || !el || typeof MutationObserver !== 'function') return;
+  screenWatch = new MutationObserver(() => {
+    const m = el.querySelector(':scope > main'); if (!m) return;
+    const key = [...m.classList].filter((c) => !SCREEN_FLUX.has(c)).join(' ');
+    if (key !== lastScreen) { lastScreen = key; if (window.scrollY) window.scrollTo(0, 0); }
+  });
+  screenWatch.observe(el, { childList: true });
+}
 export function pbMenu(appFn, back) {
-  APP = appFn || APP; BACK = back || BACK;
+  APP = appFn || APP; BACK = back || BACK; watchScreens();
   S = load(); VIEW = null; checkOpen(); save(); // まえの 形の セーブは ここで あたらしい 形に
   home();
 }
@@ -268,6 +281,10 @@ const TCG_PASS = 'nozomi';
 // HUB：カードの 画面から もどる さき（'home'＝ホーム、'tcg'＝TCGの メニュー）
 let HUB = 'home';
 const homeL = () => (ORIPA && HUB === 'tcg' ? 'TCGモードへ' : 'ホームへ');
+// 第23弾：合体版の「もどる」（いまの 画面を はなれて ひとつ 前・ホーム・TCGモードへ）は、どの 画面でも 左上（画面の いちばん 上の 行の 左はし）に 1つ だけ。
+// ことばは「◀ ＋ いく さき」。合体版 いがい（本編・単体版）は いままで どおり 下（navBottom）
+const navTop = (label, attr = 'data-back="1"') => (ORIPA ? `<div class="nav-row"><button type="button" class="btn ghost nav-back" ${attr}>◀ ${label}</button></div>` : '');
+const navBottom = (html) => (ORIPA ? '' : html);
 const lookPop = () => { const r = document.documentElement; r.classList.add('pb-on'); r.dataset.theme = 'pop'; setPlainCards(true); }; // がくしゅうモード：カードは 名前・色・イラスト・コスト・P/T だけ（第15弾）
 // GAS 版（サーバーに のこせて いる とき）だけ：「ばんごうを かえる」。先生（mtgConfig の admin）だけ：「先生用」（第19弾）
 const gasBtns = () => (ORIPA && gasOn() ? `<button type="button" class="btn" data-cno="1">ばんごうを かえる（${classNo() ? `${classNo()}ばん` : 'まだ'}）</button>${GAS.admin ? '<button type="button" class="btn primary" data-teacher="1">先生用</button>' : ''}` : '');
@@ -346,6 +363,7 @@ function gate(err = 0) {
   lookPop(); document.title = `？？？｜${ORIPA_NAME}`;
   PW = '';
   app().innerHTML = `<main class="zukan construct pb pop pop-gate">
+    ${navTop('ホームへ')}
     <p class="pop-mode">がくしゅうモード</p>
     <h2>？？？</h2>
     <p class="pb-guide">パスワードを 入れてね。せんせいに おしえて もらった ことばだよ。</p>
@@ -356,7 +374,7 @@ function gate(err = 0) {
       <div class="pop-kb" role="group" aria-label="アルファベットの キーボード">
         ${GATE_KEYS.map((r) => `<div class="pop-kb-row">${[...r].map((k) => `<button type="button" class="pop-key" data-key="${k}">${k}</button>`).join('')}${r === 'vwxyz' ? '<button type="button" class="pop-key pop-key-del" data-key="del" aria-label="1もじ けす">⌫<small>けす</small></button>' : ''}</div>`).join('')}
       </div>
-      <div class="row-btns pop-kb-act"><button type="button" class="btn primary" data-ok="1">けってい</button><button type="button" class="btn ghost" data-back="1">やめる</button></div>
+      <div class="row-btns pop-kb-act"><button type="button" class="btn primary" data-ok="1">けってい</button></div>
     </div>
   </main>`;
   app().onclick = (e) => {
@@ -398,6 +416,7 @@ function trial() {
   lookPop(); document.title = `パック（おためし）｜${ORIPA_NAME}`;
   const afford = S.pts >= PB.pack, p = trialPack(), st = packState(p), wait = packLeft() > 0;
   app().innerHTML = `<main class="zukan construct pb pop pop-trial">
+    ${navTop('ホームへ')}
     <p class="pop-mode">がくしゅうモード</p>
     <h2>パック（おためし）</h2>
     <p class="pop-coin">コイン <b id="pb-pts">${S.pts}</b></p>
@@ -406,7 +425,6 @@ function trial() {
     ${afford ? '' : `<p class="pop-err">コインが あと <b>${PB.pack - S.pts}</b> たりない。「がくしゅう」で ためよう！</p><div class="row-btns"><button type="button" class="btn primary" data-learn="1">がくしゅうへ</button></div>`}
     <ul class="pop-packs one"><li class="pop-pack trial-pack ${st.done ? 'done' : ''}"><span><b>${ruby(p.name)}</b><small>カード 8まい（1まいは とくべつ わく）・もって いる ${st.have} / ${st.list.length}しゅるい</small></span>
       <button type="button" class="btn ${st.done ? '' : 'primary'}" data-buy="${p.id}" ${st.done || !afford || wait ? 'disabled' : ''}>${st.done ? 'コンプリート！' : 'あける'}<small>${st.done ? 'ぜんぶ 4まい' : `${PB.pack}コイン`}</small></button>${bulkBtns(p, st.done, trial)}</li></ul>
-    <button type="button" class="btn ghost" data-back="1">ホームへ もどる</button>
   </main>`;
   watchWait(trial);
   app().onclick = (e) => {
@@ -425,7 +443,7 @@ function tcgMenu() {
   const A = activeDeck(), D = deckInfo(), step = nextStep(), ok = !D.problems.length;
   const big = (go, ico, name, sub, em) => `<li><button type="button" class="tcg-panel ${step === go ? 'next' : ''}" data-go="${go}"><b class="tcg-pico">${ico}</b><span><i class="st-title">${name}</i><small>${ruby(sub)}</small></span><em>${em}</em></button></li>`;
   app().innerHTML = `<main class="zukan construct pb oripa tcg-menu">
-    <div class="oripa-head"><div><p class="eyebrow">${ORIPA_NAME}</p><h2 class="tcg-h">TCGモード</h2></div><button type="button" class="btn oripa-back" data-home="1">◀ ホームへ もどる</button></div>
+    ${navTop('ホームへ', 'data-home="1"')}<div class="oripa-head"><div><p class="eyebrow">${ORIPA_NAME}</p><h2 class="tcg-h">TCGモード</h2></div></div>
     <ul class="pb-stats">
       <li><span>コイン</span><b id="pb-pts">${S.pts}</b><small>コイン</small></li>
       <li><span>せいちょうポイント</span><b>${S.gp}</b><small>ポイント</small></li>
@@ -440,7 +458,6 @@ function tcgMenu() {
       ${big('shop', ICON.shop, 'パック（TCG）', `ぜんぶの パックが ここで 買える（1つ ${PB.pack}コイン）`, packLeft() ? `あと ${waitText(packLeft())}` : S.pts >= PB.pack ? `${Math.floor(S.pts / PB.pack)}つ あけられる` : `あと ${PB.pack - S.pts}コイン`)}
     </ol>
     <div class="tcg-small"><button type="button" class="btn" data-go="zukan">${ICON.zukan}コレクション<small>${kinds().length}しゅるい</small></button><button type="button" class="btn" data-go="quiz">${ICON.quiz}もんだい（${QUIZ_SECONDS}びょう）<small>1もん ＋${PB.quiz}コイン</small></button></div>
-    <button type="button" class="btn oripa-back2" data-home="1">◀ ホームへ もどる</button>
   </main>`;
   app().onclick = async (e) => {
     const b = e.target.closest('button'); if (!b || b.disabled) return;
@@ -503,7 +520,7 @@ function collection(fromLearn = HUB !== 'tcg') {
   };
   const draw = () => {
     app().innerHTML = `<main class="zukan construct pb oripa-zukan binder">
-      <div class="bd-top"><h2>${fromLearn ? 'カードバインダー' : 'コレクション'}</h2><button type="button" class="btn ghost" data-back="1">${homeL()}</button></div>
+      ${navTop(homeL())}<div class="bd-top"><h2>${fromLearn ? 'カードバインダー' : 'コレクション'}</h2>${navBottom(`<button type="button" class="btn ghost" data-back="1">${homeL()}</button>`)}</div>
       <div class="bd-book"><div class="bd-rings" aria-hidden="true">${'<i></i>'.repeat(4)}</div>
         <div class="bd-page ${B.pages[BPAGE].cover ? 'cover' : ''}" id="bd-page" data-page="${BPAGE}">${pageHTML()}</div></div>
       <div class="bd-nav"><button type="button" class="btn" data-prev="1" ${BPAGE ? '' : 'disabled'}>◀ まえ</button><span class="bd-no" id="bd-no">${BPAGE ? `${BPAGE} / ${B.pages.length - 1}ページ` : 'ひょうし'}</span><button type="button" class="btn" data-next="1" ${BPAGE < B.pages.length - 1 ? '' : 'disabled'}>つぎ ▶</button></div>
@@ -627,7 +644,7 @@ function runQuiz(tier) {
       return g;
     },
     gainLabel: c('ポイント'), gainUnit: ORIPA ? 'コイン' : 'P', noPass: true, quitNote: c('やめても、ここまでの ポイントは もらえる。'),
-    back: home, backLabel: homeL(), doneLabel: homeL(),
+    back: home, backLabel: homeL(), doneLabel: homeL(), navTop: ORIPA ? (l) => navTop(esc(l)) : null, // 第23弾：合体版は 左上
   });
 }
 
@@ -695,6 +712,7 @@ function shop() {
     </li>`;
   }).join('');
   app().innerHTML = c(`<main class="zukan construct pb">
+    ${navTop(homeL())}
     <p class="eyebrow">${NAME}</p>
     <h2>${ORIPA ? 'パック（TCG）' : 'ショップ'}</h2>
     <p class="zk-total">ポイント <b>${S.pts}</b>P</p>
@@ -702,7 +720,7 @@ function shop() {
     ${afford ? '' : `<div class="pb-need"><p>ポイントが あと <b>${PB.pack - S.pts}P</b> たりない。もんだいを といて ためよう。</p><button type="button" class="btn primary" data-go="quiz">もんだいへ<small>1もん せいかいで ＋${PB.quiz}P</small></button></div>`}
     ${waitHTML()}
     <ul class="cs-sets">${rows}</ul>
-    <button type="button" class="btn ghost" data-back="1">${homeL()}</button>
+    ${navBottom(`<button type="button" class="btn ghost" data-back="1">${homeL()}</button>`)}
   </main>`);
   watchWait(shop);
   app().onclick = (e) => {
@@ -751,7 +769,7 @@ async function buy(p, back = shop) {
   if (!SOLO) zukanPack(cards); // 単体版に ずかんは ない
   gacha(APP, cards, {
     got: true, // めくった カードの 下の まどに「〇〇を てに いれた！」
-    eyebrow: `${NAME}　${ruby(p.name)}`, owned: new Set(Object.keys(before)), doneLabel: back === shop ? 'ショップへ' : 'パック（おためし）へ', cls: back === shop ? '' : 'pop',
+    eyebrow: `${NAME}　${ruby(p.name)}`, owned: new Set(Object.keys(before)), doneLabel: back === shop ? (ORIPA ? 'パック（TCG）へ' : 'ショップへ') : 'パック（おためし）へ', navTop: ORIPA, // 第23弾：合体版は まとめの 画面の「もどる」を 左上 cls: back === shop ? '' : 'pop',
     bonus: `<div class="bonus"><p class="bonus-title">${ruby(p.name)}</p><span>${c(`のこり ${S.pts}P`)}</span></div>`,
     lavish, // おためし：ふつうより 一だん はでな えんしゅつ（レジェンドは いちばん はでに）
     done: back, // トロフィーは つけない（トロフィーで こうちくの パックけんが ふえて しまう。この モードの ものは この モードの 中だけ）
@@ -817,12 +835,12 @@ function bulkResult(p, packs, before, back) {
   }).join('')}</div></li>`).join('');
   // c()（P → コイン）は 上の ぶん だけ（カードの 文の「ポイント」を かえない ため）
   app().innerHTML = `<main class="zukan construct pb bulk-res ${back === trial ? 'pop' : ''}">
+    ${navTop(back === trial ? 'パック（おためし）へ' : 'パック（TCG）へ')}
     ${c(`<p class="eyebrow">${NAME}</p>
     <h2>${ruby(p.name)} × ${packs.length}</h2>
     <p class="bulk-sum" id="bulk-sum">ぜんぶで <b>${total}</b>まい の うち レジェンド <b class="lg">${legends}</b>まい・あたらしい カード <b>${fresh.size}</b>しゅるい</p>
     <p class="zk-total">のこり <b>${S.pts}</b>P</p>`)}
     <ol class="bulk-list">${rows}</ol>
-    <button type="button" class="btn primary" data-back="1">${back === trial ? 'パック（おためし）へ' : 'パック（TCG）へ'}</button>
   </main>`;
   app().onclick = async (e) => {
     const b = e.target.closest('button'); if (!b) return;
@@ -849,13 +867,14 @@ function deckList() {
     </button></li>`;
   }).join('');
   app().innerHTML = `<main class="zukan construct pb">
+    ${navTop(homeL())}
     <p class="eyebrow">${NAME}</p>
     <h2>デッキ</h2>
     <p class="zk-note">カードは デッキの あいだで わけあえない。1つの デッキに 入れた カードは、ほかの デッキでは のこりの まい数しか つかえない（4まい もって いて、デッキに 3まい 入れたら、ほかの デッキには あと 1まい）。バトルには「つかう デッキ」で 出る。</p>
     ${S.decks.length ? `<ul class="cs-decks">${rows}</ul>` : '<p class="zk-note">デッキが 1つも ない。あたらしく つくろう。</p>'}
     ${activeDeck() && !deckInfo().problems.length ? '' : `<div class="pb-need"><p><b>バトルに 出られない</b>：${activeDeck() ? 'つかう デッキが まだ できて いない。' : 'つかう デッキが ない。'}</p>${activeDeck() ? needList(deckInfo().problems) : ''}</div>`}
     <div class="row-btns"><button type="button" class="btn" data-new="1" ${full ? 'disabled' : ''}>あたらしい デッキを つくる<small>${full ? `デッキは ${deckMax()}こまで${deckMax() < PB.deckMax ? '（せいちょうで ふえる）' : ''}` : `${S.decks.length} / ${deckMax()}こ`}</small></button></div>
-    <button type="button" class="btn ghost" data-back="1">${homeL()}</button>
+    ${navBottom(`<button type="button" class="btn ghost" data-back="1">${homeL()}</button>`)}
   </main>`;
   app().onclick = async (e) => {
     const b = e.target.closest('button'); if (!b || b.disabled) return;
@@ -962,6 +981,7 @@ function arena() {
   const left = endless || locked ? 0 : stageLeft(VIEW);
   const dots = Array.from({ length: pages }, (_, si) => `<button type="button" class="pb-dot ${si === VIEW ? 'on' : ''} ${si < N && si > t ? 'lock' : ''}" data-stage="${si}" aria-label="${si >= N ? 'むげんの たたかい' : `ステージ ${si + 1}`}${si > t ? '（まだ）' : ''}">${si >= N ? '∞' : si + 1}</button>`).join('');
   app().innerHTML = c(`<main class="zukan construct pb pb-arena">
+    ${navTop(homeL())}
     <p class="eyebrow">${NAME}　たおした てき ${S.wins}たい</p>
     <h2>バトル</h2>
     <div class="pb-pager" role="group" aria-label="ステージを えらぶ">
@@ -982,7 +1002,7 @@ function arena() {
     ${ok ? `<p class="deckline">つかう デッキ：${esc(activeDeck().name)}　${deckLine(D)}</p>`
     : `<div class="pb-need"><p><b>つかう デッキが まだ できて いない</b>ので、バトルに 出られない。</p>${needList(D.problems)}</div>`}
     ${S.open ? `<div class="row-btns"><button type="button" class="btn" data-go="deck">${ok ? 'デッキを かえる' : 'デッキを なおす'}</button></div>` : `<p class="pb-guide">${esc(`${PB_STARTER.name}で あいてを 1たい たおすと、ショップと デッキが あくよ。`)}</p>`}
-    <button type="button" class="btn ghost" data-back="1">${homeL()}</button>
+    ${navBottom(`<button type="button" class="btn ghost" data-back="1">${homeL()}</button>`)}
   </main>`);
   const step = (d) => { const v = VIEW + d; if (v < 0 || v >= pages) return; VIEW = v; arena(); };
   // スワイプ：よこに 40px いじょう（たてより よこが 大きい とき）。スワイプの すぐ あとの タップは あいてを えらばない
@@ -1102,12 +1122,13 @@ function grow() {
     return `<li><button type="button" class="em-node ${st}" data-b="${b.id}" data-i="${i}" data-gate="${n.gate}"><span class="em-lv">${b.mark}<b>${i + 1}</b></span><span class="em-text">${ruby(c(n.text))}</span><em>${on ? 'ひらいた' : `${n.cost}ポイント`}</em></button></li>`;
   };
   app().innerHTML = `<main class="zukan construct pb emblem">
+    ${navTop(homeL())}
     <p class="eyebrow">${NAME}</p>
     <h2>せいちょう</h2>
     <p class="em-pts">せいちょうポイント <b id="pb-gp">${S.gp}</b><small>たたかいに かつと ＋${PB.gpWin}、ステージを クリアすると ＋${PB.gpStage}。${ORIPA ? 'コイン' : 'もんだいの ポイント（P）'}とは べつ${ORIPA ? '。がくしゅうでも もらえる（はじめての クリアなど）' : ''}</small></p>
     <p class="zk-note">えだごとに、左から じゅんばんに とれる（「パック」と「がくしゅう」の えだは どれからでも）。カードは つよく ならない：できる ことが ふえる。</p>
     ${TREE.map((b) => `<section class="em-branch ${b.free ? 'em-any' : ''}" data-branch="${b.id}"><h3>${b.mark} ${esc(b.name)}<small>${esc(c(b.note))}</small></h3><ol class="em-nodes">${b.nodes.map((n, i) => (b.learn ? learnNode : b.free ? packNode : node)(b, n, i)).join('')}</ol></section>`).join('')}
-    <button type="button" class="btn ghost" data-back="1">${homeL()}</button>
+    ${navBottom(`<button type="button" class="btn ghost" data-back="1">${homeL()}</button>`)}
   </main>`;
   app().onclick = async (e) => {
     const el = e.target.closest('button'); if (!el) return;

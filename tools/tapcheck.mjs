@@ -36,3 +36,22 @@ export async function tapOverlaps(page, o = {}) {
     return { skip: false, pairs, near, blocked };
   }, [TAP_SEL, !!o.full]);
 }
+
+// 第23弾：「もどる」の おき場所（どの 画面でも 左上に 1つ）を しらべる。→ { ok, why, n, x, y }
+// ・「もどる」＝ .nav-back（たたかいの 画面は ≡ の メニュー [data-act=menu]）。見えて いる ものが ちょうど 1つ
+// ・左上：#app の なかみの 左はしから 24px いない、画面の 上から 80px いない（ぜんがめんの ときは 上を 56px あけるので 136px いない）。スクロールは いちばん 上で はかる
+// ・ほかに「もどる」の しごとの ボタン（data-back・data-home・data-cancel・やめる／もどる／〜へ の ことば）が 画面の 下などに のこって いない（シートの 中は べつ）
+export async function navCheck(page) {
+  return page.evaluate(() => {
+    scrollTo(0, 0);
+    const app = document.getElementById('app'), cs = getComputedStyle(app), ar = app.getBoundingClientRect();
+    const left = ar.left + parseFloat(cs.paddingLeft), full = document.documentElement.classList.contains('is-full');
+    const vis = (e) => { const r = e.getBoundingClientRect(); if (r.width < 2 || r.height < 2) return false; for (let x = e; x && x !== document.documentElement; x = x.parentElement) { const s = getComputedStyle(x); if (s.display === 'none' || s.visibility === 'hidden') return false; } return true; };
+    const navs = [...app.querySelectorAll('.nav-back, .battle [data-act=menu]')].filter(vis);
+    if (navs.length !== 1) return { ok: false, why: `もどるが ${navs.length}こ`, n: navs.length };
+    const r = navs[0].getBoundingClientRect(), x = Math.round(r.left - left), y = Math.round(r.top);
+    const others = [...app.querySelectorAll('button[data-back], button[data-home], button[data-cancel]')].filter((b) => vis(b) && b !== navs[0]).map((b) => b.innerText.trim());
+    const ok = x <= 24 && y <= (full ? 136 : 80) && !others.length;
+    return { ok, why: ok ? '' : `x ${x}・y ${y}${others.length ? `・ほかの もどる ${others.join('/')}` : ''}`, n: 1, x, y, t: navs[0].innerText.trim() };
+  });
+}
