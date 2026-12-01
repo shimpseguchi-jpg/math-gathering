@@ -78,23 +78,53 @@ function drawPad(i) {
   drawGrid(P.ctx, P.size);
   if (Q.done && !Q.ok[i]) drawStrokes(P.ctx, cellModel(Q.cells[i]).strokes, P.size, 'rgba(240,138,123,.62)', 0.07); // こたえあわせの あとだけ お手本を かさねる
   drawStrokes(P.ctx, Q.pads[i], P.size, '#2f2b40', Q.cells.length > 1 ? 0.05 : 0.036);
+  if (act && act.i === i && act.st.length > 1) drawStrokes(P.ctx, [act.st], P.size, '#2f2b40', Q.cells.length > 1 ? 0.05 : 0.036); // かいて いる とちゅうの 線も（そろえなおした とき きえない ように）
 }
+// マスの 大きさに あわせて canvas の 画素を そろえる（ぜんがめんの 出入り・画面の 回転・リサイズの あとも。第20弾）。
+// かいた 画は マスの 0〜100 で もって いるので、そろえなおしても 位置は かわらない（かきなおす だけ）
+function fitPad(i) {
+  const P = PADS[i]; if (!P) return;
+  const css = P.el.getBoundingClientRect().width, dpr = window.devicePixelRatio || 1, n = Math.round(css * dpr);
+  if (css < 4 || n === P.el.width) return;
+  P.el.width = P.el.height = n; P.size = n; drawPad(i);
+}
+const fitAll = () => PADS.forEach((_, i) => fitPad(i));
+// かいて いる 線を おわらせて マスに のこす（はなした とき・とどかなかった とき）
+// stale：「はなした」が とどかなかった 線（1てん だけ なら すてる。ふれた だけの 点を 画に しない）
+function endAct(stale = false) {
+  if (!act) return;
+  const { st, i } = act; act = null;
+  if (stale && st.length < 2) return drawPad(i);
+  if (st.length === 1) st.push([st[0][0] + 0.6, st[0][1] + 0.6]);
+  if (!Q.done && Q.pads?.[i]) Q.pads[i].push(st);
+  drawPad(i);
+}
+let RO = null;
+for (const ev of ['resize', 'orientationchange', 'fullscreenchange', 'webkitfullscreenchange']) (ev.includes('fullscreen') ? document : window).addEventListener(ev, () => requestAnimationFrame(fitAll));
 function initPads() {
   PADS = []; act = null;
+  RO?.disconnect(); RO = typeof ResizeObserver === 'function' ? new ResizeObserver(() => fitAll()) : null;
   for (const el of app().querySelectorAll('canvas.kk-pad')) {
     const i = +el.dataset.i, css = el.getBoundingClientRect().width || 200, dpr = window.devicePixelRatio || 1;
     el.width = el.height = Math.round(css * dpr);
     const ctx = el.getContext('2d'); PADS[i] = { el, ctx, size: el.width }; drawPad(i);
+    RO?.observe(el);
     const pt = (e) => { const b = el.getBoundingClientRect(); return [Math.max(0, Math.min(100, ((e.clientX - b.left) / b.width) * 100)), Math.max(0, Math.min(100, ((e.clientY - b.top) / b.height) * 100))]; };
-    el.addEventListener('pointerdown', (e) => { if (Q.done || act || (e.pointerType === 'mouse' && e.button !== 0)) return; e.preventDefault(); act = { id: e.pointerId, i, st: [pt(e)] }; try { el.setPointerCapture(e.pointerId); } catch { /* */ } });
+    el.addEventListener('pointerdown', (e) => {
+      if (Q.done || (e.pointerType === 'mouse' && e.button !== 0)) return;
+      // まえの 線の「はなした」が とどかなかった（ぜんがめんの 出入り などで）ときは、その 線を おわらせて あたらしく かきはじめる。
+      // これが ないと「かいて いる とちゅう」の ままに なって、もう かけなく なる（第20弾）。2本め の ゆび（てのひら など）は いままで どおり つかわない
+      if (act) { if (!e.isPrimary || e.pointerType !== act.type) return; endAct(true); }
+      e.preventDefault(); act = { id: e.pointerId, type: e.pointerType, i, st: [pt(e)] }; try { el.setPointerCapture(e.pointerId); } catch { /* */ }
+    });
     el.addEventListener('pointermove', (e) => {
       if (!act || act.id !== e.pointerId || act.i !== i) return; e.preventDefault();
       const p = pt(e), l = act.st[act.st.length - 1]; if (Math.hypot(p[0] - l[0], p[1] - l[1]) < 0.6) return;
       const k = PADS[i].size / 100, x = PADS[i].ctx; x.save(); x.lineCap = 'round'; x.strokeStyle = '#2f2b40'; x.lineWidth = PADS[i].size * (Q.cells.length > 1 ? 0.05 : 0.036);
       x.beginPath(); x.moveTo(l[0] * k, l[1] * k); x.lineTo(p[0] * k, p[1] * k); x.stroke(); x.restore(); act.st.push(p);
     });
-    const up = (e) => { if (!act || act.id !== e.pointerId || act.i !== i) return; const st = act.st; act = null; if (st.length === 1) st.push([st[0][0] + 0.6, st[0][1] + 0.6]); if (Q.done) return; Q.pads[i].push(st); drawPad(i); };
-    el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+    const up = (e) => { if (act && act.id === e.pointerId && act.i === i) endAct(); };
+    el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); el.addEventListener('lostpointercapture', up);
     for (const tn of ['touchstart', 'touchmove', 'touchend']) el.addEventListener(tn, (e) => e.preventDefault(), { passive: false });
     el.addEventListener('contextmenu', (e) => e.preventDefault());
   }
@@ -149,3 +179,5 @@ function hyo() {
 export const kakiPeek = () => (Q ? { form: Q.form, cells: Q.cells.join(''), prompt: Q.form === 'kata' ? Q.prompt : `${Q.item.pre}「${Q.item.yomi}」${Q.item.post}`, done: Q.done, result: Q.result, ok: Q.ok, pads: Q.pads.map((p) => p.length), combo: L().combo } : null);
 export const kakiWrite = (i, strokes) => { if (!Q || Q.done) return; Q.pads[i] = strokes.map((s) => s.map((p) => p.slice())); drawPad(i); };
 export const kakiModel = (c) => cellModel(c).strokes;
+// テスト用：マスの 画面の 位置と canvas の 画素（そろって いるか）
+export const kakiPads = () => PADS.map((P) => { const r = P.el.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, px: P.el.width, dpr: window.devicePixelRatio || 1 }; });
