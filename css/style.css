@@ -2493,8 +2493,7 @@ main.eb { max-width: 980px; margin-inline: auto; }
 .eb-card.tapped { transform: rotate(14deg); opacity: 0.75; }
 .eb-card.fresh .eb-main { filter: saturate(0.6); }
 .eb-card.hl .eb-main { border-color: #e5383b; box-shadow: 0 0 0 4px #ff8fab; }
-.eb-cost, .eb-pt { position: absolute; padding: 1px 7px; border-radius: 999px; font-weight: 900; font-size: 14px; color: #fff; pointer-events: none; }
-.eb-cost { top: -6px; left: -6px; background: #3a0ca3; }
+.eb-pt { position: absolute; padding: 1px 7px; border-radius: 999px; font-weight: 900; font-size: 14px; color: #fff; pointer-events: none; }
 .eb-pt { bottom: 34px; right: -6px; background: #d62828; }
 .eb-dmg { font-style: normal; margin-left: 3px; color: #ffd166; }
 /* 第20弾：「？」は カードの 上に かさねず 下に（カードを おす つもりで「？」を おさない ように） */

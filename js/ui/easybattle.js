@@ -5,6 +5,7 @@ import { PB_FACES } from '../data/pbfaces.js';
 import { trialPack, TRIAL_LEGENDS } from '../data/packbattle.js';
 import { EASY, EASY_FOES, easyPT, isCreature, easyStart, canPlay, play, canAttack, declare, blockersOf, resolve, endTurn, aiPlays, aiAttackers, aiBlock } from '../engine/easy.js';
 import { sheet, esc, ruby, info, fullCard, toast, cardFace as face0, byColorCost } from './view.js';
+import { cutIn, hasArt, cutClear } from './cutin.js';
 import { sfx } from './sfx.js';
 
 // 小さい カードの キーワードの 札は ことばの せつめい（長おし・2回タップ）を 出さない（かんたんバトルでは キーワードを つかわない。くわしくは「？」で）
@@ -90,12 +91,18 @@ function cardHTML(c, where) {
   const cls = ['eb-card', c.tapped ? 'tapped' : '', c.fresh && where !== 'hand' ? 'fresh' : '', can ? 'can' : '', B.hl === c.uid ? 'hl' : ''].join(' ');
   return `<div class="${cls}" data-uid="${c.uid}" data-where="${where}">
     <button type="button" class="eb-main" data-act="${c.uid}" aria-label="${esc(info(d).name)}">${cardFace(d)}</button>
-    <span class="eb-cost">${c.cost}</span><span class="eb-pt">${c.p}/${c.t}${c.dmg ? `<i class="eb-dmg">−${c.dmg}</i>` : ''}</span>
+    <span class="eb-pt">${c.p}/${c.t}${c.dmg ? `<i class="eb-dmg">−${c.dmg}</i>` : ''}</span>
     <button type="button" class="eb-info" data-info="${c.uid}" aria-label="くわしく">？</button></div>`;
 }
 function render(msg) {
   if (msg != null) B.msg = msg;
   const s = B.s, f = B.foe, my = s.who === 'P' && !s.over && !B.busy;
+  // 第25弾：イラストの ある クリーチャーが 場に 出た：カットイン（ふつうの バトルと おなじ cutin.js。1バトルで おなじ がわの おなじ カードは 1回。
+  // じぶんは 金・そのままの むき、CPU は 赤／紫・左右 はんてん。タップで とばす。うごきを へらす せっていでは ふわっと 出る だけ）。出るのは 絵と 名前 だけ
+  for (const side of ['P', 'E']) for (const c of s[side].bf) {
+    const k = `${side}:${c.id}`;
+    if (hasArt(BY_ID[c.id]) && !B.cutSeen.has(k)) { B.cutSeen.add(k); cutIn(BY_ID[c.id], side === 'E'); }
+  }
   app().innerHTML = `<main class="pb oripa pop eb eb-battle ${s.who === 'E' ? 'foe-turn' : ''}">
     <div class="nav-row"><button type="button" class="btn ghost nav-back" data-quit="1" ${B.busy ? 'disabled' : ''}>◀ やめる</button></div>
     <div class="eb-side eb-eside"><b class="eb-who">${face({ ...f, n: '' })}<span>${ruby(f.who)}</span></b>
@@ -115,7 +122,8 @@ const findC = (uid) => [...B.s.P.hand, ...B.s.P.bf, ...B.s.E.bf].find((c) => c.u
 const nm = (c) => info(BY_ID[c.id]).name;
 
 function battle(foe) {
-  B = { foe, s: easyStart(data().pick, foe), msg: '', busy: false, hl: null };
+  B = { foe, s: easyStart(data().pick, foe), msg: '', busy: false, hl: null, cutSeen: new Set() };
+  cutClear();
   B.render = () => render();
   globalThis.__eb = B; // テスト用（e2e_oripa が ようすを 見る）
   render('きみの ターン！ カードを タップして 出そう');
@@ -131,7 +139,7 @@ async function tap(e) {
   const b = e.target.closest('button'); if (!b || b.disabled) return;
   const s = B.s;
   if (b.dataset.info) { const c = findC(b.dataset.info); if (c) await detail(c); return; }
-  if (b.dataset.quit) { const v = await sheet('<p>バトルを やめる？（コインは もらえないよ）</p>', [{ label: 'やめる', value: 1, kind: 'primary' }, { label: 'つづける', value: 0 }], { title: 'かんたんバトル' }); if (v) { B = null; return menu(); } return; }
+  if (b.dataset.quit) { const v = await sheet('<p>バトルを やめる？（コインは もらえないよ）</p>', [{ label: 'やめる', value: 1, kind: 'primary' }, { label: 'つづける', value: 0 }], { title: 'かんたんバトル' }); if (v) { B = null; cutClear(); return menu(); } return; }
   if (B.busy || s.over) return;
   if (b.dataset.end) return enemyTurn();
   const c = findC(b.dataset.act); if (!c) return;
@@ -203,6 +211,6 @@ async function finish() {
   app().onclick = (e) => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.again) return battle(f);
-    if (b.dataset.menu) { B = null; return menu(); }
+    if (b.dataset.menu) { B = null; cutClear(); return menu(); }
   };
 }
