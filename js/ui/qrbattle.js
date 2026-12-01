@@ -7,13 +7,15 @@ import { BY_ID } from '../data/cards.js';
 import { pvp } from '../data/enemies.js';
 import { startBattle, rtCtl } from './battle.js';
 import { sheet, esc, ruby, toast } from './view.js';
-import { classNo } from './oripa-gas.js';
+import { classNo, gasOn } from './oripa-gas.js';
+import { call } from './server.js';
 import { rtcOk, hostOffer, guestAnswer, opened, qrSvg, openCamera, closeCamera, startScan, unpackCode } from './qrlink.js';
 
-export const QR = { OPEN_HOST: 25000, OPEN_GUEST: 180000, HELLO: 15000, PING: 3000, SILENT: 30000, END_WAIT: 10000 };
+export const QR = { OPEN_HOST: 25000, OPEN_GUEST: 180000, OPEN_CODE: 60000, POLL: 2000, HELLO: 15000, PING: 3000, SILENT: 30000, END_WAIT: 10000 };
 const NET_HELP = '学校（がっこう）の ネットワークの せっていで、たんまつ どうしの つうしんが できないのかも しれません。ふたりとも おなじ Wi-Fi に つないで いるか たしかめてね。それでも つながらない ときは、先生（せんせい）に「ネットワークで たんまつ どうしの つうしん（WebRTC）が できるか」を きいて ください。';
-let LINK = null, CAM = null, SCAN = null; // いまの つながり・カメラ・よみとり
+let LINK = null, CAM = null, SCAN = null, CODE = null; // いまの つながり・カメラ・よみとり・6けた コード（{ c, k, timer }）
 function cleanup() {
+  if (CODE) { clearTimeout(CODE.timer); clearInterval(CODE.clock); if (!CODE.used) call('mtgQrEnd', { c: CODE.c, k: CODE.k }, 8000, true).catch(() => {}); CODE = null; } // つかわなかった コードは つかえなく する
   SCAN?.stop(); SCAN = null;
   closeCamera(CAM); CAM = null;
   if (LINK) { try { LINK.dc.close(); LINK.pc.close(); } catch { /* もう とじて いる */ } LINK = null; }
@@ -43,6 +45,12 @@ export function qrMenu(app, back, opt) {
       <button type="button" class="btn primary" data-q="host" ${bad || !rtcOk() ? 'disabled' : ''}>QR を 出す<small>さきに はじめる 人</small></button>
       <button type="button" class="btn primary" data-q="guest" ${bad || !rtcOk() ? 'disabled' : ''}>QR を よむ<small>あとから 入る 人</small></button>
     </div>
+    <h3 class="ol-h">6けたの コードで つなぐ</h3>
+    ${gasOn() ? `<div class="qrb-go">
+      <button type="button" class="btn" data-q="chost" ${bad || !rtcOk() ? 'disabled' : ''}>コードを 出す<small>さきに はじめる 人</small></button>
+      <button type="button" class="btn" data-q="cguest" ${bad || !rtcOk() ? 'disabled' : ''}>コードを 入れる<small>あとから 入る 人</small></button>
+    </div><p class="ol-help">${ruby('QR の かわりに、6けたの コード（すうじ 4つ と もじ 2つ）を 入れて つなぐ。学校（がっこう）の ページの サーバーで コードを うけわたす だけで、たいせんは 2台の あいだ だけで する。')}</p>`
+    : `<p class="ol-help qrb-nocode">${ruby('この しかたは 学校（がっこう）の ページでだけ つかえるよ。いまは QR で つないでね。')}</p>`}
     <p class="ol-help">${ruby('インターネットや サーバーは つかわない。おなじ Wi-Fi の ちかくの 2台で あそぶ。かっても まけても ポイント・カードは かわらない。こうさんは たいせん中の 左上（ひだりうえ）の ≡ から。')}</p>
   </main>`;
   app().onclick = (e) => {
@@ -50,6 +58,8 @@ export function qrMenu(app, back, opt) {
     if (b.dataset.back) return leave();
     if (b.dataset.q === 'host') return host(app, back, opt);
     if (b.dataset.q === 'guest') return guest(app, back, opt);
+    if (b.dataset.q === 'chost' && gasOn()) return codeHost(app, back, opt);
+    if (b.dataset.q === 'cguest' && gasOn()) return codeGuest(app, back, opt);
   };
 }
 
@@ -308,5 +318,122 @@ function runPeer(app, back, opt, link, side, g, early) {
       if (rt.first) rtCtl.begin(); else toast(`${g.foeName}の ばんから はじまる`);
       drain();
     },
+  };
+}
+
+// ---- 6けたの コード（第26弾。GAS 版 だけ）：サーバー（GAS）を ゆうびんうけ に して、コード ⇔ 接続コード（第24弾）を うけわたす ----
+// コード：すうじ 4つ ＋ もじ 2つ（A〜I）。画面では「4827-CE」。つかえるのは 5分・つかい おわったら つかえなく なる（gas/Code.gs の mtgQr…）
+export const showCode = (c) => `${c.slice(0, 4)}-${c.slice(4)}`;
+const mmss = (ms) => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+const CODE_MSG = {
+  bad: 'コードは すうじ 4つ と もじ 2つ だよ。',
+  none: 'その コードは 見つからないよ。すうじと もじを もう いちど たしかめてね。',
+  old: 'その コードは じかんが すぎて つかえなく なったよ（コードは 5ふんで きえる）。あいてに あたらしい コードを 出して もらってね。',
+  used: 'その コードは もう つかわれたよ。あいてに あたらしい コードを 出して もらってね。',
+  net: 'サーバーに つながらなかった。もう いちど ためしてね。',
+};
+// ホスト：コードを 出す → あいてが 入れるのを まつ（2びょう ごとに しらべる）→ つながる
+async function codeHost(app, back, opt) {
+  cleanup();
+  const busy = (t) => { app().innerHTML = `<main class="zukan construct pb qrb qrb-chost">${opt.navTop('もどる')}<h2>コードを 出す</h2><p class="rt-wait" role="status">${ruby(t)}</p></main>`; };
+  app().onclick = (e) => { if (e.target.closest('[data-back]')) qrMenu(app, back, opt); };
+  busy('コードを つくって いる…');
+  let link, r;
+  try { link = await hostOffer(); } catch (err) { return failScreen(app, back, opt, `コードを つくれなかった（${err?.message || err}）`); }
+  try { r = await call('mtgQrHost', { p: link.code }, 15000, true); } catch { try { link.pc.close(); } catch { /* */ } return codeFail(app, back, opt, CODE_MSG.net); }
+  if (!document.querySelector('main.qrb-chost')) { try { link.pc.close(); } catch { /* */ } call('mtgQrEnd', { c: r.c, k: r.k }, 8000, true).catch(() => {}); return; }
+  LINK = link;
+  const code = CODE = { c: r.c, k: r.k, until: Date.now() + r.left, timer: 0, clock: 0, used: false };
+  app().innerHTML = `<main class="zukan construct pb qrb qrb-chost">
+    ${opt.navTop('もどる')}
+    <h2>コードを 出す</h2>
+    <p class="pb-guide">${ruby('あいてに この コードを 「コードを 入れる」で 入れて もらってね。')}</p>
+    <p class="qrb-bigcode" id="qrb-code" aria-label="コード ${esc(r.c.split('').join(' '))}">${esc(showCode(r.c))}</p>
+    <p class="qrb-left" id="qrb-left">のこり ${mmss(r.left)}</p>
+    <p class="rt-wait" role="status">${ruby('あいてが コードを 入れるのを まって いる…')}</p>
+  </main>`;
+  code.clock = setInterval(() => { const el = document.getElementById('qrb-left'); if (el) el.textContent = `のこり ${mmss(code.until - Date.now())}`; }, 1000);
+  const poll = async () => {
+    if (CODE !== code) return;
+    let x = null;
+    try { x = await call('mtgQrPoll', { c: code.c, k: code.k }, 8000, true); } catch { /* つぎに もう いちど */ }
+    if (CODE !== code) return;
+    if (x?.st === 'ok') {
+      code.used = true; clearInterval(code.clock); CODE = null;
+      busy('あいてが コードを 入れた！ つないで いる…');
+      try { await link.accept(x.a); } catch { return failScreen(app, back, opt, 'つながらなかった'); }
+      if (!(await opened(link.dc, QR.OPEN_HOST))) return failScreen(app, back, opt, 'つながらなかった');
+      return handshake(app, back, opt, link, 'h');
+    }
+    if (x?.st === 'old' || x?.st === 'none' || Date.now() > code.until + 5000) { code.used = true; return codeFail(app, back, opt, 'コードの じかんが すぎたよ（5ふん）。もう いちど 「コードを 出す」から やりなおしてね。', 'chost'); }
+    code.timer = setTimeout(poll, QR.POLL);
+  };
+  code.timer = setTimeout(poll, QR.POLL);
+}
+// コードの まちがい・じかんぎれ など：やさしい あんない
+function codeFail(app, back, opt, msg, again = 'cguest') {
+  cleanup();
+  app().innerHTML = `<main class="zukan construct pb qrb">
+    ${opt.navTop('もどる')}
+    <h2>${again === 'chost' ? 'コードを 出す' : 'コードを 入れる'}</h2>
+    <p class="ol-news qrb-codemsg" role="alert">${ruby(msg)}</p>
+    <div class="row-btns"><button type="button" class="btn primary" data-q="${again}">もう いちど</button></div>
+  </main>`;
+  app().onclick = (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.back) return qrMenu(app, back, opt);
+    if (b.dataset.q === 'chost') return codeHost(app, back, opt);
+    if (b.dataset.q === 'cguest') return codeGuest(app, back, opt);
+  };
+}
+// ゲスト：アプリの 中の キーボード（すうじ 0〜9 と A〜I。OS の キーボードは 出さない）で 6けた → つながる
+const NUM = '1234567890', ABC = 'ABCDEFGHI';
+function codeGuest(app, back, opt, pre = '') {
+  cleanup();
+  let v = pre;
+  const slot = (i) => `<span class="qrk-slot ${i === v.length ? 'cur' : ''} ${i >= 4 ? 'abc' : ''}">${esc(v[i] || '')}</span>`;
+  const draw = (msg = '') => {
+    const pos = v.length, wantNum = pos < 4, full = pos >= 6;
+    app().innerHTML = `<main class="zukan construct pb qrb qrb-cguest">
+      ${opt.navTop('もどる')}
+      <h2>コードを 入れる</h2>
+      <p class="pb-guide">${ruby('あいての 画面の コード（すうじ 4つ と もじ 2つ）を 入れてね。')}</p>
+      <p class="qrk-code" id="qrk-code" role="status" aria-label="入れた コード ${esc(v.split('').join(' '))}">${[0, 1, 2, 3].map(slot).join('')}<i class="qrk-dash">-</i>${[4, 5].map(slot).join('')}</p>
+      ${msg ? `<p class="ol-news qrb-codemsg" role="alert">${ruby(msg)}</p>` : ''}
+      <div class="qrk" role="group" aria-label="コードの キーボード">
+        <div class="qrk-row">${[...NUM].map((k) => `<button type="button" class="qrk-key" data-k="${k}" ${!wantNum || full ? 'disabled' : ''}>${k}</button>`).join('')}</div>
+        <div class="qrk-row">${[...ABC].map((k) => `<button type="button" class="qrk-key abc" data-k="${k}" ${wantNum || full ? 'disabled' : ''}>${k}</button>`).join('')}</div>
+        <div class="qrk-row"><button type="button" class="qrk-key del" data-k="del" ${pos ? '' : 'disabled'}>1もじ けす</button><button type="button" class="btn primary qrk-go" data-go="1" ${full ? '' : 'disabled'}>つなぐ</button></div>
+      </div>
+    </main>`;
+  };
+  draw();
+  const go = async () => {
+    const c = v;
+    app().innerHTML = `<main class="zukan construct pb qrb qrb-cguest">${opt.navTop('もどる')}<h2>コードを 入れる</h2><p class="rt-wait" role="status">${ruby('コードを しらべて いる…')}</p></main>`;
+    let g;
+    try { g = await call('mtgQrGet', { c }, 15000, true); } catch { v = c; return draw(CODE_MSG.net); }
+    if (!document.querySelector('main.qrb-cguest')) return;
+    if (g?.st !== 'ok') { v = c; return draw(CODE_MSG[g?.st] || CODE_MSG.none); }
+    let link;
+    try { link = await guestAnswer(g.p); } catch (err) { return failScreen(app, back, opt, `つなげなかった（${err?.message || err}）`); }
+    let a;
+    try { a = await call('mtgQrAnswer', { c, a: link.code }, 15000, true); } catch { a = { st: 'net' }; }
+    if (a?.st !== 'ok') { try { link.pc.close(); } catch { /* */ } v = c; return draw(CODE_MSG[a?.st] || CODE_MSG.net); }
+    if (!document.querySelector('main.qrb-cguest')) { try { link.pc.close(); } catch { /* */ } return; }
+    LINK = link;
+    app().querySelector('.rt-wait').textContent = 'つないで いる…';
+    if (!(await opened(link.dc, QR.OPEN_CODE))) { if (LINK === link) failScreen(app, back, opt, 'つながらなかった'); return; }
+    if (LINK === link) handshake(app, back, opt, link, 'g');
+  };
+  app().onclick = (e) => {
+    const b = e.target.closest('button'); if (!b || b.disabled) return;
+    if (b.dataset.back) return qrMenu(app, back, opt);
+    if (b.dataset.go && v.length === 6) return go();
+    const k = b.dataset.k; if (!k) return;
+    if (k === 'del') v = v.slice(0, -1);
+    else if (v.length < 4 && NUM.includes(k)) v += k;
+    else if (v.length >= 4 && v.length < 6 && ABC.includes(k)) v += k;
+    draw();
   };
 }

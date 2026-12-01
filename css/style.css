@@ -2623,3 +2623,24 @@ main.qrb h2 small { font-size: 0.6em; margin-left: 6px; }
 .qrb-text { width: 100%; box-sizing: border-box; font: 12px/1.4 ui-monospace, monospace; padding: 8px; border-radius: 8px; word-break: break-all; }
 .qrb-code .btn { margin-top: 8px; }
 .qrb-fail { line-height: 1.8; }
+/* QR たいせんの 6けた コード（第26弾）：コードは 大きく。キーボードは アプリの 中（OS の キーボードは 出さない） */
+.qrb-bigcode { margin: 12px auto; font: 800 clamp(48px, 12vw, 88px)/1.1 ui-monospace, monospace; letter-spacing: 0.08em; text-align: center; color: var(--gold-text, #ffd166); }
+.qrb-left { margin: 0; text-align: center; font-weight: 800; }
+.qrk-code { display: flex; justify-content: center; align-items: center; gap: 8px; margin: 12px 0; }
+.qrk-slot { width: 52px; height: 64px; display: grid; place-items: center; border: 3px solid rgba(255, 255, 255, 0.5); border-radius: 10px; font: 800 36px/1 ui-monospace, monospace; background: rgba(255, 255, 255, 0.08); }
+.qrk-slot.abc { border-style: dashed; } .qrk-slot.cur { border-color: var(--gold, #ffd166); }
+.qrk-dash { font-style: normal; font-size: 32px; font-weight: 800; }
+.qrk { display: flex; flex-direction: column; gap: 10px; align-items: center; }
+.qrk-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.qrk-key { min-width: 52px; min-height: 56px; border-radius: 12px; border: 0; background: #fff4d6; color: #3b2a6b; font-family: inherit; font-size: 26px; font-weight: 800; line-height: 1; cursor: pointer; touch-action: manipulation; }
+.qrk-key.abc { background: #e3ecff; }
+.qrk-key.del { min-width: 120px; font-size: 16px; }
+.qrk-key:disabled { opacity: 0.35; cursor: default; }
+.qrk-go { min-height: 56px; min-width: 160px; }
+@media (max-width: 420px) { .qrk-slot { width: 40px; height: 54px; font-size: 28px; } .qrk-key { min-width: 44px; min-height: 52px; font-size: 22px; } }
+/* バトルポイント（第27弾） */
+.bp-line { margin: 8px 0; padding: 8px 14px; border-radius: 14px; background: rgba(255, 255, 255, 0.14); font-weight: 800; }
+.bp-line p { margin: 0; } .bp-line small { margin-left: 10px; font-weight: 700; opacity: 0.85; }
+.bp-dots { letter-spacing: 0.12em; color: #f4a300; }
+.bp-line.empty { background: #fff3e0; color: #5a3d00; }
+.bp-empty { margin-top: 4px !important; font-weight: 700; font-size: 14px; }
