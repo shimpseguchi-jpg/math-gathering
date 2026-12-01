@@ -2564,3 +2564,20 @@ main.kk .kk-side .btn { min-height: 56px; font-size: 20px; }
 .kk-sheet .kk-hyk { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; }
 .kk-sheet .kk-hyk span small { font-size: 10px; }
 .kk-sheet .kk-hyh { margin: 10px 0 4px; }
+/* ---- さんすうオリパ GAS 版：出席番号・先生画面（第19弾） ---- */
+.cn-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; max-width: 640px; margin: 12px auto; }
+.cn-no { min-height: 64px; border: 0; border-radius: 18px; background: linear-gradient(135deg, #4cc9f0, #4361ee); color: #fff; font: inherit; font-size: 28px; font-weight: 900; cursor: pointer; box-shadow: 0 4px 10px rgba(67, 97, 238, 0.3); }
+.cn-no.on { background: linear-gradient(135deg, #ffd166, #fb8500); }
+.cn-big { text-align: center; font-size: 22px; } .cn-big b { font-size: 56px; color: #4361ee; }
+main.tv { max-width: 1180px; margin-inline: auto; }
+.tv-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; border-radius: 14px; background: #fff; box-shadow: 0 3px 12px rgba(90, 70, 160, 0.15); }
+.tv-table { border-collapse: separate; border-spacing: 0; width: 100%; min-width: 760px; font-size: 14px; }
+.tv-table th, .tv-table td { padding: 6px 8px; border-bottom: 1px solid #ece8f7; text-align: center; white-space: nowrap; }
+.tv-table thead th { position: sticky; top: 0; background: #f4f0ff; font-size: 13px; z-index: 1; }
+.tv-table .tv-no { position: sticky; left: 0; background: #fff; font-size: 18px; font-weight: 900; z-index: 2; min-width: 44px; }
+.tv-table thead .tv-no { background: #f4f0ff; z-index: 3; font-size: 12px; }
+.tv-u b { display: block; font-size: 15px; } .tv-u small { font-size: 12px; opacity: 0.8; }
+.tv-u.clr { background: #e9f8ef; }
+.tv-ok { display: block; font-style: normal; font-size: 11px; color: #1b7a43; font-weight: 800; }
+.tv-n { font-weight: 800; } .tv-at { font-size: 12px; opacity: 0.8; } .tv-none { padding: 20px; opacity: 0.7; }
+@media (max-width: 560px) { .cn-no { min-height: 56px; font-size: 24px; } }

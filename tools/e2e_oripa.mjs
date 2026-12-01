@@ -127,6 +127,7 @@ const homeGos = await gos(), learnBox = await page.locator('.pop-panel.p-learn')
 check('① はじめは「がくしゅうモード」：ホームの パネルは がくしゅう・パック（おためし）・カードバインダー・かんたんバトル・？？？ の 5つ だけ（せいちょう・デッキ・バトル などは ない）。がくしゅうが いちばん 上・いちばん 大きい。モードの なまえ・ぜんがめんの ボタンが ある', homeGos === 'learn,trial,binder,easy,gate' && learnBox.y < trialBox.y && learnBox.height > trialBox.height && (await text('.pop-mode')) === 'がくしゅうモード' && await page.locator('.oripa-full').count() === 1 && /？？？/.test(await text('[data-go=gate]')), JSON.stringify({ homeGos, learnBox, trialBox }));
 check('① がくしゅうモードの みためは ポップ（ドットでは ない）', (await page.evaluate(() => document.documentElement.dataset.theme)) === 'pop' && (await page.evaluate(() => parseFloat(getComputedStyle(document.querySelector('.pop-panel')).borderTopLeftRadius))) >= 20);
 check('① はじめは「がくしゅう」が つぎ。ことばは「コイン」（「P」「ポイント」と 言わない。せいちょうポイントは べつ）', (await page.evaluate(() => document.querySelector('.pb-steps .next')?.dataset.go)) === 'learn' && !/\dP\b/.test(home0) && !/(?<!せいちょう)ポイント/.test(home0.replace(/\d+ポイント|せいちょうポイント ?\d* ?ポイント/g, '')), home0.slice(0, 60));
+check('① ファイル版（GAS で ない）では 出席番号を きかない・「ばんごうを かえる」「先生用」は 出ない（第19弾）', await page.locator('.cn-pick, [data-cno], [data-teacher]').count() === 0 && !(await page.evaluate(() => Object.keys(localStorage).some((k) => /:no$/.test(k)))));
 let s = await state();
 await grab('ホーム（まだ ひらく まえ）');
 // おと：はじめての ときは「なし」。きりかえは のこる（よみこみなおしても）

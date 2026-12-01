@@ -9,6 +9,13 @@ import { oripaSync, syncNote } from './oripa-gas.js';
   const [{ pbMenu }, L, K, { sheet }] = await Promise.all([import('./packbattle.js'), import('./learn.js'), import('./kakikae.js'), import('./view.js')]);
   // どうさかくにん用：URL に #dbg を つけた とき だけ、いまの もんだいを そとから 見られる（tools/e2e_oripa.mjs が つかう）
   if (/dbg/.test(location.hash)) window.__oripaTest = { peek: L.learnPeek, poke: L.learnPoke, ups: L.learnUps, kaki: K.kakiPeek, kakiWrite: K.kakiWrite, kakiModel: K.kakiModel };
+  // GAS 版で サーバーに のこせて いて、まだ 出席番号が ない：がくしゅうを はじめる まえに 1回 だけ えらぶ（第19弾）
+  const G = await import('./oripa-gas.js');
+  if (G.gasOn() && !G.classNo() && !G.STATE.admin) { // 先生の アカウントには きかない
+    const r = document.documentElement; r.classList.add('pb-on'); r.dataset.theme = 'pop';
+    const { numberPick } = await import('./oripa-class.js');
+    await new Promise((ok) => numberPick(() => document.getElementById('app'), ok, true));
+  }
   pbMenu(() => document.getElementById('app'), null);
   syncNote(sheet); // とりこんだ ときなどの おしらせ
 })();
