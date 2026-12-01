@@ -5,7 +5,8 @@
 //   （リアルタイムたいせんの へやだけは シートでは なく キャッシュに おく。docs/REALTIME_PVP.md）
 // ・学内（ドメイン内）だけに 公開する。ひらいた 人の 学校アカウントで 先生（かんりしゃ）か どうかと、ひきつぎの もちぬしを 見わける
 //   シートには 子どもの メールアドレスは 書かない（ひきつぎは 読めない 番号に かえて おく）
-function doGet() {
+function doGet(e) {
+  if (e && e.parameter && String(e.parameter.app) === 'oripa') return oripaPage_(); // さんすうオリパ（URL の おしりに ?app=oripa）
   var g = game_(), out = null;
   if (g.html) out = HtmlService.createHtmlOutput(g.html);
   else {
@@ -24,6 +25,24 @@ function doGet() {
   return out;
 }
 
+// さんすうオリパ（?app=oripa）の 画面：clasp で 上げた oripa.html か、「ゲームを 最新に する」で とった ほうが 新しければ そちら
+function oripaPage_() {
+  var h = oripaGame_(), out = null;
+  if (h) out = HtmlService.createHtmlOutput(h);
+  else {
+    try { out = HtmlService.createHtmlOutputFromFile('oripa'); } catch (err) {
+      var h2 = oripaGame_(true);
+      if (!h2) return HtmlService.createHtmlOutput('<p style="font:16px sans-serif;padding:24px">じゅんびちゅう です。先生は スクリプトの エディタで 関数 <b>mtgAdminUpdate</b> を 1回 実行して ください（GitHub から さんすうオリパを とって きます）。</p>');
+      out = HtmlService.createHtmlOutput(h2);
+    }
+  }
+  out.setTitle('Mathematics of the Gathering〜さんすうオリパ〜').setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
+  out.addMetaTag('viewport', 'width=device-width, initial-scale=1, viewport-fit=cover');
+  try { out.addMetaTag('apple-mobile-web-app-capable', 'yes'); } catch (err) { /* なくても うごく */ }
+  try { out.addMetaTag('apple-mobile-web-app-title', 'さんすうオリパ'); } catch (err) { /* なくても うごく */ }
+  return out;
+}
+
 // カードの 点数と 色（build_gas.mjs が js/data/cards.js から 書きこむ）。デッキの チェックに つかう
 // 「ゲームを 最新に する」で GitHub から とった ほうが 新しければ、そちらを つかう（cards_()）
 var CARDS = /*CARDS*/{};
@@ -31,6 +50,7 @@ var CARDS = /*CARDS*/{};
 var SET_IDS = /*SETS*/{ main: [1, 2], extra: [], released: [1, 2] };
 var BUILT = /*BUILT*/0;          // この Code.gs と index.html を つくった 時刻（build_gas.mjs）
 var SERVER_VER = /*SERVER*/'';   // サーバーの しくみの 版（tools/gas_Code.gs の ハッシュ）。ゲーム本体と あって いないと 最新に できない
+var ORIPA_BUILT = /*ORIPA_BUILT*/0; // oripa.html（さんすうオリパ）を つくった 時刻（build_gas.mjs）
 var NAME_A = 20, NAME_B = 20; // なまえの 定型語の 数（js/ui/online.js の NAME_A・NAME_B）
 var CODE_C = 10;              // あいことばの 3つめの ことば（かず）の 数
 var DECK_SIZE = 20, CAPACITY = 30, CAP_MAX = 40; // とうの キャパシティは 1階ごとに ＋2（5階 38点・ストリクスヘイヴンの 6階 40点）。ゴーストは CAP_MAX まで
@@ -54,7 +74,7 @@ var SHEETS = {
   used: ['あいことばの記録', ['ことば', 'ひと', '日時']],
   daily: ['きょうのぼうけん', ['日づけ', 'ひと', 'なまえ1', 'なまえ2', '階', 'ぴったり', 'ターン', '日時']],
   save: ['ひきつぎ', ['ひと', '日時', 'おおきさ', 'データ']],
-  game: ['ゲーム本体', ['index', 'cards']] // GitHub から とった ゲーム本体と カードの 一覧（45000字ずつ 下へ）。さわらない
+  game: ['ゲーム本体', ['index', 'cards', 'oripa']] // GitHub から とった ゲーム本体・カードの 一覧・さんすうオリパ（45000字ずつ 下へ）。さわらない
 };
 // せってい シートの こうもく：[キー, はじめの あたい, せつめい]
 var CONF = [
@@ -91,7 +111,7 @@ function sh_(k) {
     s.getRange(1, 1, 1, d[1].length).setValues([d[1]]).setFontWeight('bold');
     s.setFrozenRows(1);
     if (k === 'conf') s.getRange(2, 1, CONF.length, 3).setValues(CONF);
-    if (k === 'game') { if (s.getMaxRows() < 120) s.insertRowsAfter(s.getMaxRows(), 120 - s.getMaxRows()); s.getRange(1, 1, s.getMaxRows(), 2).setNumberFormat('@'); try { s.hideSheet(); } catch (err) { /* みえても よい */ } }
+    if (k === 'game') { if (s.getMaxRows() < 150) s.insertRowsAfter(s.getMaxRows(), 150 - s.getMaxRows()); s.getRange(1, 1, s.getMaxRows(), 3).setNumberFormat('@'); try { s.hideSheet(); } catch (err) { /* みえても よい */ } }
   }
   SH_[k] = s;
   return s;
@@ -648,25 +668,46 @@ function mtgDailyBoard(q) {
 function saveInfo_(me) { var h = findRow_('save', me); return h ? { at: ms_(h.r[1]), size: num_(h.r[2]) } : null; }
 function needWho_() { var me = who_(); if (!me) throw new Error('学校の アカウントで ひらいて ください'); return me; }
 // あずける：data は セーブの 文字列（JSON）→ { at, size }
-function mtgSaveUpload(data) {
-  var me = needWho_();
+function mtgSaveUpload(data) { return saveTo_(needWho_(), data, false); }
+// もどす → { at, data }（あずけて いなければ null）
+function mtgSaveDownload() { return saveOf_(needWho_()); }
+function saveCheck_(data) {
   data = String(data || '');
   if (!data || data.length > SAVE_MAX) throw new Error('セーブが 大きすぎる');
   try { JSON.parse(data); } catch (err) { throw new Error('セーブが こわれて いる'); } // こわれた データは うけとらない
+  return data;
+}
+// me の 行に 書く。onlyNew：まだ 行が ない とき だけ 書く（ある ときは 書かずに いまの セーブを かえす）
+function saveTo_(me, data, onlyNew) {
+  data = saveCheck_(data);
   var row = [me, time_(Date.now()), data.length];
   for (var k = 0; k < data.length; k += SAVE_CELL) row.push(data.slice(k, k + SAVE_CELL));
   return withLock_(function () {
     var h = findRow_('save', me), s = sh_('save');
+    if (h && onlyNew) return { imported: false, at: ms_(h.r[1]), data: h.r.slice(3).map(str_).join('') };
     if (h) { s.getRange(h.i + 2, 1, 1, s.getLastColumn()).clearContent(); put_('save', h.i, row); } else add_('save', row);
-    return saveInfo_(me);
+    var info = saveInfo_(me);
+    if (onlyNew) info.imported = true;
+    return info;
   });
 }
-// もどす → { at, data }（あずけて いなければ null）
-function mtgSaveDownload() {
-  var me = needWho_(), h = findRow_('save', me);
+function saveOf_(me) {
+  var h = findRow_('save', me);
   if (!h) return null;
   return { at: ms_(h.r[1]), data: h.r.slice(3).map(str_).join('') };
 }
+
+// ───── さんすうオリパ（?app=oripa）の セーブ ─────
+// 「ひきつぎ」シートの 行を つかう。本編の ひきつぎとは べつの 行（ひと ＝ 読めない 番号 ＋「:oripa」）なので、まざらない
+// オリパの 画面は ひらいた とき mtgOripaLoad で もどし、セーブが かわる たびに mtgOripaSave で あずける（js/ui/oripa-gas.js）
+function oripaWho_() { return needWho_() + ':oripa'; }
+// → { at, data }（まだ なければ null）
+function mtgOripaLoad() { return saveOf_(oripaWho_()); }
+// あずける：data は オリパの セーブ ぜんぶ（JSON）→ { at, size }
+function mtgOripaSave(data) { return saveTo_(oripaWho_(), data, false); }
+// はじめて GAS 版を ひらいた とき：端末の セーブを 1回 だけ とりこむ。もう サーバーに セーブが ある ときは 書かない（上書き しない）
+// → { imported: true, at, size } か { imported: false, at, data（サーバーの セーブ） }
+function mtgOripaImport(data) { return saveTo_(oripaWho_(), data, true); }
 
 // ───── あいことば（docs/PROMO.md 2.2）─────
 // ことばは 3つの 番号「a-b-c」（なまえの 定型語 NAME_A・NAME_B と かず）。プルダウンで えらぶので 打ちまちがいが ない
@@ -770,6 +811,20 @@ function data_() {
   var cd = JSON.parse(cj);
   return (DATA_ = { cards: cd.cards, sets: cd.sets });
 }
+// とって ある さんすうオリパ（「ゲーム本体」シートの 3れつめ）。clasp で 上げた ほうが 新しければ ''（any：おなじ 版でも）
+function oripaMeta_() { var v = PropertiesService.getScriptProperties().getProperty('ORIPA_META'); return v ? JSON.parse(v) : null; }
+function oripaGame_(any) {
+  var meta = oripaMeta_();
+  if (!meta || !(any || meta.built > ORIPA_BUILT)) return '';
+  var c = CacheService.getScriptCache(), keys = [];
+  for (var i = 0; i < (meta.parts || 0); i++) keys.push('oripa:' + meta.sha + ':' + i);
+  var got = keys.length ? c.getAll(keys) : {};
+  if (keys.length && keys.every(function (k) { return k in got; })) return keys.map(function (k) { return got[k]; }).join('');
+  var s = sh_('game'), n = s.getLastRow(), html = n < 2 ? '' : s.getRange(2, 3, n - 1, 1).getValues().map(function (r) { return str_(r[0]); }).join(''), put = {};
+  for (var k = 0, j = 0; k < html.length; k += CHUNK_CACHE, j++) put['oripa:' + meta.sha + ':' + j] = html.slice(k, k + CHUNK_CACHE);
+  try { c.putAll(put, 21600); meta.parts = Object.keys(put).length; PropertiesService.getScriptProperties().setProperty('ORIPA_META', JSON.stringify(meta)); } catch (err) { /* キャッシュ できなくても シートから よめる */ }
+  return html;
+}
 function gameRows_() { var s = sh_('game'), n = s.getLastRow(); return n < 2 ? [] : s.getRange(2, 1, n - 1, 2).getValues(); }
 function gameMeta_() { var v = PropertiesService.getScriptProperties().getProperty('GAME_META'); return v ? JSON.parse(v) : null; }
 function cards_() { return data_().cards; }
@@ -787,25 +842,33 @@ function mtgAdminUpdate() {
   try { sha = JSON.parse(fetch_('https://api.github.com/repos/' + REPO + '/commits/' + encodeURIComponent(branch))).sha || branch; } catch (err) { /* API が だめでも ブランチ名で とる */ }
   var base = 'https://raw.githubusercontent.com/' + REPO + '/' + sha + '/' + GAME_DIR;
   var html = fetch_(base + 'index.html'), cj = fetch_(base + 'cards.json'), cd = JSON.parse(cj);
+  // さんすうオリパ（oripa.html）：まだ ない ブランチなら とばす（本編だけ 最新に する）
+  var oh = '', om = null;
+  try { oh = fetch_(base + 'oripa.html'); } catch (err) { oh = ''; }
+  if (oh) { om = /<!--oripa-built:(\d+) server:(\w*)-->/.exec(oh); if (!om || oh.indexOf('pack-js') < 0) throw new Error('さんすうオリパの ファイルが おかしい'); }
   var m = /<!--mtg-built:(\d+) server:(\w*)-->/.exec(html);
   if (!m || html.indexOf('pack-js') < 0 || !cd.cards) throw new Error('ゲーム本体の ファイルが おかしい');
-  if (m[2] !== SERVER_VER || cd.server !== SERVER_VER) throw new Error('サーバー（Code.gs）が かわって います。さきに 新しい Code.gs を clasp push して、デプロイを 新バージョンに して ください');
+  if (m[2] !== SERVER_VER || cd.server !== SERVER_VER || (om && om[2] !== SERVER_VER)) throw new Error('サーバー（Code.gs）が かわって います。さきに 新しい Code.gs を clasp push して、デプロイを 新バージョンに して ください');
   var built = Number(m[1]);
   withLock_(function () {
-    var s = sh_('game'), rows = [], n = Math.max(Math.ceil(html.length / SAVE_CELL), Math.ceil(cj.length / SAVE_CELL));
-    for (var i = 0; i < n; i++) rows.push([html.slice(i * SAVE_CELL, (i + 1) * SAVE_CELL), cj.slice(i * SAVE_CELL, (i + 1) * SAVE_CELL)]);
+    var s = sh_('game'), rows = [], n = Math.max(Math.ceil(html.length / SAVE_CELL), Math.ceil(cj.length / SAVE_CELL), Math.ceil(oh.length / SAVE_CELL));
+    for (var i = 0; i < n; i++) rows.push([html.slice(i * SAVE_CELL, (i + 1) * SAVE_CELL), cj.slice(i * SAVE_CELL, (i + 1) * SAVE_CELL), oh.slice(i * SAVE_CELL, (i + 1) * SAVE_CELL)]);
     if (s.getMaxRows() < n + 1) s.insertRowsAfter(s.getMaxRows(), n + 1 - s.getMaxRows());
-    if (s.getLastRow() > 1) s.getRange(2, 1, s.getLastRow() - 1, 2).clearContent();
-    s.getRange(2, 1, n, 2).setNumberFormat('@').setValues(rows);
+    if (s.getMaxColumns() < 3) s.insertColumnsAfter(s.getMaxColumns(), 3 - s.getMaxColumns());
+    if (s.getLastRow() > 1) s.getRange(2, 1, s.getLastRow() - 1, 3).clearContent();
+    s.getRange(2, 1, n, 3).setNumberFormat('@').setValues(rows);
     var meta = { at: Date.now(), sha: String(sha).slice(0, 40), branch: branch, size: html.length, built: built, parts: 0 };
-    PropertiesService.getScriptProperties().setProperty('GAME_META', JSON.stringify(meta));
+    var p = PropertiesService.getScriptProperties();
+    p.setProperty('GAME_META', JSON.stringify(meta));
+    if (om) p.setProperty('ORIPA_META', JSON.stringify({ at: meta.at, sha: meta.sha, branch: branch, size: oh.length, built: Number(om[1]), parts: 0 }));
+    else p.deleteProperty('ORIPA_META');
     DATA_ = null;
   });
   return gameInfo_();
 }
 // いま 出して いる ゲームの 版 → { from: 'github'|'file', at, sha, branch, built }
 function gameInfo_() {
-  var meta = fresh_();
-  if (meta) return { from: 'github', at: meta.at, sha: meta.sha, branch: meta.branch, built: meta.built };
-  return { from: 'file', built: BUILT, branch: String(conf_()['読みこみ元'] || '') };
+  var meta = fresh_(), om = oripaMeta_(), oripa = om && om.built > ORIPA_BUILT ? { from: 'github', built: om.built, sha: om.sha } : { from: 'file', built: ORIPA_BUILT };
+  if (meta) return { from: 'github', at: meta.at, sha: meta.sha, branch: meta.branch, built: meta.built, oripa: oripa };
+  return { from: 'file', built: BUILT, branch: String(conf_()['読みこみ元'] || ''), oripa: oripa };
 }

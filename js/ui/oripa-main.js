@@ -1,0 +1,14 @@
+// 合体版「Mathematics of the Gathering〜さんすうオリパ〜」の 入口（tools/build_oripa.mjs が sansu-oripa.html に まとめる）
+// 土台は パック＆バトル 単体版。がくしゅう（けいさんオリパの 出題）を たした もの。docs/SANSU_ORIPA.md
+// GAS の 上（?app=oripa）では、さきに サーバーの セーブを この 端末に うつしてから（oripa-gas.js）アプリを よみこむ（セーブは よみこむ ときに よまれる ため）
+import './oripa-on.js'; // かならず いちばん はじめ
+import { oripaSync, syncNote } from './oripa-gas.js';
+
+(async () => {
+  await oripaSync(); // GAS で ない ときは すぐ おわる
+  const [{ pbMenu }, L, K, { sheet }] = await Promise.all([import('./packbattle.js'), import('./learn.js'), import('./kakikae.js'), import('./view.js')]);
+  // どうさかくにん用：URL に #dbg を つけた とき だけ、いまの もんだいを そとから 見られる（tools/e2e_oripa.mjs が つかう）
+  if (/dbg/.test(location.hash)) window.__oripaTest = { peek: L.learnPeek, poke: L.learnPoke, ups: L.learnUps, kaki: K.kakiPeek, kakiWrite: K.kakiWrite, kakiModel: K.kakiModel };
+  pbMenu(() => document.getElementById('app'), null);
+  syncNote(sheet); // とりこんだ ときなどの おしらせ
+})();

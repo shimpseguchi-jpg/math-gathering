@@ -1,5 +1,5 @@
 // 画面の部品：カードの見た目・ルビ・下から出るシート
-import { CARD_ART } from '../data/cardart.js'; // カードID → イラスト（単体版は まだ から。たたかいの くわしくに 出す）
+import { CARD_ART } from '../data/cardart.js'; // カードID → イラスト（tools/gen_cardart.mjs。ない カードは 色の マーク）
 import { LORE } from '../data/lore.js';
 import { CARD_TEXT, ENEMY_TEXT, plainName } from '../data/texts.js';
 import { colorsOf, pt, basePT as rawPT, hasKw, isCreature, COLOR_JA, ANOM_JA } from '../engine/game.js';
@@ -132,8 +132,34 @@ const basePT = (def) => [def.pow, def.tou].map((v) => (typeof v === 'number' ? v
 
 const costLabel = (def) => (def.x ? `${def.xMul > 1 ? def.xMul : ''}X+${def.cost}` : String(def.cost ?? 0));
 
+// ---- がくしゅうモードの カード（2026-11-30 第15弾）：カードの 文・効果・キーワード・レアリティを 出さない ----
+// 出すのは 名前・色・イラスト・マナコスト・パワー・タフネス だけ（パワー／タフネスの ない カードは「—」）。
+// 合体版の がくしゅうモードの 画面（ui/packbattle.js の lookPop）で on、TCGモードの 画面（look）で off。単体版・本編は いつも off
+let PLAIN = false;
+export const setPlainCards = (v) => { PLAIN = !!v; };
+export const plainCards = () => PLAIN;
+const plainPT = (def) => (def.types?.includes('creature') ? basePT(def) : '—');
+const colorWords = (def) => { const cs = colorsOf(def); return cs.length ? cs.map((c) => COLOR_NAME[c]).join('・') : 'むしょく'; };
+function plainFace(def, o = {}) {
+  const i = info(def);
+  return `<div class="card plain ${colorClass(def, o.enemy)} ${o.cls || ''}" data-id="${esc(o.dataId ?? '')}">
+    <div class="card-top"><span class="cost">${esc(costLabel(def))}</span>${pipsOf(def)}</div>
+    <div class="card-name">${ruby(i.name)}</div>
+    <div class="card-pt">${plainPT(def)}</div>
+  </div>`;
+}
+function plainFull(def) {
+  const i = info(def), cs = colorsOf(def);
+  return `<div class="fcard plain ${colorClass(def)}${CARD_ART[def.id] ? ' art' : ''}">
+    <div class="fc-head"><span class="fc-name">${ruby(i.name)}</span><span class="cost">${esc(costLabel(def))}</span></div>
+    ${CARD_ART[def.id] ? `<div class="fc-art has-img"><img src="${CARD_ART[def.id]}" alt="" draggable="false"></div>` : `<div class="fc-art">${cs.length > 1 ? cs.map((c) => `<span class="emb m-${c}">${emblem(c)}</span>`).join('') : (cs.length ? cs : ['C']).map(emblem).join('')}</div>`}
+    <div class="fc-plain"><span class="fc-color">いろ：${colorWords(def)}</span><b class="fc-pt">${plainPT(def)}</b></div>
+  </div>`;
+}
+
 // 手札・プールのカード（def だけ）
 export function cardFace(def, o = {}) {
+  if (o.plain ?? PLAIN) return plainFace(def, o);
   const i = info(def);
   const pts = def.types?.includes('creature') ? basePT(def) : '';
   const kws = (def.kw || []).map((k) => (k === 'convoke' && /^ZZ/.test(def.id || '') ? '終結スキル' : KW[k])).filter(Boolean); // ゼンゼロの 召集は「終結スキル」
@@ -160,15 +186,16 @@ const pipsOf = (def) => { const cs = def.banner ? [...def.banner] : colorsOf(def
 
 // 本物の カードの ような 大きい 表（パックを あけた とき）：名前・コスト・絵の わく・タイプ・文・算数・P/T
 // 文が 長い カードは 字を 小さく する（それでも 入らなければ 文の ところだけ スクロール）
-export function fullCard(def) {
+export function fullCard(def, o = {}) {
+  if (o.plain ?? PLAIN) return plainFull(def);
   const i = info(def);
   const cs = colorsOf(def);
   const len = noRuby(i.text).replace(/\*/g, '').length;
   const size = len > 105 ? 'xs' : len > 70 ? 's' : len > 40 ? 'm' : 'l';
   const pts = def.types?.includes('creature') ? basePT(def) : '';
-  return `<div class="fcard ${colorClass(def)}">
+  return `<div class="fcard ${colorClass(def)}${CARD_ART[def.id] ? ' art' : ''}">
     <div class="fc-head"><span class="fc-name">${ruby(i.name)}</span><span class="cost">${esc(costLabel(def))}</span></div>
-    <div class="fc-art">${cs.length > 1 ? cs.map((c) => `<span class="emb m-${c}">${emblem(c)}</span>`).join('') : (cs.length ? cs : ['C']).map(emblem).join('')}</div>
+    ${CARD_ART[def.id] ? `<div class="fc-art has-img"><img src="${CARD_ART[def.id]}" alt="" draggable="false"></div>` : `<div class="fc-art">${cs.length > 1 ? cs.map((c) => `<span class="emb m-${c}">${emblem(c)}</span>`).join('') : (cs.length ? cs : ['C']).map(emblem).join('')}</div>`}
     <div class="fc-type"><span>${richType(i.type)}</span><span class="fc-rar r-${def.rar}">${esc(def.rar || '')}</span></div>
     <div class="fc-text ${size}">
       <p>${richText(i.text) || '（とくべつな のうりょくは ない）'}</p>
@@ -261,6 +288,7 @@ function colorRow(def) {
 
 // うらの ある カード（パエトーン → イアス。2026-11-08）：オーラ・装備品と おなじ ように、右から 左へ スワイプで うらの せつめい
 export function detail(def, o = {}) {
+  if (o.plain ?? PLAIN) return plainFull(def); // がくしゅうモード：文を 出さない 大きい カード
   if (!def.flip) return detailOne(def, o);
   const b = info(def.flip).name;
   return `<p class="swipe-hint">${ruby(`← スワイプで うら「${b}」を 見る`)}</p><div class="swipe">

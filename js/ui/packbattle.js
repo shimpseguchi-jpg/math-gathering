@@ -9,7 +9,7 @@ import { CATS, QUIZ_SECONDS } from '../data/quiz.js';
 import {
   PB, PB_NAME, PB_STAGES, PB_STARTER, PB_TREE, quizGain, battleGain, deckProblems,
   foesOf, pbFloor, strongOk, strongFoe, PB_PASSIVE, topStage, endlessAt, PB_SIG, PB_PAL, SIG_COPIES, PB_MAIN, ghostDeck, antePick, antePool, capOf, deckMaxOf, packsFor, migrateProgress,
-  PB_UNLOCK, packOpen, unlockWins, unlockStage,
+  PB_UNLOCK, packOpen, unlockWins, unlockStage, PB_TREE_LEARN, learnUnitOpen, ORIPA_NAME, trialPick, trialPack, TRIAL_LEGENDS,
 } from '../data/packbattle.js';
 import { HARD_TIERS, hardSession } from '../data/quiz2.js';
 import { PB_FACES } from '../data/pbfaces.js';
@@ -19,21 +19,31 @@ import { openPack, DECK_SIZE } from '../engine/run.js';
 import { startBattle } from './battle.js';
 import { rtMenu } from './rt.js';
 import { hasServer } from './server.js';
-import { gacha } from './gacha.js';
+import { gacha, gxConfettiHTML } from './gacha.js';
 import { deckBuilder, FLOOR_NAMES } from './app.js';
 import { autoCards } from './construct.js';
 import { MAX_COPY } from './collection.js';
 import { studyScreen } from './study.js';
 import { zukanPack } from './zukan.js';
 import { applyTheme } from './settings.js';
-import { isSolo } from './solo.js';
-import { soundOn, setSound } from './sfx.js';
+import { isSolo, isOripa } from './solo.js';
+import { learnMenu, freshLearn, fixLearn } from './learn.js';
+import { easyMenu } from './easybattle.js';
+import { fullCan, isFull, setFull, homeTip } from './fullscreen.js';
+import { soundOn, setSound, sfx } from './sfx.js';
 import { nextStep as titleStep, unlockSheet, NEWS_TEXT } from './unlock.js';
-import { sheet, esc, ruby, info, fullCard, toast, COLOR_NAME, cardFace } from './view.js';
+import { sheet, esc, ruby, info, fullCard, toast, COLOR_NAME, cardFace, byColorCost, setPlainCards } from './view.js';
 
 // 単体版（パック＆バトル だけの ゲーム）は べつの セーブ（本編の パック＆バトルと まざらない）。セーブの 中にも solo の しるし
 const SOLO = isSolo();
-const KEY = SOLO ? 'mtg-packbattle-solo-v1' : 'mtg-packbattle-v1';
+// 合体版「さんすうオリパ」（docs/SANSU_ORIPA.md）：単体版の うえに がくしゅうを たした もの。セーブは この アプリ だけの キー（まえの アプリの セーブは ひきつがない・さわらない）
+// ポイント（pts）を「コイン」と よぶ。ショップ・デッキ・せいちょうは はじめから あいて いる（open）。セーブに learn（がくしゅうの すすみ）
+const ORIPA = isOripa();
+const KEY = ORIPA ? 'motg-sansu-oripa-v1' : SOLO ? 'mtg-packbattle-solo-v1' : 'mtg-packbattle-v1';
+const NAME = ORIPA ? ORIPA_NAME : PB_NAME;
+// 合体版の ことば：「ポイント」→「コイン」（「せいちょうポイント」は そのまま）、「100P」→「100コイン」。画面に 出す 文に かける
+const c = (h) => (ORIPA ? String(h).replace(/(せいちょう)?ポイント/g, (m, g) => (g ? m : 'コイン')).replace(/(\d)\s?P(?![A-Za-z0-9])/g, '$1コイン').replace(/(<\/b>)P(?![A-Za-z0-9])/g, '$1コイン').replace('もんだいを といて ためよう', 'がくしゅうで ためよう').replace('>もんだいへ<', '>がくしゅうへ<').replace('もんだいで コインを ためて', 'がくしゅうで コインを ためて') : h);
+const TREE = ORIPA ? [PB_TREE_LEARN, ...PB_TREE] : PB_TREE;
 const FILTER_KEY = SOLO ? 'mtg-build-filter-pb-solo' : 'mtg-build-filter-pb'; // デッキの「こまかく」（ぼうけん・こうちくとは べつに のこす）
 // { pts：ポイント, cards：{ id: もって いる まい数 }, decks：[{ id, name, cards: [id…] }], active：つかう デッキの id, wins：たおした てきの 数, seed：てきを きめる 数,
 //   quiz：{ n：といた 数, ok：せいかい, sessions }, cats：もんだいの しゅるい, opened：あけた パック, earned：ためた ポイントの 合計, lost：さいごの たたかいで まけた,
@@ -43,7 +53,7 @@ const FILTER_KEY = SOLO ? 'mtg-build-filter-pb-solo' : 'mtg-build-filter-pb'; //
 //   gp：せいちょうポイント, tree：{ 枝の id: とった 数 } }
 const count = (ids) => ids.reduce((m, id) => { m[id] = (m[id] || 0) + 1; return m; }, {});
 const starterDeck = () => ({ id: 'd0', name: PB_STARTER.name, cards: [...PB_STARTER.cards] });
-const fresh = () => ({ v: 8, beat: {}, stage: 0, endless: 0, gp: 0, tree: {}, packs: {}, pts: PB.start, cards: count(PB_STARTER.cards), decks: [starterDeck()], active: 'd0', wins: 0, seed: Math.floor(Math.random() * 1e9), quiz: { n: 0, ok: 0, sessions: 0 }, cats: null, opened: 0, earned: 0, lost: 0, starter: 1, fresh: 0, open: 0, ...(SOLO ? { solo: 1 } : {}) });
+const fresh = () => ({ v: 8, beat: {}, stage: 0, endless: 0, gp: 0, tree: {}, packs: {}, pts: PB.start, cards: count(PB_STARTER.cards), decks: [starterDeck()], active: 'd0', wins: 0, seed: Math.floor(Math.random() * 1e9), quiz: { n: 0, ok: 0, sessions: 0 }, cats: null, opened: 0, earned: 0, lost: 0, starter: 1, fresh: 0, open: ORIPA ? 1 : 0, ...(ORIPA ? { oripa: 1, learn: freshLearn(), tcg: 0 } : {}), ...(SOLO ? { solo: 1 } : {}) });
 function load() {
   try {
     const v = JSON.parse(localStorage.getItem(KEY) || 'null');
@@ -90,9 +100,17 @@ function load() {
         s.tree = { ...(s.tree || {}) }; delete s.tree.pack;
         //    みならいパック・きそデッキにも 入って いる カード（わらの 魔女 ＝ 第3弾 など）は かぞえない：それだと だれでも ひらいて しまう
         const p1 = new Set(packsFor()[0].ids);
-        for (const p of packsFor()) if (PB_UNLOCK[p.id] && p.ids.some((id) => !p1.has(id) && (s.cards?.[id] || 0) > 0)) s.packs[p.id] = 1;
+        const mine = (id) => (s.cards?.[id] || 0) - (v.trial?.got?.[id] || 0); // おためしで 出た カードは かぞえない（合体版）
+        for (const p of packsFor()) if (PB_UNLOCK[p.id] && p.ids.some((id) => !p1.has(id) && mine(id) > 0)) s.packs[p.id] = 1;
       }
       s.v = 8;
+      if (ORIPA) {
+        s.learn = fixLearn(v.learn); s.open = 1;
+        // TCGモード（2026-11-29）：まえの 合体版の セーブ（tcg が ない）で、もう あそんで いた 人は ひらいた ことに する
+        //   あそんで いた ＝ パックを あけた・てきに かった・きそデッキより 多く カードを もって いる
+        if (v.tcg == null) { const st = count(PB_STARTER.cards); s.tcg = v.opened > 0 || v.wins > 0 || Object.values(v.beat || {}).some((n) => n > 0) || Object.entries(v.cards).some(([id, n]) => n > (st[id] || 0)) ? 1 : 0; }
+        else s.tcg = v.tcg ? 1 : 0;
+      }
       return s;
     }
   } catch { /* こわれていたら はじめから */ }
@@ -106,17 +124,18 @@ const app = () => APP();
 
 // ---- みため：この モードは いつも ドット（GBA ふう）。せっていの みためは かえない（タイトルに もどる ときに もどす） ----
 // pb-on：この モードの あいだだけ（もんだいの 画面も ドットの わく・ボタンに する。css の :root.pb-on[data-theme="gba"]）
-const look = () => { const r = document.documentElement; r.classList.add('pb-on'); r.dataset.theme = 'gba'; };
+const look = () => { const r = document.documentElement; r.classList.add('pb-on'); r.dataset.theme = 'gba'; setPlainCards(false); }; // TCGモード・単体版：カードの 文を ぜんぶ 出す
 const leave = () => { document.documentElement.classList.remove('pb-on'); applyTheme(); BACK(); };
 // ドットの 絵（9×9 の ます）：X の ところを ぬる
 const pix = (rows) => `<svg class="pb-ico" viewBox="0 0 9 9" shape-rendering="crispEdges" aria-hidden="true">${rows.flatMap((r, y) => [...r].map((c, x) => (c === 'X' ? `<rect x="${x}" y="${y}" width="1" height="1"/>` : ''))).join('')}</svg>`;
 const ICON = {
+  learn: pix(['....X....', '....X....', '..XXXXX..', '....X....', '....X....', '.........', '..XXXXX..', '.........', '.........']), // がくしゅう（合体版）：＋ と −
   quiz: pix(['..XXXXX..', '.XX...XX.', '.XX...XX.', '.....XX..', '....XX...', '...XX....', '...XX....', '.........', '...XX....']),
   shop: pix(['.XXXXXXX.', '.X.X.X.X.', '.XXXXXXX.', '.X.....X.', '.X..X..X.', '.X.XXX.X.', '.X..X..X.', '.X.....X.', '.XXXXXXX.']),
   deck: pix(['..XXXXXX.', '..X....X.', 'XXXXXX.X.', 'X....X.X.', 'X....X.X.', 'X....XXX.', 'X....X...', 'X....X...', 'XXXXXX...']),
   grow: pix(['....X....', '...XXX...', '..XXXXX..', '.XXXXXXX.', '...XXX...', '...XXX...', '.X.XXX.X.', '.XXXXXXX.', '..XXXXX..']),
-  battle: pix(['.......XX', '......XXX', '.....XXX.', '....XXX..', 'X..XXX...', '.XXXX....', '..XX.....', '.XXXX....', 'XX..X....']),  rt: pix(['XX.....XX', 'XXX...XXX', '.XXX.XXX.', '..XXXXX..', '...XXX...', '..XXXXX..', '.XXX.XXX.', 'XXX...XXX', 'XX.....XX']), // リアルタイムたいせん（剣を まじえる）
-  zukan: pix(['XXXX.XXXX', 'X..X.X..X', 'X..X.X..X', 'XXXX.XXXX', '.........', 'XXXX.XXXX', 'X..X.X..X', 'X..X.X..X', 'XXXX.XXXX']), // 報酬プールの ボタン
+  battle: pix(['.......XX', '......XXX', '.....XXX.', '....XXX..', 'X..XXX...', '.XXXX....', '..XX.....', '.XXXX....', 'XX..X....']),  zukan: pix(['XXXX.XXXX', 'X..X.X..X', 'X..X.X..X', 'XXXX.XXXX', '.........', 'XXXX.XXXX', 'X..X.X..X', 'X..X.X..X', 'XXXX.XXXX']), // コレクション（合体版）
+  rt: pix(['XX.....XX', 'XXX...XXX', '.XXX.XXX.', '..XXXXX..', '...XXX...', '..XXXXX..', '.XXX.XXX.', 'XXX...XXX', 'XX.....XX']), // リアルタイムたいせん（剣を まじえる）
 };
 
 // ---- もちもの：カードは デッキの あいだで わけあえない ----
@@ -173,9 +192,11 @@ function checkOpen() {
 }
 
 // ---- つぎに する こと：はじめは バトル（きそデッキで 1かち）→ ショップと デッキが あく → もんだい → ショップ → デッキ → バトル ----
-function nextStep() {
+const learnOk = () => (ORIPA ? Object.values(S.learn.units).reduce((t, u) => t + u.ok, 0) : 0);
+function nextStep() { const n = nextStep0(); return ORIPA && n === 'quiz' ? 'learn' : n; } // 合体版：コインを ためるのは「がくしゅう」
+function nextStep0() {
   if (!S.open) return 'battle';
-  if (!S.quiz.n && !S.opened) return 'quiz'; // はじめて
+  if (!S.quiz.n && !S.opened && !learnOk()) return 'quiz'; // はじめて
   const afford = S.pts >= PB.pack;
   if (S.lost) return afford ? 'shop' : 'quiz'; // まけた あと：カードを ふやして つよく する
   if (deckInfo().problems.length) return !activeDeck() || canBuild() || S.decks.some(deckOk) ? 'deck' : afford ? 'shop' : 'quiz';
@@ -195,7 +216,13 @@ const GUIDE = {
   lostShop: 'まけても だいじょうぶ。「ショップ」で パックを あけて、デッキを つよく しよう。',
   lostQuiz: 'まけても だいじょうぶ。「もんだい」で ポイントを ためて、パックを あけよう。',
 };
-const guideText = (step) => (!S.open ? (S.lost ? GUIDE.lockedLost : GUIDE.locked) : step === 'quiz' && !S.quiz.n && !S.opened ? GUIDE.quiz0 : S.lost ? (step === 'shop' ? GUIDE.lostShop : GUIDE.lostQuiz) : step === 'deck' && deckInfo().problems.length ? GUIDE.deckFix : GUIDE[step]);
+const GUIDE_O = {
+  learn0: `まずは「がくしゅう」で コインを ためよう。はじめに ${PB.start}コインと「${PB_STARTER.name}」を もって いるので、すぐに パックを あけても、バトルに 出ても いいよ。`,
+  learn: 'コインが たりない ときは「がくしゅう」へ。けいさんは なんどでも できるよ。',
+  lostLearn: 'まけても だいじょうぶ。「がくしゅう」で コインを ためて、パックを あけよう。',
+};
+const guideText = (step) => (ORIPA && step === 'learn' ? (S.lost ? GUIDE_O.lostLearn : !learnOk() && !S.opened ? GUIDE_O.learn0 : GUIDE_O.learn) : ORIPA ? c(guideText0(step)) : guideText0(step));
+const guideText0 = (step) => (!S.open ? (S.lost ? GUIDE.lockedLost : GUIDE.locked) : step === 'quiz' && !S.quiz.n && !S.opened ? GUIDE.quiz0 : S.lost ? (step === 'shop' ? GUIDE.lostShop : GUIDE.lostQuiz) : step === 'deck' && deckInfo().problems.length ? GUIDE.deckFix : GUIDE[step]);
 
 // ---- ステージと あいて ----
 const top = () => topStage(S.beat, S.seed, S.stage); // ひらいて いる いちばん 上（PB_STAGES.length ＝ ぜんぶ クリア：むげんの たたかい）
@@ -211,7 +238,297 @@ export function pbMenu(appFn, back) {
   S = load(); VIEW = null; checkOpen(); save(); // まえの 形の セーブは ここで あたらしい 形に
   home();
 }
+// 合体版：ぜんがめんの ボタン（ホームと がくしゅうの メニュー）。おすと ぜんがめん、もう いちど おすと もどる。
+// ブラウザが ゆるさない とき（iPhone・ホーム画面に 追加した アプリ など）は、おすと わけを 出す（こわれない）
+const fullBtn = () => `<button type="button" class="btn oripa-full ${fullCan() ? '' : 'off'}" data-full="1" aria-pressed="${isFull()}">${isFull() ? 'ぜんがめんを やめる' : 'ぜんがめん'}</button>`;
+async function fullTap() {
+  if (!fullCan()) {
+    const alone = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+    await sheet(alone ? '<p>もう 画面 いっぱいで うごいて いる（ホーム画面から ひらいた アプリ）。</p>'
+      : `<p>この ブラウザでは、ボタンで ぜんがめんに できない。</p>${homeTip() ? '<p class="zk-note">共有（きょうゆう）の ボタン →「ホーム画面に 追加」で ひらくと、画面 いっぱいで あそべる。</p>' : ''}`, [{ label: 'とじる', value: 0, kind: 'primary' }], { title: 'ぜんがめん' });
+    return;
+  }
+  setFull(!isFull());
+  await new Promise((r) => setTimeout(r, 350)); // きりかわるのを まつ
+}
+if (ORIPA) for (const ev of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(ev, () => { for (const b of document.querySelectorAll('.oripa-full')) { b.setAttribute('aria-pressed', isFull()); b.textContent = isFull() ? 'ぜんがめんを やめる' : 'ぜんがめん'; } });
+// 合体版の ホーム（2026-11-29 改）：2つの モード
+//  がくしゅうモード（はじめ）：ホームの パネルは「がくしゅう」「パック（おためし）」「？？？」だけ。みためは ポップ（data-theme="pop"）
+//  TCGモード：「？？？」で パスワード（nozomi）を 入れると ひらく（S.tcg）。ひらいたら「？？？」は「TCGモード」の パネルに なる。
+//    TCGの メニュー：せいちょう・デッキ・バトル・パック（TCG）＝ショップ、小さい 入口に コレクション・もんだい。みためは ドット
+//  パスワードは 教室の ための かぎ（セキュリティでは ない）。かくさない
+const TCG_PASS = 'nozomi';
+// HUB：カードの 画面から もどる さき（'home'＝ホーム、'tcg'＝TCGの メニュー）
+let HUB = 'home';
+const homeL = () => (ORIPA && HUB === 'tcg' ? 'TCGモードへ' : 'ホームへ');
+const lookPop = () => { const r = document.documentElement; r.classList.add('pb-on'); r.dataset.theme = 'pop'; setPlainCards(true); }; // がくしゅうモード：カードは 名前・色・イラスト・コスト・P/T だけ（第15弾）
+const foot = () => `<div class="row-btns pb-solo"><button type="button" class="btn" data-snd="1" aria-pressed="${soundOn()}">おと ${soundOn() ? 'あり' : 'なし'}</button><button type="button" class="btn ghost" data-reset="1">はじめから やりなおす</button></div>`;
+async function footTap(b, again) {
+  if (b.dataset.full) { await fullTap(); again(); return true; }
+  if (b.dataset.snd) { setSound(!soundOn()); again(); return true; }
+  if (b.dataset.reset) {
+    const v = await sheet(S.tcg ? '<p>コイン・カード・デッキ・がくしゅうの すすみ・たおした てきの 数を ぜんぶ けして、はじめから やりなおす？ TCGモードも また ロックに もどる。もとに もどせない。</p>' : '<p>コイン・カード・がくしゅうの すすみを ぜんぶ けして、はじめから やりなおす？ もとに もどせない。</p>', [{ label: 'やりなおす', value: 1 }, { label: 'やめる', value: 0, kind: 'primary' }], { title: 'はじめから やりなおす' });
+    if (v) { S = fresh(); VIEW = null; save(); }
+    again(); return true;
+  }
+  return false;
+}
+function homeGuide() {
+  // がくしゅうモード（TCGモードが ひらく まえ）は TCGモード・せいちょう・デッキ などに ふれない（2026-11-30）
+  if (!learnOk()) return 'まずは「がくしゅう」で けいさん しよう。せいかいすると コインが もらえるよ。';
+  if (S.pts >= PB.pack && !S.opened) return `コインが ${PB.pack} たまったね！「パック（おためし）」で カードを あけて みよう。`;
+  if (S.pts < PB.pack) return `「がくしゅう」で コインを ためよう。${PB.pack}コインで おためしパックが 1つ あけられるよ。`;
+  return S.tcg ? '「TCGモード」で デッキを くんで、てきと たたかえるよ。' : 'がくしゅうで コインを ためて、おためしパックで カードを あつめよう。';
+}
+function homeOripa() {
+  HUB = 'home';
+  lookPop(); document.title = ORIPA_NAME;
+  const units = Object.keys(S.learn.units).filter((u) => learnUnitOpen(S.tree, u)).length;
+  const nx = !learnOk() || S.pts < PB.pack ? 'learn' : !S.opened ? 'trial' : S.tcg ? 'tcg' : 'learn';
+  const panel = (go, cls, ico, name, sub, em) => `<li><button type="button" class="pop-panel ${cls} ${nx === go ? 'next' : ''}" data-go="${go}"><b class="pop-ico">${ico}</b><span><i class="st-title">${name}</i><small>${sub}</small></span>${em ? `<em>${em}</em>` : ''}</button></li>`;
+  app().innerHTML = `<main class="zukan construct pb oripa pop">
+    <div class="oripa-head"><div><p class="pop-mode">がくしゅうモード</p><h2 class="oripa-title">Mathematics of the Gathering<small>〜さんすうオリパ〜</small></h2></div>${fullBtn()}</div>
+    <ul class="pb-stats">
+      <li><span>コイン</span><b id="pb-pts">${S.pts}</b><small>コイン</small></li>
+      <li><span>せいちょうポイント</span><b id="pb-gp-home">${S.gp}</b><small>ポイント</small></li>
+      <li><span>せいかい</span><b>${learnOk()}</b><small>もん</small></li>
+      <li><span>カード</span><b>${totalCards()}</b><small>まい（${kinds().length}しゅるい）</small></li>
+    </ul>
+    <p class="pb-guide">${esc(homeGuide())}</p>
+    <ol class="pb-steps oripa-doors">
+      ${panel('learn', 'p-learn', '＋−', 'がくしゅう', ruby('たんげんを えらんで けいさん。せいかいで コイン。だんが 上がると コインも ふえる！'), `たんげん ${units} / ${Object.keys(S.learn.units).length}`)}
+      ${panel('trial', 'p-trial', ICON.shop, 'パック（おためし）', `コインで おためしパックを あけて カードを あつめよう（1つ ${PB.pack}コイン）`, S.pts >= PB.pack ? `${Math.floor(S.pts / PB.pack)}つ あけられる` : `あと ${PB.pack - S.pts}コイン`)}
+      ${panel('binder', 'p-binder', ICON.zukan, 'カードバインダー', 'あつめた カードを 見よう', `${kinds().length}しゅるい`)}
+      ${panel('easy', 'p-easy', ICON.battle, 'かんたんバトル', 'クリーチャーを 5しゅるい えらんで あそぼう。かつと コイン！', '')}
+      ${S.tcg ? panel('tcg', 'p-tcg', ICON.battle, 'TCGモード', 'デッキを くんで バトル・せいちょう・ぜんぶの パック', '')
+        : panel('gate', 'p-gate', '？', '？？？', 'なにかが ねむって いる…', '')}
+    </ol>
+    ${foot()}
+  </main>`;
+  app().onclick = async (e) => {
+    const b = e.target.closest('button'); if (!b || b.disabled) return;
+    if (await footTap(b, homeOripa)) return;
+    const go = { learn, trial, binder: () => { HUB = 'home'; collection(true); }, easy: () => { HUB = 'home'; lookPop(); easyMenu({ app: APP, get: () => S, save, back: home }); }, gate: () => gate(), tcg: tcgMenu }[b.dataset.go];
+    if (go) return go();
+  };
+}
+// 「？？？」：パスワードを 入れる 画面（まちがえても なにも へらない）
+// 2026-11-30：OS の キーボードは 出さない。アプリの 中の アルファベット キーボード（a〜z・1もじ けす・けってい・やめる）で 入れる。
+// 入力らん（input）は つかわない ので、iPad でも キーボードが 立ち上がらない。パソコンの キーボードでも 打てる
+const GATE_KEYS = ['abcdefg', 'hijklmn', 'opqrstu', 'vwxyz'];
+let PW = '';
+const pwShow = () => { const o = app().querySelector('#pop-pw'); if (o) { o.textContent = PW; o.classList.toggle('empty', !PW); } };
+function gateTry() {
+  const v = PW.normalize('NFKC').trim().toLowerCase(); // ぜんかくの 文字・大文字・まえと うしろの くうはくも おなじに みる
+  if (!v) return;
+  PW = '';
+  if (v !== TCG_PASS) return gate(1);
+  S.tcg = 1; save();
+  return unlocked();
+}
+function gateType(k) {
+  if (k === 'del') PW = PW.slice(0, -1);
+  else if (PW.length < 20) PW += k;
+  pwShow();
+}
+function gate(err = 0) {
+  lookPop(); document.title = `？？？｜${ORIPA_NAME}`;
+  PW = '';
+  app().innerHTML = `<main class="zukan construct pb pop pop-gate">
+    <p class="pop-mode">がくしゅうモード</p>
+    <h2>？？？</h2>
+    <p class="pb-guide">パスワードを 入れてね。せんせいに おしえて もらった ことばだよ。</p>
+    <div class="pop-pass">
+      <p class="pop-pw-label">パスワード</p>
+      <p id="pop-pw" class="pop-pw empty" role="status" aria-live="polite" aria-label="パスワード"></p>
+      ${err ? '<p class="pop-err" role="alert">あれれ？ ちがう みたい。もう いちど たしかめて 入れてね。</p>' : ''}
+      <div class="pop-kb" role="group" aria-label="アルファベットの キーボード">
+        ${GATE_KEYS.map((r) => `<div class="pop-kb-row">${[...r].map((k) => `<button type="button" class="pop-key" data-key="${k}">${k}</button>`).join('')}${r === 'vwxyz' ? '<button type="button" class="pop-key pop-key-del" data-key="del" aria-label="1もじ けす">⌫<small>けす</small></button>' : ''}</div>`).join('')}
+      </div>
+      <div class="row-btns pop-kb-act"><button type="button" class="btn primary" data-ok="1">けってい</button><button type="button" class="btn ghost" data-back="1">やめる</button></div>
+    </div>
+  </main>`;
+  app().onclick = (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.key) return gateType(b.dataset.key);
+    if (b.dataset.ok) return gateTry();
+    if (b.dataset.back) { PW = ''; return homeOripa(); }
+  };
+}
+// パソコンの キーボード（この 画面に いる とき だけ）
+if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('keydown', (e) => {
+  if (!ORIPA || e.ctrlKey || e.metaKey || e.altKey || !document.querySelector?.('main.pop-gate')) return;
+  const k = e.key.normalize('NFKC').toLowerCase();
+  if (/^[a-z]$/.test(k)) gateType(k);
+  else if (e.key === 'Backspace') gateType('del');
+  else if (e.key === 'Enter') gateTry();
+  else if (e.key === 'Escape') { PW = ''; homeOripa(); }
+  else return;
+  e.preventDefault();
+});
+// ひらいた！
+function unlocked() {
+  lookPop();
+  app().innerHTML = `<main class="zukan construct pb pop pop-yay">
+    <p class="pop-mode">おめでとう！</p>
+    <h2>TCGモードが ひらいたよ！</h2>
+    <div class="pop-card"><p><b>パスワード、せいかい！</b></p>
+      <p>これからは カードで たたかう「TCGモード」で あそべるよ。</p>
+      <p>がくしゅうで ためた コインと、あつめた カードは、そのまま つかえるよ。</p>
+      <p>デッキを くんで、てきと バトル しよう！ ホームに「TCGモード」の パネルが ふえたよ。</p></div>
+    <div class="row-btns"><button type="button" class="btn primary" data-go="tcg">TCGモードへ</button><button type="button" class="btn" data-go="home">ホームへ</button></div>
+  </main>`;
+  app().onclick = (e) => { const b = e.target.closest('button'); if (!b) return; return b.dataset.go === 'tcg' ? tcgMenu() : homeOripa(); };
+}
+// パック（おためし）：がくしゅうモードで 買える パックは「おためしパック」1しゅるい だけ（2026-11-30）。
+// 中身は みならいパック・第1弾・第2弾 を あわせた もの で こてい（js/data/packbattle.js の trialPack）。ほかの パックの ことは 出さない
+function trial() {
+  HUB = 'home';
+  lookPop(); document.title = `パック（おためし）｜${ORIPA_NAME}`;
+  const afford = S.pts >= PB.pack, p = trialPack(), st = packState(p);
+  app().innerHTML = `<main class="zukan construct pb pop pop-trial">
+    <p class="pop-mode">がくしゅうモード</p>
+    <h2>パック（おためし）</h2>
+    <p class="pop-coin">コイン <b id="pb-pts">${S.pts}</b></p>
+    <p class="pb-guide">${ruby(`おためしパック 1つ ${PB.pack}コインで、カードが 8まい 入って いる。あけた カードは ずっと きみの もの。`)}</p>
+    ${afford ? '' : `<p class="pop-err">コインが あと <b>${PB.pack - S.pts}</b> たりない。「がくしゅう」で ためよう！</p><div class="row-btns"><button type="button" class="btn primary" data-learn="1">がくしゅうへ</button></div>`}
+    <ul class="pop-packs one"><li class="pop-pack trial-pack ${st.done ? 'done' : ''}"><span><b>${ruby(p.name)}</b><small>カード 8まい（1まいは とくべつ わく）・もって いる ${st.have} / ${st.list.length}しゅるい</small></span>
+      <button type="button" class="btn ${st.done ? '' : 'primary'}" data-buy="${p.id}" ${st.done || !afford ? 'disabled' : ''}>${st.done ? 'コンプリート！' : 'あける'}<small>${st.done ? 'ぜんぶ 4まい' : `${PB.pack}コイン`}</small></button>${bulkBtns(p, st.done, trial)}</li></ul>
+    <button type="button" class="btn ghost" data-back="1">ホームへ もどる</button>
+  </main>`;
+  app().onclick = (e) => {
+    const b = e.target.closest('button'); if (!b || b.disabled) return;
+    if (b.dataset.back) return homeOripa();
+    if (b.dataset.learn) return learn();
+    if (b.dataset.buy === 'trial') return buy(trialPack(), trial);
+    if (b.dataset.buyn === 'trial') return buyMany(trialPack(), +b.dataset.n, trial);
+  };
+}
+// TCGの メニュー：おおきい 入口 4つ（せいちょう・デッキ・バトル・パック）＋ 小さい 入口（コレクション・もんだい）
+function tcgMenu() {
+  if (!S.tcg) return homeOripa();
+  HUB = 'tcg';
+  look(); document.title = `TCGモード｜${ORIPA_NAME}`;
+  const A = activeDeck(), D = deckInfo(), step = nextStep(), ok = !D.problems.length;
+  const big = (go, ico, name, sub, em) => `<li><button type="button" class="tcg-panel ${step === go ? 'next' : ''}" data-go="${go}"><b class="tcg-pico">${ico}</b><span><i class="st-title">${name}</i><small>${ruby(sub)}</small></span><em>${em}</em></button></li>`;
+  app().innerHTML = `<main class="zukan construct pb oripa tcg-menu">
+    <div class="oripa-head"><div><p class="eyebrow">${ORIPA_NAME}</p><h2 class="tcg-h">TCGモード</h2></div><button type="button" class="btn oripa-back" data-home="1">◀ ホームへ もどる</button></div>
+    <ul class="pb-stats">
+      <li><span>コイン</span><b id="pb-pts">${S.pts}</b><small>コイン</small></li>
+      <li><span>せいちょうポイント</span><b>${S.gp}</b><small>ポイント</small></li>
+      <li class="${ok ? 'ok' : 'ng'}"><span>つかう デッキ</span><b>${ok ? 'かんせい' : 'まだ'}</b><small>${A ? `${esc(A.name)}${D.count ? `・${D.count}まい` : ''}` : 'デッキを えらぼう'}</small></li>
+      <li><span>たおした てき</span><b>${S.wins}</b><small>たい</small></li>
+    </ul>
+    <p class="pb-guide">${esc(['shop', 'deck', 'battle', 'grow'].includes(step) ? guideText(step) : 'せいちょう・デッキ・バトル・パックから えらぼう。コインが たりない ときは、ホームの「がくしゅう」で ためられるよ。')}</p>
+    <ol class="pb-steps tcg-grid">
+      ${big('grow', ICON.grow, 'せいちょう', 'パックと たんげんを ひらく・つよく なる', `${S.gp}ポイント`)}
+      ${big('deck', ICON.deck, 'デッキ', ok ? `${A.name}：${deckLine(D)}` : D.problems[0], `ぜんぶで ${S.decks.length}こ`)}
+      ${big('battle', ICON.battle, 'バトル', `${stageNote()}。あいてを えらんで たたかう`, ok ? 'いどめる' : 'デッキが まだ')}
+      ${big('shop', ICON.shop, 'パック（TCG）', `ぜんぶの パックが ここで 買える（1つ ${PB.pack}コイン）`, S.pts >= PB.pack ? `${Math.floor(S.pts / PB.pack)}つ あけられる` : `あと ${PB.pack - S.pts}コイン`)}
+    </ol>
+    <div class="tcg-small"><button type="button" class="btn" data-go="zukan">${ICON.zukan}コレクション<small>${kinds().length}しゅるい</small></button><button type="button" class="btn" data-go="quiz">${ICON.quiz}もんだい（${QUIZ_SECONDS}びょう）<small>1もん ＋${PB.quiz}コイン</small></button></div>
+    <button type="button" class="btn oripa-back2" data-home="1">◀ ホームへ もどる</button>
+  </main>`;
+  app().onclick = async (e) => {
+    const b = e.target.closest('button'); if (!b || b.disabled) return;
+    if (b.dataset.home) return homeOripa();
+    const go = { quiz, shop, deck: deckList, battle: arena, zukan: collection, grow }[b.dataset.go];
+    if (go) return go();
+  };
+}
+// 合体版：コレクション ＝ カードバインダー（2026-11-30）。1ページ 9ポケット（3×3）。セット（パック）の じゅん・その 中は ID じゅん。
+// もって いる カードは カラーで まい数の バッジ、もって いない カードは うすぐらい からの ポケット（なまえは うすい グレー）。
+// 1ページめは ひょうし（もって いる しゅるい／ぜんぶ・まい数・セットの もくじ）。ページは まえ／つぎ の ボタンと スワイプ。タップで 大きく（レジェンドは イラスト）
+const POCKETS = 9;
+let BPAGE = 0; // いま ひらいて いる ページ（0 ＝ ひょうし）
+// only：のせる カードを しぼる（がくしゅうモードは おためしパックで 手に 入る カード だけ）。しぼる ときは パックに ない カード（その ほか）も のせない
+// flow：セットの きれめで ページを かえず、ぜんぶを つづけて 9ポケットずつ（がくしゅうモード。ならびは セット じゅん・ID じゅんの まま）
+function binderPages(only = null, flow = false) {
+  const seen = new Set(), sets = [];
+  const idKey = (id) => { const m = /^([A-Z]+)(\d+)$/.exec(id); return m ? [m[1], +m[2]] : [id, 0]; };
+  for (const p of packsFor()) {
+    const ids = p.ids.filter((id) => BY_ID[id] && !seen.has(id) && (!only || only.has(id))).sort((x, y) => { const a = idKey(x), b = idKey(y); return a[0] === b[0] ? a[1] - b[1] : a[0] < b[0] ? -1 : 1; });
+    ids.forEach((id) => seen.add(id));
+    if (ids.length) sets.push({ name: p.name, ids });
+  }
+  const extra = only ? [] : kinds().filter((id) => !seen.has(id)); // パックに ない カード（はじめの デッキ など）
+  if (extra.length) sets.push({ name: 'その ほか', ids: extra });
+  const pages = [{ cover: true }];
+  if (flow) { const all = sets.flatMap((x) => x.ids); for (let i = 0; i < all.length; i += POCKETS) pages.push({ flow: true, ids: all.slice(i, i + POCKETS), from: i + 1, to: Math.min(all.length, i + POCKETS), of: all.length }); return { sets, pages }; }
+  sets.forEach((st, si) => { st.first = pages.length; for (let i = 0; i < st.ids.length; i += POCKETS) pages.push({ set: si, ids: st.ids.slice(i, i + POCKETS), part: i / POCKETS + 1, parts: Math.ceil(st.ids.length / POCKETS) }); });
+  return { sets, pages };
+}
+// がくしゅうモード（ホームの「カードバインダー」）からも ひらく（2026-11-30）。おなじ ぶひんで、がくしゅうモードの やくそく（TCGモードに ふれない）を まもる：
+//  デッキの まい数は 出さない・セットの なまえの「パック」を のぞく・もどる さきは ホーム
+function collection(fromLearn = HUB !== 'tcg') {
+  look(); setPlainCards(fromLearn); // がくしゅうモードの バインダーは カードの 文を 出さない（第15弾）
+  const setName = (n) => (fromLearn ? n.replace(/パック$/, '') : n);
+  // がくしゅうモードの バインダーは「おためしパックで 手に 入る カード」だけ：ふつうの 枠の プール（みならい＋第1弾＋第2弾）と とくべつ枠の レジェンド 20しゅ（2026-11-30）
+  const B = binderPages(fromLearn ? new Set([...trialPack().ids, ...TRIAL_LEGENDS]) : null, fromLearn), all = B.sets.flatMap((x) => x.ids), haveK = all.filter((id) => own(id) > 0).length;
+  BPAGE = Math.max(0, Math.min(B.pages.length - 1, BPAGE));
+  const inDecks = (id) => S.decks.reduce((t, d) => t + (d.cards || []).filter((x) => x === id).length, 0);
+  const pocket = (id) => {
+    const d = BY_ID[id], n = own(id);
+    if (!n) return `<div class="bd-pocket bd-empty" data-empty="${esc(id)}"><span class="bd-ghost">${ruby(info(d).name)}</span></div>`;
+    return `<button type="button" class="bd-pocket has ${d.rar === 'L' ? 'legend' : ''}" data-card="${esc(id)}">${cardFace(d)}<b class="bd-n">×${n}</b></button>`;
+  };
+  const pageHTML = () => {
+    const pg = B.pages[BPAGE];
+    if (pg.cover) {
+      const pct = all.length ? Math.floor((haveK / all.length) * 100) : 0;
+      return `<div class="bd-cover"><p class="bd-cover-title">カード<br>バインダー</p>
+        <p class="bd-rate" id="bd-rate"><b>${haveK}</b> / ${all.length}しゅるい<small>（${pct}%）</small></p>
+        <p class="bd-total">ぜんぶで <b>${fromLearn ? all.reduce((t, id) => t + own(id), 0) : totalCards()}</b>まい</p>
+        <div class="bd-meter"><i style="width:${pct}%"></i></div>
+        ${fromLearn ? '' : `<ol class="bd-index">${B.sets.map((st) => `<li><button type="button" class="bd-jump" data-page="${st.first}"><span>${ruby(setName(st.name))}</span><small>${st.ids.filter((id) => own(id) > 0).length} / ${st.ids.length}</small></button></li>`).join('')}</ol>`}</div>`;
+    }
+    if (pg.flow) return `<p class="bd-head"><b>カード ${pg.from}〜${pg.to}</b><small>/ ${pg.of}しゅるい</small></p>
+      <div class="bd-grid">${pg.ids.map(pocket).join('')}${Array.from({ length: POCKETS - pg.ids.length }, () => '<div class="bd-pocket bd-blank"></div>').join('')}</div>`;
+    const st = B.sets[pg.set];
+    return `<p class="bd-head"><b>${ruby(setName(st.name))}</b><small>${pg.part} / ${pg.parts}</small></p>
+      <div class="bd-grid">${pg.ids.map(pocket).join('')}${Array.from({ length: POCKETS - pg.ids.length }, () => '<div class="bd-pocket bd-blank"></div>').join('')}</div>`;
+  };
+  const draw = () => {
+    app().innerHTML = `<main class="zukan construct pb oripa-zukan binder">
+      <div class="bd-top"><h2>${fromLearn ? 'カードバインダー' : 'コレクション'}</h2><button type="button" class="btn ghost" data-back="1">${homeL()}</button></div>
+      <div class="bd-book"><div class="bd-rings" aria-hidden="true">${'<i></i>'.repeat(4)}</div>
+        <div class="bd-page ${B.pages[BPAGE].cover ? 'cover' : ''}" id="bd-page" data-page="${BPAGE}">${pageHTML()}</div></div>
+      <div class="bd-nav"><button type="button" class="btn" data-prev="1" ${BPAGE ? '' : 'disabled'}>◀ まえ</button><span class="bd-no" id="bd-no">${BPAGE ? `${BPAGE} / ${B.pages.length - 1}ページ` : 'ひょうし'}</span><button type="button" class="btn" data-next="1" ${BPAGE < B.pages.length - 1 ? '' : 'disabled'}>つぎ ▶</button></div>
+      ${BPAGE ? '<button type="button" class="btn ghost bd-tocover" data-page="0">ひょうしへ</button>' : ''}
+    </main>`;
+    // スワイプ（ゆびでも マウスでも）：よこに 40px いじょう うごかしたら ページを めくる
+    const pageEl = app().querySelector('#bd-page'); let x0 = null;
+    pageEl.addEventListener('pointerdown', (e) => { x0 = e.clientX; });
+    pageEl.addEventListener('pointerup', (e) => { if (x0 == null) return; const dx = e.clientX - x0; x0 = null; if (Math.abs(dx) >= 40) turn(dx < 0 ? 1 : -1, true); });
+    pageEl.addEventListener('pointercancel', () => { x0 = null; });
+  };
+  let swiped = 0;
+  const turn = (d, sw) => { const n = Math.max(0, Math.min(B.pages.length - 1, BPAGE + d)); if (n === BPAGE) return; BPAGE = n; if (sw) swiped = Date.now(); sfx.flip(); draw(); };
+  draw();
+  app().onclick = async (e) => {
+    const b = e.target.closest('button'); if (!b || b.disabled) return;
+    if (Date.now() - swiped < 300 && b.closest('#bd-page')) return; // スワイプの おわりの ページの 中の タップは むし（まえ／つぎ の ボタンは そのまま）
+    if (b.dataset.back) { BPAGE = 0; return home(); }
+    if (b.dataset.prev) return turn(-1);
+    if (b.dataset.next) return turn(1);
+    if (b.dataset.page != null) { BPAGE = +b.dataset.page; return draw(); }
+    const d = BY_ID[b.dataset.card]; if (!d) return;
+    const n = fromLearn ? 0 : inDecks(d.id);
+    await sheet(`<div class="ante-card ${d.rar === 'L' ? 'legend' : ''}">${fullCard(d)}</div><p>もって いる <b>${own(d.id)}</b>まい${n ? `（デッキに 入れて いる ${n}まい）` : ''}</p>`, [{ label: 'バインダーに もどる', value: 0, kind: 'primary' }], { title: fromLearn ? 'カードバインダー' : 'コレクション' });
+  };
+}
+// がくしゅう（ui/learn.js）：コインと せいちょうポイントは この セーブに 入る
+function learn() {
+  HUB = 'home'; // がくしゅうから もどる さきは いつも ホーム（ボタンの ことば「ホームへ」と あわせる）
+  lookPop();
+  learnMenu({ app: APP, get: () => S, save, back: home, name: ORIPA_NAME, fullBtn, fullTap,
+    // がくしゅうモードの 画面では TCGモード・せいちょうに ふれない（2026-11-30）：ロックの たんげんは「まだ ひらいて いない」だけ
+    goGrow: () => sheet('<p>この たんげんは まだ ひらいて いないよ。</p><p class="zk-note">いまは ひらいて いる たんげんで けいさん しよう。</p>', [{ label: 'とじる', value: 0, kind: 'primary' }], { title: 'がくしゅう' }),
+    lockText: () => 'まだ ひらいて いない',
+    unitOpen: (u) => learnUnitOpen(S.tree, u), unitCost: (u) => PB_TREE_LEARN.nodes.find((n) => n.unit === u)?.cost || 0 });
+}
 function home() {
+  if (ORIPA) return HUB === 'tcg' && S.tcg ? tcgMenu() : homeOripa();
   look();
   const A = activeDeck(), D = deckInfo(), step = nextStep();
   const ok = !D.problems.length;
@@ -219,7 +536,7 @@ function home() {
   const row = (go, no, name, sub, em) => `<li><button type="button" class="st-ep ${step === go ? 'next' : ''} ${lock(go) ? 'lock' : ''}" data-go="${go}" ${lock(go) ? 'disabled' : ''}><b><i class="pb-num">${no}</i>${ICON[go]}</b><span><i class="st-title">${name}</i><small>${lock(go) ? LOCK_NOTE : ruby(sub)}</small></span><em>${lock(go) ? 'まだ あかない' : em}</em></button></li>`;
   app().innerHTML = `<main class="zukan construct pb">
     <p class="eyebrow">もんだいで ためて、パックを あけて、てきを たおそう</p>
-    <h2>${PB_NAME}</h2>
+    <h2>${NAME}</h2>
     <ul class="pb-stats">
       <li><span>ポイント</span><b id="pb-pts">${S.pts}</b><small>P</small></li>
       <li><span>カード</span><b>${totalCards()}</b><small>まい（${kinds().length}しゅるい）</small></li>
@@ -263,8 +580,8 @@ function home() {
 async function quiz() {
   const lv = S.tree.quiz || 0;
   if (!lv) return runQuiz(0);
-  const v = await sheet('<p>むずかしい もんだいほど、もらえる ポイントが 多い。</p>',
-    [...Array.from({ length: lv + 1 }, (_, t) => ({ label: `${t ? HARD_TIERS[t].name : 'ふつう'}（1もん ${PB.quizTier[t]}P）`, value: t, kind: t === (S.quizTier ?? 0) ? 'primary' : '' })), { label: 'やめる', value: null }], { title: 'もんだいの むずかしさ' });
+  const v = await sheet(c('<p>むずかしい もんだいほど、もらえる ポイントが 多い。</p>'),
+    [...Array.from({ length: lv + 1 }, (_, t) => ({ label: c(`${t ? HARD_TIERS[t].name : 'ふつう'}（1もん ${PB.quizTier[t]}P）`), value: t, kind: t === (S.quizTier ?? 0) ? 'primary' : '' })), { label: 'やめる', value: null }], { title: 'もんだいの むずかしさ' });
   if (v == null) return home();
   S.quizTier = v; save();
   return runQuiz(v);
@@ -277,26 +594,26 @@ function runQuiz(tier) {
     ...(T ? { defs, session: (rng, cats) => hardSession(rng, tier, cats) } : {}),
     cats: saved.filter((c) => defs[c]).length ? saved.filter((c) => defs[c]) : Object.keys(defs),
     setCats: (c) => { if (tier) S.cats2 = { ...S.cats2, [tier]: c }; else S.cats = c; save(); },
-    eyebrow: `${PB_NAME}　もんだい${T ? `（${T.name}）` : ''}`,
+    eyebrow: `${NAME}　もんだい${T ? `（${T.name}）` : ''}`,
     title: `${QUIZ_SECONDS}びょう もんだい`,
-    lead: `${QUIZ_SECONDS}びょうで できるだけ たくさん とこう。<b>1もん せいかいで ＋${per}P</b>。${PB.streakEvery}もん れんぞくで せいかいする たびに ボーナス ＋${PB.streakBonus}P。まちがえても ポイントは へらない。`,
+    lead: c(`${QUIZ_SECONDS}びょうで できるだけ たくさん とこう。<b>1もん せいかいで ＋${per}P</b>。${PB.streakEvery}もん れんぞくで せいかいする たびに ボーナス ＋${PB.streakBonus}P。まちがえても ポイントは へらない。`),
     onAnswer: (right) => {
       streak = right ? streak + 1 : 0;
       const g = quizGain(right, streak, tier);
       S.quiz.n++; if (right) S.quiz.ok++;
       S.pts += g; S.earned += g; gain += g; if (g > per) bonus += g - per;
       save();
-      return !right ? '' : g > per ? `${streak}もん れんぞく！ ＋${g}P` : `＋${g}P`;
+      return !right ? '' : c(g > per ? `${streak}もん れんぞく！ ＋${g}P` : `＋${g}P`);
     },
     record: (r) => {
       S.quiz.sessions++; save();
       const g = gain;
-      r.gainNote = `いま ${S.pts}P${bonus ? `（れんぞく ボーナス ＋${bonus}P こみ）` : ''}`;
+      r.gainNote = c(`いま ${S.pts}P${bonus ? `（れんぞく ボーナス ＋${bonus}P こみ）` : ''}`);
       streak = 0; gain = 0; bonus = 0; // 「もう いちど」は はじめから かぞえる
       return g;
     },
-    gainLabel: 'ポイント', gainUnit: 'P', noPass: true, quitNote: 'やめても、ここまでの ポイントは もらえる。',
-    back: home, backLabel: 'ホームへ', doneLabel: 'ホームへ',
+    gainLabel: c('ポイント'), gainUnit: ORIPA ? 'コイン' : 'P', noPass: true, quitNote: c('やめても、ここまでの ポイントは もらえる。'),
+    back: home, backLabel: homeL(), doneLabel: homeL(),
   });
 }
 
@@ -317,11 +634,12 @@ const packById = (id) => packsFor().find((p) => p.id === id);
 const isOpen = (id) => packOpen(id, S);
 const packState = (p) => {
   const list = packCards(p), have = list.filter((id) => (S.cards[id] || 0) > 0).length, full = list.filter((id) => (S.cards[id] || 0) >= MAX_COPY).length;
-  const u = PB_UNLOCK[p.id], open = isOpen(p.id);
+  const u = PB_UNLOCK[p.id], open = p.trial ? true : isOpen(p.id);
   const wins = u ? Math.min(PB.need, unlockWins(p.id, S.beat, S.seed)) : 0;
   return { list, have, full, done: full === list.length, open, u, wins, left: PB.need - wins, canFight: u ? unlockStage(p.id) <= top() : true, stage: u ? unlockStage(p.id) + 1 : 0 };
 };
 function shop() {
+  if (ORIPA) look();
   if (!S.open) return home();
   const afford = S.pts >= PB.pack;
   const rows = packsFor().map((p) => {
@@ -335,45 +653,141 @@ function shop() {
     return `<li class="cs-set ${st.done ? 'done' : ''}">
       <span class="cs-set-name"><b>${ruby(p.name)}</b>
         <small>${p.note ? `${ruby(p.note)}・` : ''}もって いる ${st.have} / ${st.list.length}しゅるい</small></span>
-      <button type="button" class="btn ${st.done ? '' : 'primary'}" data-buy="${p.id}" ${st.done || !afford ? 'disabled' : ''}>${st.done ? 'コンプリート！' : 'あける'}<small>${st.done ? 'ぜんぶ 4まい' : `${PB.pack}P`}</small></button>
+      <button type="button" class="btn ${st.done ? '' : 'primary'}" data-buy="${p.id}" ${st.done || !afford ? 'disabled' : ''}>${st.done ? 'コンプリート！' : 'あける'}<small>${st.done ? 'ぜんぶ 4まい' : `${PB.pack}P`}</small></button>${bulkBtns(p, st.done, shop)}
     </li>`;
   }).join('');
-  app().innerHTML = `<main class="zukan construct pb">
-    <p class="eyebrow">${PB_NAME}</p>
-    <h2>ショップ</h2>
+  app().innerHTML = c(`<main class="zukan construct pb">
+    <p class="eyebrow">${NAME}</p>
+    <h2>${ORIPA ? 'パック（TCG）' : 'ショップ'}</h2>
     <p class="zk-total">ポイント <b>${S.pts}</b>P</p>
     <p class="zk-note">${ruby(`パック 1つ ${PB.pack}P。カードが 8まい 入って いる。中の カードは あけるまで わからない。同じ カードは ${MAX_COPY}まいまで（${MAX_COPY}まい もって いる カードは もう 出ない）。ロックの パックは「せいちょう」で かいほうできる。`)}</p>
     ${afford ? '' : `<div class="pb-need"><p>ポイントが あと <b>${PB.pack - S.pts}P</b> たりない。もんだいを といて ためよう。</p><button type="button" class="btn primary" data-go="quiz">もんだいへ<small>1もん せいかいで ＋${PB.quiz}P</small></button></div>`}
     <ul class="cs-sets">${rows}</ul>
-    <button type="button" class="btn ghost" data-back="1">ホームへ</button>
-  </main>`;
+    <button type="button" class="btn ghost" data-back="1">${homeL()}</button>
+  </main>`);
   app().onclick = (e) => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.back) return home();
-    if (b.dataset.go === 'quiz') return quiz();
+    if (b.dataset.go === 'quiz') return ORIPA ? learn() : quiz();
     if (b.dataset.go === 'grow') return grow();
     if (b.dataset.buy) return buy(packById(b.dataset.buy));
+    if (b.dataset.buyn) return buyMany(packById(b.dataset.buyn), +b.dataset.n, shop);
   };
 }
-async function buy(p) {
-  if (!p || S.pts < PB.pack || !isOpen(p.id)) return shop(); // ロックの パックは 買えない
-  const ok = await sheet(`<p>${ruby(`${p.name}を あける？`)}</p><p class="cs-math">${S.pts}P − ${PB.pack}P ＝ <b>${S.pts - PB.pack}</b>P</p>`,
-    [{ label: 'あける', value: 1, kind: 'primary' }, { label: 'やめる', value: 0 }], { title: 'ショップ' });
-  if (!ok) return shop();
+// 1パック あける（1こずつ でも まとめ開封 でも おなじ）：中身を きめて、コインを へらし、カードを セーブに 入れる。あけられなければ null
+// 合体版の パック（おためし）：8まいの うち 1まいが とくべつ枠（ぜんぶの 弾から えらんだ レジェンド。js/data/packbattle.js の TRIAL_LEGENDS）
+//  さいごに めくる ところ（レアの わく。そこが もう レジェンドなら その まえ）に 入れる。出た カードは trial.got に（パックの 解放には かぞえない）。
+//  はずれ ほしょうの かぞえ（trial.n・trial.miss）も 1パックごと
+function openOne(p, isTrial) {
   const before = { ...S.cards };
   const cards = openPack(Math.random, { ids: packCards(p), have: before, max: MAX_COPY });
-  if (!cards.length) return shop(); // コンプリート（ボタンは おせないので ここには こない）
-  // さきに のこす（とちゅうで とじても ポイントだけ へって カードが ない、に ならない）
+  if (!cards.length) return null; // コンプリート
+  if (isTrial) {
+    const tr = S.trial || { n: 0, miss: 0, got: {} };
+    const at = cards.length - 1 - (cards[cards.length - 1]?.rar === 'L' ? 1 : 0);
+    const have = { ...before }; cards.forEach((d, i) => { if (i !== at) have[d.id] = (have[d.id] || 0) + 1; });
+    const id = at >= 0 ? trialPick(Math.random, tr, have, MAX_COPY) : null;
+    let special = null;
+    if (id) { special = BY_ID[id]; cards[at] = special; cards.sp = at; } // sp：とくべつ枠の ばしょ（まとめ開封の 結果で しるしを つける）
+    S.trial = { n: (tr.n || 0) + 1, miss: special ? 0 : (tr.miss || 0) + 1, got: { ...tr.got } };
+    for (const d of cards) S.trial.got[d.id] = (S.trial.got[d.id] || 0) + 1;
+  }
   S.pts -= PB.pack; S.opened++; S.lost = 0; S.fresh = 1;
   for (const d of cards) S.cards[d.id] = (S.cards[d.id] || 0) + 1;
+  return cards;
+}
+const canBuy = (p, back) => !!p && (p.trial ? ORIPA && back === trial : isOpen(p.id));
+async function buy(p, back = shop) {
+  if (!p || S.pts < PB.pack || !canBuy(p, back)) return back(); // ロックの パックは 買えない（おためしパックは おためしの 画面 だけ）
+  const ok = await sheet(c(`<p>${ruby(`${p.name}を あける？`)}</p><p class="cs-math">${S.pts}P − ${PB.pack}P ＝ <b>${S.pts - PB.pack}</b>P</p>`),
+    [{ label: 'あける', value: 1, kind: 'primary' }, { label: 'やめる', value: 0 }], { title: back === shop ? 'ショップ' : 'パック（おためし）' });
+  if (!ok) return back();
+  const before = { ...S.cards };
+  const lavish = ORIPA && back === trial;
+  const cards = openOne(p, lavish); // さきに のこす（とちゅうで とじても ポイントだけ へって カードが ない、に ならない）
+  if (!cards) return back(); // コンプリート（ボタンは おせないので ここには こない）
   save();
   if (!SOLO) zukanPack(cards); // 単体版に ずかんは ない
   gacha(APP, cards, {
     got: true, // めくった カードの 下の まどに「〇〇を てに いれた！」
-    eyebrow: `${PB_NAME}　${ruby(p.name)}`, owned: new Set(Object.keys(before)), doneLabel: 'ショップへ',
-    bonus: `<div class="bonus"><p class="bonus-title">${ruby(p.name)}</p><span>のこり ${S.pts}P</span></div>`,
-    done: shop, // トロフィーは つけない（トロフィーで こうちくの パックけんが ふえて しまう。この モードの ものは この モードの 中だけ）
+    eyebrow: `${NAME}　${ruby(p.name)}`, owned: new Set(Object.keys(before)), doneLabel: back === shop ? 'ショップへ' : 'パック（おためし）へ', cls: back === shop ? '' : 'pop',
+    bonus: `<div class="bonus"><p class="bonus-title">${ruby(p.name)}</p><span>${c(`のこり ${S.pts}P`)}</span></div>`,
+    lavish, // おためし：ふつうより 一だん はでな えんしゅつ（レジェンドは いちばん はでに）
+    done: back, // トロフィーは つけない（トロフィーで こうちくの パックけんが ふえて しまう。この モードの ものは この モードの 中だけ）
   });
+}
+// ---- まとめ開封（合体版。×5・×10）：中身の きめかたは 1パックずつと おなじ（openOne を n回）。1まいずつの えんしゅつは せず、ぜんぶを ならべた 結果の 画面 ----
+const BULK = [5, 10];
+const bulkBtns = (p, done, back) => (ORIPA ? `<span class="bulk-btns">${BULK.map((n) => `<button type="button" class="btn bulk" data-buyn="${p.id}" data-n="${n}" ${done || S.pts < PB.pack * n ? 'disabled' : ''}>×${n}<small>${PB.pack * n}${back === trial ? 'コイン' : 'P'}</small></button>`).join('')}</span>` : '');
+async function buyMany(p, n, back = shop) {
+  const cost = PB.pack * n;
+  if (!ORIPA || !p || S.pts < cost || !canBuy(p, back)) return back(); // コインが たりなければ あけない（買える ぶん だけ には しない）
+  const ok = await sheet(c(`<p>${ruby(`${p.name}を ${n}こ まとめて あける？`)}</p><p class="cs-math">${S.pts}P − ${PB.pack}P × ${n} ＝ <b>${S.pts - cost}</b>P</p>`),
+    [{ label: `${n}こ あける`, value: 1, kind: 'primary' }, { label: 'やめる', value: 0 }], { title: back === shop ? 'パック（TCG）' : 'パック（おためし）' });
+  if (!ok) return back();
+  const before = { ...S.cards }, packs = [];
+  for (let i = 0; i < n; i++) { const cs = openOne(p, back === trial); if (!cs) break; packs.push(cs); } // コンプリートに なったら そこで とめる（その ぶんの コインは へらない）
+  save();
+  // レジェンドが 出た ときだけ、その 1まいずつに 1パック開封の レジェンドの えんしゅつを はさむ（出た じゅん。タップで とばせる）→ さいごに グリッドの 結果
+  const legs = packs.flat().filter((d) => d.rar === 'L');
+  for (let i = 0; i < legs.length; i++) await legendShow(legs[i], i, legs.length);
+  bulkResult(p, packs, before, back);
+}
+// まとめ開封の レジェンド（2026-11-30 改）：1まいずつ ① えんしゅつ（くらく なる →「…！？」→ 白い 光 →「レジェンド ゲット！！」）→ ② その カードを 大きく 見る（ボタンで すすむ）
+// えんしゅつ（①）は タップで とばせる（② へ）。② は「つぎへ」（まだ レジェンドが ある とき）／「けっかへ」（さいご）の ボタンで すすむ。data-phase：q → get → view
+function legendShow(d, i, n) {
+  return new Promise((res) => {
+    const ov = document.createElement('div');
+    ov.id = 'bulk-leg'; ov.className = 'bulk-leg'; ov.dataset.card = d.id; ov.dataset.i = i; ov.dataset.phase = 'q'; ov.setAttribute('role', 'status');
+    const count = n > 1 ? `<p class="bl-count">レジェンド ${i + 1} / ${n}</p>` : '';
+    ov.innerHTML = `<div class="gx gx-dark gx-long"><b class="gx-q">…！？</b></div>${count}<p class="lq-up-skip">タップで とばす</p>`;
+    document.body.appendChild(ov);
+    let t2 = 0;
+    const view = () => { // ② カードを 大きく 見る
+      clearTimeout(t1); clearTimeout(t2);
+      if (ov.dataset.phase === 'view') return;
+      ov.dataset.phase = 'view'; ov.onclick = null;
+      ov.innerHTML = `<div class="gx gx-dark bl-bg"></div><div class="bl-view"><p class="bl-title">レジェンド！${n > 1 ? `<small>${i + 1} / ${n}</small>` : ''}</p><div class="bl-card2 big-card legend">${fullCard(d)}</div>
+        <button type="button" class="btn primary bl-next" data-blnext="1">${i + 1 < n ? 'つぎへ' : 'けっかへ'}</button></div>`;
+      ov.querySelector('[data-blnext]').onclick = (e) => { e.stopPropagation(); ov.remove(); res(); };
+    };
+    const t1 = setTimeout(() => { // 白い 光 →「レジェンド ゲット！！」
+      ov.dataset.phase = 'get';
+      const f = document.createElement('div'); f.className = 'flash'; setTimeout(() => f.remove(), 900);
+      ov.querySelector('.gx-dark').remove();
+      ov.insertAdjacentHTML('afterbegin', `<div class="gx gx-dark bl-bg"></div><div class="gx gx-rays gx-rainbow"></div><div class="gx gx-big"><b>レジェンド<br>ゲット！！</b></div><div class="gx gx-cf">${gxConfettiHTML(70)}</div>`);
+      ov.append(f);
+      sfx.legend();
+      t2 = setTimeout(view, 1800);
+    }, 1500);
+    ov.onclick = view; // えんしゅつは タップで とばす（カードの 画面へ）
+  });
+}
+// まとめ開封の 結果：ぜんぶの カードを グリッドで。レジェンドは にじいろに 光る。はじめて 手に 入れた しゅるいに NEW。上に あわせた かず
+function bulkResult(p, packs, before, back) {
+  if (back === trial) lookPop(); else look();
+  const seen = new Set(Object.keys(before).filter((id) => before[id] > 0)), fresh = new Set();
+  let legends = 0, total = 0;
+  const rows = packs.map((cs, k) => `<li class="bulk-pack"><b class="bulk-no">${k + 1}</b><div class="bulk-grid">${cs.map((d, i) => {
+    total++; if (d.rar === 'L') legends++;
+    const isNew = !seen.has(d.id); if (isNew) { seen.add(d.id); fresh.add(d.id); }
+    return `<button type="button" class="bulk-card ${d.rar === 'L' ? 'legend' : ''}" data-card="${esc(d.id)}"${cs.sp === i ? ' data-sp="1"' : ''}>${cardFace(d)}${isNew ? '<span class="new">NEW</span>' : ''}</button>`;
+  }).join('')}</div></li>`).join('');
+  // c()（P → コイン）は 上の ぶん だけ（カードの 文の「ポイント」を かえない ため）
+  app().innerHTML = `<main class="zukan construct pb bulk-res ${back === trial ? 'pop' : ''}">
+    ${c(`<p class="eyebrow">${NAME}</p>
+    <h2>${ruby(p.name)} × ${packs.length}</h2>
+    <p class="bulk-sum" id="bulk-sum">ぜんぶで <b>${total}</b>まい の うち レジェンド <b class="lg">${legends}</b>まい・あたらしい カード <b>${fresh.size}</b>しゅるい</p>
+    <p class="zk-total">のこり <b>${S.pts}</b>P</p>`)}
+    <ol class="bulk-list">${rows}</ol>
+    <button type="button" class="btn primary" data-back="1">${back === trial ? 'パック（おためし）へ' : 'パック（TCG）へ'}</button>
+  </main>`;
+  app().onclick = async (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.back) return back();
+    const d = BY_ID[b.dataset.card]; if (!d) return;
+    await sheet(`<div class="ante-card ${d.rar === 'L' ? 'legend' : ''}">${fullCard(d)}</div><p>もって いる <b>${own(d.id)}</b>まい</p>`, [{ label: 'もどる', value: 0, kind: 'primary' }], { title: ruby(p.name) });
+  };
 }
 
 // ---- ③ デッキ：いくつも のこせる。カードは デッキの あいだで わけあえない。バトルには「つかう デッキ」で 出る ----
@@ -381,6 +795,7 @@ async function buy(p) {
 const needList = (problems) => `<ul class="pb-list">${problems.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`;
 const pips = (cols) => cols.map((c) => `<i class="pip m-${c}">${COLOR_NAME[c]}</i>`).join('') || '<i class="pip">むしょく</i>';
 function deckList() {
+  if (ORIPA) look();
   if (!S.open) return home();
   S.fresh = 0; save();
   const full = S.decks.length >= deckMax();
@@ -392,13 +807,13 @@ function deckList() {
     </button></li>`;
   }).join('');
   app().innerHTML = `<main class="zukan construct pb">
-    <p class="eyebrow">${PB_NAME}</p>
+    <p class="eyebrow">${NAME}</p>
     <h2>デッキ</h2>
     <p class="zk-note">カードは デッキの あいだで わけあえない。1つの デッキに 入れた カードは、ほかの デッキでは のこりの まい数しか つかえない（4まい もって いて、デッキに 3まい 入れたら、ほかの デッキには あと 1まい）。バトルには「つかう デッキ」で 出る。</p>
     ${S.decks.length ? `<ul class="cs-decks">${rows}</ul>` : '<p class="zk-note">デッキが 1つも ない。あたらしく つくろう。</p>'}
     ${activeDeck() && !deckInfo().problems.length ? '' : `<div class="pb-need"><p><b>バトルに 出られない</b>：${activeDeck() ? 'つかう デッキが まだ できて いない。' : 'つかう デッキが ない。'}</p>${activeDeck() ? needList(deckInfo().problems) : ''}</div>`}
     <div class="row-btns"><button type="button" class="btn" data-new="1" ${full ? 'disabled' : ''}>あたらしい デッキを つくる<small>${full ? `デッキは ${deckMax()}こまで${deckMax() < PB.deckMax ? '（せいちょうで ふえる）' : ''}` : `${S.decks.length} / ${deckMax()}こ`}</small></button></div>
-    <button type="button" class="btn ghost" data-back="1">ホームへ</button>
+    <button type="button" class="btn ghost" data-back="1">${homeL()}</button>
   </main>`;
   app().onclick = async (e) => {
     const b = e.target.closest('button'); if (!b || b.disabled) return;
@@ -450,7 +865,7 @@ function build(deck) {
     pool, phantom, stock: (id) => ({ own: own(id), other: usedOther(deck, id) }),
     pane: true, // 左に カードの ならび、右に えらんだ カードの せつめい
     deck: deck.cards ? idx(deck.cards) : null, stack: true, filterKey: FILTER_KEY,
-    title: `${PB_NAME}：${deck.name}`,
+    title: `${NAME}：${deck.name}`,
     cap: capNow(),
     auto: () => idx(autoCards(pool.slice(0, real), 'normal', null, capNow())), // おまかせ：のこって いる カードで いちばん つよい 2色
     save: () => { deck.cards = C.deck.map((k) => pool[k]); save(); },
@@ -477,6 +892,7 @@ const sigN = (f) => (f.boss ? SIG_COPIES.boss : SIG_COPIES.foe) + (f.plus || 0);
 const AI_WORD = { rush: 'こうげきできる 子は ぜんぶ こうげき', guard: '数で かって いる ときだけ こうげき', '': 'ようすを 見て こうげき' };
 // ステージを 左右に めくる（スワイプ・やじるし・下の 点）。まだの ステージも 見られるが、えらべない
 function arena() {
+  if (ORIPA) look();
   const t = top(), D = deckInfo(), ok = !D.problems.length, N = PB_STAGES.length;
   const pages = N + (t >= PB_MAIN ? 1 : 0); // ステージ 1〜6 を クリアすると むげんの たたかいの ページが ふえる（特別ステージ 7 と いっしょに ひらく）
   if (VIEW == null) VIEW = Math.min(t, pages - 1);
@@ -503,8 +919,8 @@ function arena() {
   const E = endless ? endlessAt(S.endless, S.seed) : null;
   const left = endless || locked ? 0 : stageLeft(VIEW);
   const dots = Array.from({ length: pages }, (_, si) => `<button type="button" class="pb-dot ${si === VIEW ? 'on' : ''} ${si < N && si > t ? 'lock' : ''}" data-stage="${si}" aria-label="${si >= N ? 'むげんの たたかい' : `ステージ ${si + 1}`}${si > t ? '（まだ）' : ''}">${si >= N ? '∞' : si + 1}</button>`).join('');
-  app().innerHTML = `<main class="zukan construct pb pb-arena">
-    <p class="eyebrow">${PB_NAME}　たおした てき ${S.wins}たい</p>
+  app().innerHTML = c(`<main class="zukan construct pb pb-arena">
+    <p class="eyebrow">${NAME}　たおした てき ${S.wins}たい</p>
     <h2>バトル</h2>
     <div class="pb-pager" role="group" aria-label="ステージを えらぶ">
       <button type="button" class="btn pb-arrow" data-step="-1" ${VIEW <= 0 ? 'disabled' : ''} aria-label="まえの ステージ">◀</button>
@@ -524,8 +940,8 @@ function arena() {
     ${ok ? `<p class="deckline">つかう デッキ：${esc(activeDeck().name)}　${deckLine(D)}</p>`
     : `<div class="pb-need"><p><b>つかう デッキが まだ できて いない</b>ので、バトルに 出られない。</p>${needList(D.problems)}</div>`}
     ${S.open ? `<div class="row-btns"><button type="button" class="btn" data-go="deck">${ok ? 'デッキを かえる' : 'デッキを なおす'}</button></div>` : `<p class="pb-guide">${esc(`${PB_STARTER.name}で あいてを 1たい たおすと、ショップと デッキが あくよ。`)}</p>`}
-    <button type="button" class="btn ghost" data-back="1">ホームへ</button>
-  </main>`;
+    <button type="button" class="btn ghost" data-back="1">${homeL()}</button>
+  </main>`);
   const step = (d) => { const v = VIEW + d; if (v < 0 || v >= pages) return; VIEW = v; arena(); };
   // スワイプ：よこに 40px いじょう（たてより よこが 大きい とき）。スワイプの すぐ あとの タップは あいてを えらばない
   const main = app().firstElementChild;
@@ -558,14 +974,14 @@ async function poolSheet(f) {
   const pool = antePool(f);
   const cell = (d) => { const n = own(d.id), full = n >= MAX_COPY; return `<div class="pp-card ${d.rar === 'L' ? 'legend' : ''} ${n ? 'have' : 'none'}" data-pp="${esc(d.id)}">${cardFace(d)}<b class="pp-n ${full ? 'full' : ''}">${full ? `${MAX_COPY}まい` : `×${n}`}</b></div>`; };
   const body = RAR_ORDER.map(([r, label]) => { const xs = pool.filter((d) => d.rar === r); return xs.length ? `<section class="pp-sec pp-${r}"><h4>${label}<small>${xs.length}しゅるい</small></h4><div class="pp-grid">${xs.map(cell).join('')}</div></section>` : ''; }).join('');
-  await sheet(`<p class="pp-note">${(`かつと この ${pool.length}しゅるいの どれか 1まい（どれも おなじ 出やすさ）。${MAX_COPY}まい もって いる カードが 出たら ＋${PB.anteDupe}P に かわる。カードの 下の 数は いま もって いる まい数。`)}</p><div class="pp-pool" data-foe="${esc(anteKeyOf(f))}">${body}</div>`,
+  await sheet(`<p class="pp-note">${c(`かつと この ${pool.length}しゅるいの どれか 1まい（どれも おなじ 出やすさ）。${MAX_COPY}まい もって いる カードが 出たら ＋${PB.anteDupe}P に かわる。カードの 下の 数は いま もって いる まい数。`)}</p><div class="pp-pool" data-foe="${esc(anteKeyOf(f))}">${body}</div>`,
     [{ label: 'とじる', value: 0, kind: 'primary' }], { title: `${ruby(f.char.who)}${f.strong ? '（つよい）' : ''}の ほうしゅう`, cls: `pp-sheet ${f.strong ? 'pp-strong' : ''}` });
 }
 const anteKeyOf = (f) => (f.kihon ? f.kihon.id : f.floorId);
 // アンティ：かって もらった カードを 大きく 見せる（くらい 画面の まんなかに カード、下の まどに「〇〇を てに いれた！」）
 const anteShow = (d, dupe) => sheet(`<div class="ante-card ${d.rar === 'L' ? 'legend' : ''}">${fullCard(d)}</div>
   <p class="ante-msg">${ruby(`${info(d).name}を てに いれた！`)}</p>
-  ${dupe ? `<p class="ante-dupe">もう ${MAX_COPY}まい もって いるので、<b>＋${PB.anteDupe}P</b> に かわった</p>` : `<p class="ante-have">もって いる ${own(d.id)}まい</p>`}`,
+  ${dupe ? `<p class="ante-dupe">もう ${MAX_COPY}まい もって いるので、<b>${c(`＋${PB.anteDupe}P`)}</b> に かわった</p>` : `<p class="ante-have">もって いる ${own(d.id)}まい</p>`}`,
   [{ label: 'つぎへ', value: 1, kind: 'primary' }], { title: 'アンティ：かって もらった カード', cls: 'ante', dismiss: false });
 function fight(f) {
   if (!f || deckInfo().problems.length) return arena();
@@ -577,13 +993,13 @@ function fight(f) {
       PB_SIG[f.floorId] && !f.kihon && !f.ghost ? `きめわざ「${PB_SIG[f.floorId].def.name}」：${PB_SIG[f.floorId].text}` : '',
       PB_PAL[f.floorId] && !f.kihon && !f.ghost ? `なかま「${PB_PAL[f.floorId].def.name}」：${PB_PAL[f.floorId].text}` : '',
       f.strong ? `つよい あいて：デッキが つよく なって いる。${PB_PASSIVE[anteKeyOf(f)].text}` : ''].filter(Boolean).join('。'),
-    quit: { label: 'ホームへ もどる', note: 'たたかいを やめて もどる？ ポイントと カードは そのまま。この てきには また いどめるよ。', go: home },
+    quit: { label: `${homeL()} もどる`, note: c('たたかいを やめて もどる？ ポイントと カードは そのまま。この てきには また いどめるよ。'), go: home },
     onEnd: async (r) => {
       S = load();
       if (!r.win) {
         S.lost = 1; save();
-        await sheet(`<p>まけて しまった。でも、ポイントと カードは そのまま。</p><p class="zk-note">${!S.open ? 'もう いちど いどもう。' : S.pts >= PB.pack ? 'ショップで パックを あけて、デッキを つよく しよう。' : 'もんだいで ポイントを ためて、パックを あけよう。'}</p>`,
-          [{ label: 'ホームへ', value: 1, kind: 'primary' }], { title: r.draw ? 'ひきわけ' : 'まけて しまった', dismiss: false });
+        await sheet(c(`<p>まけて しまった。でも、ポイントと カードは そのまま。</p><p class="zk-note">${!S.open ? 'もう いちど いどもう。' : S.pts >= PB.pack ? 'ショップで パックを あけて、デッキを つよく しよう。' : 'もんだいで ポイントを ためて、パックを あけよう。'}</p>`),
+          [{ label: homeL(), value: 1, kind: 'primary' }], { title: r.draw ? 'ひきわけ' : 'まけて しまった', dismiss: false });
         return home();
       }
       // かち：さきに ぜんぶ のこす（まどを とじる まえに ブラウザを とじても なくならない）
@@ -600,10 +1016,10 @@ function fight(f) {
       if (cleared) { S.stage = now; S.gp += PB.gpStage * (now - was); VIEW = now; }
       save();
       if (!SOLO && !dupe) zukanPack([card]);
-      await sheet(`<p><b>${ruby(foeName(f))}</b>を たおした！</p>
+      await sheet(c(`<p><b>${ruby(foeName(f))}</b>を たおした！</p>
         <p class="what">${f.strong ? 'つよい あいてに ' : ''}${f.boss ? 'ボスを たおした' : 'かった'} ＋${g.base}P${g.exact ? `　ぴったり ${Math.min(PB.exactMax, r.exact)}回 ＋${g.exact}P` : ''}</p>
         <p class="cs-math">${before}P ＋ ${g.total}P ＝ <b>${before + g.total}</b>P</p>
-        <p class="what">せいちょうポイント ＋${PB.gpWin}${cleared ? `　ステージ クリア ＋${PB.gpStage * (now - was)}` : ''}（いま ${S.gp}）</p>`,
+        <p class="what">せいちょうポイント ＋${PB.gpWin}${cleared ? `　ステージ クリア ＋${PB.gpStage * (now - was)}` : ''}（いま ${S.gp}）</p>`),
         [{ label: 'つぎへ', value: 1, kind: 'primary' }], { title: 'かった！', dismiss: false });
       await anteShow(card, dupe);
       // きまった あいてを PB.need 回 たおした：パックが ひらく
@@ -626,36 +1042,37 @@ function fight(f) {
 
 // ---- ⑤ せいちょう：かつと もらう せいちょうポイントで、できる ことを ふやす（カードは つよく しない） ----
 function grow() {
+  if (ORIPA) look();
   if (!S.open) return home();
   const node = (b, n, i) => {
     const lv = S.tree[b.id] || 0, st = i < lv ? 'on' : i === lv && S.gp >= n.cost ? 'can' : 'lock';
-    return `<li><button type="button" class="em-node ${st}" data-b="${b.id}" data-i="${i}"><span class="em-lv">${b.mark}<b>${i + 1}</b></span><span class="em-text">${ruby(n.text)}</span><em>${i < lv ? 'とった' : `${n.cost}ポイント`}</em></button></li>`;
+    return `<li><button type="button" class="em-node ${st}" data-b="${b.id}" data-i="${i}"><span class="em-lv">${b.mark}<b>${i + 1}</b></span><span class="em-text">${ruby(c(n.text))}</span><em>${i < lv ? 'とった' : `${n.cost}ポイント`}</em></button></li>`;
   };
   // 「パック」の 枝（free）：ノード ＝ ロックの パック。じゅんばんの きまりは ない。ねだんと、あいてを あと 何回 たおせば ひらくか
   const packNode = (b, n, i) => {
     const p = packById(n.pack), ps = packState(p), st = ps.open ? 'on' : S.gp >= n.cost ? 'can' : 'lock';
-    return `<li><button type="button" class="em-node ${st}" data-b="${b.id}" data-i="${i}" data-pack="${n.pack}"><span class="em-lv">${b.mark}<b>${i + 1}</b></span><span class="em-text">${ruby(n.text)}</span>
+    return `<li><button type="button" class="em-node ${st}" data-b="${b.id}" data-i="${i}" data-pack="${n.pack}"><span class="em-lv">${b.mark}<b>${i + 1}</b></span><span class="em-text">${ruby(c(n.text))}</span>
       <small class="em-foe">${ps.open ? '' : `${ruby(ps.u.who)}を あと ${ps.left}回`}</small><em>${ps.open ? 'ひらいた' : `${n.cost}ポイント`}</em></button></li>`;
   };
   app().innerHTML = `<main class="zukan construct pb emblem">
-    <p class="eyebrow">${PB_NAME}</p>
+    <p class="eyebrow">${NAME}</p>
     <h2>せいちょう</h2>
-    <p class="em-pts">せいちょうポイント <b id="pb-gp">${S.gp}</b><small>たたかいに かつと ＋${PB.gpWin}、ステージを クリアすると ＋${PB.gpStage}。もんだいの ポイント（P）とは べつ</small></p>
+    <p class="em-pts">せいちょうポイント <b id="pb-gp">${S.gp}</b><small>たたかいに かつと ＋${PB.gpWin}、ステージを クリアすると ＋${PB.gpStage}。${ORIPA ? 'コイン' : 'もんだいの ポイント（P）'}とは べつ${ORIPA ? '。がくしゅうでも もらえる（はじめての クリアなど）' : ''}</small></p>
     <p class="zk-note">えだごとに、左から じゅんばんに とれる（「パック」の えだは どれからでも）。カードは つよく ならない：できる ことが ふえる。</p>
-    ${PB_TREE.map((b) => `<section class="em-branch ${b.free ? 'em-any' : ''}" data-branch="${b.id}"><h3>${b.mark} ${esc(b.name)}<small>${esc(b.note)}</small></h3><ol class="em-nodes">${b.nodes.map((n, i) => (b.free ? packNode : node)(b, n, i)).join('')}</ol></section>`).join('')}
-    <button type="button" class="btn ghost" data-back="1">ホームへ</button>
+    ${TREE.map((b) => `<section class="em-branch ${b.free ? 'em-any' : ''}" data-branch="${b.id}"><h3>${b.mark} ${esc(b.name)}<small>${esc(c(b.note))}</small></h3><ol class="em-nodes">${b.nodes.map((n, i) => (b.free ? packNode : node)(b, n, i)).join('')}</ol></section>`).join('')}
+    <button type="button" class="btn ghost" data-back="1">${homeL()}</button>
   </main>`;
   app().onclick = async (e) => {
     const el = e.target.closest('button'); if (!el) return;
     if (el.dataset.back) return home();
-    const b = PB_TREE.find((x) => x.id === el.dataset.b); if (!b) return;
+    const b = TREE.find((x) => x.id === el.dataset.b); if (!b) return;
     const i = +el.dataset.i, lv = S.tree[b.id] || 0, n = b.nodes[i];
     if (b.free) {
       const p = packById(n.pack), ps = packState(p), name = p.name.replace(/（[^）]*）/g, '');
       if (ps.open) return toast('もう ひらいて いる（ショップで 買える）');
       const can = S.gp >= n.cost;
-      const v = await sheet(`<p><b>${b.mark} ${esc(b.name)} ${i + 1}</b></p><p>${ruby(n.text)}</p>${p.note ? `<p class="zk-note">${ruby(p.note)}</p>` : ''}
-        <p class="what">カード ${ps.list.length}しゅるい・ショップで 1パック ${PB.pack}P</p>
+      const v = await sheet(`<p><b>${b.mark} ${esc(b.name)} ${i + 1}</b></p><p>${ruby(c(n.text))}</p>${p.note ? `<p class="zk-note">${ruby(p.note)}</p>` : ''}
+        <p class="what">カード ${ps.list.length}しゅるい・${c(`ショップで 1パック ${PB.pack}P`)}</p>
         <ul class="pb-list pb-how">
           <li>${ruby(`${ps.u.who}を ${PB.need}回 たおすと ひらく`)}<br><b>いま ${ps.wins}回・あと ${ps.left}回</b>${ps.canFight ? '' : `<br><small>ステージ ${ps.stage} が ひらくと たたかえる（いまは ポイントで ひらける）</small>`}</li>
           <li>せいちょうポイント <b>${n.cost}</b>で ひらく<br>${can ? `<span class="cs-math">${S.gp} − ${n.cost} ＝ <b>${S.gp - n.cost}</b>ポイント</span>` : `<small>いま ${S.gp}ポイント（あと ${n.cost - S.gp}）</small>`}</li>
@@ -667,7 +1084,7 @@ function grow() {
     if (i < lv) return toast('もう とって いる');
     if (i > lv) return toast('左の ものから じゅんばんに とろう');
     if (S.gp < n.cost) return toast(`せいちょうポイントが たりない（あと ${n.cost - S.gp}）`);
-    const v = await sheet(`<p><b>${b.mark} ${esc(b.name)} ${i + 1}</b></p><p>${ruby(n.text)}</p><p class="cs-math">${S.gp} − ${n.cost} ＝ <b>${S.gp - n.cost}</b>ポイント</p>`,
+    const v = await sheet(`<p><b>${b.mark} ${esc(b.name)} ${i + 1}</b></p><p>${ruby(c(n.text))}</p><p class="cs-math">${S.gp} − ${n.cost} ＝ <b>${S.gp - n.cost}</b>ポイント</p>`,
       [{ label: 'とる', value: 1, kind: 'primary' }, { label: 'やめる', value: 0 }], { title: 'せいちょう' });
     if (v) { S.gp -= n.cost; S.tree = { ...S.tree, [b.id]: lv + 1 }; save(); }
     return grow();

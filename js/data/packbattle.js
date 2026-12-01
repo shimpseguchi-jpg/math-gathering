@@ -467,6 +467,12 @@ export const PB_TREE = [
   { id: 'deck', mark: '▲', name: 'デッキの わく', note: 'のこせる デッキの 数が ふえる',
     nodes: [{ cost: 3, text: `デッキを ${PB.deckBase + 1}こまで` }, { cost: 5, text: `デッキを ${PB.deckBase + 2}こまで` }] },
 ];
+// 合体版「さんすうオリパ」だけ：がくしゅうの 枝（たんげんを ふやす）。ほかの 枝と おなじ「左から じゅんばん」。tree.learn ＝ とった 数（1：まぜまぜ、2：ぶんしょうもんだい）
+// たしざん・ひきざんは はじめから。docs/SANSU_ORIPA.md 4章
+export const PB_TREE_LEARN = { id: 'learn', mark: '＋', name: 'がくしゅう', note: 'がくしゅうの たんげんが ふえる',
+  nodes: [{ cost: 3, unit: 'mix', text: 'がくしゅうに「まぜまぜ」' }, { cost: 5, unit: 'word', text: 'がくしゅうに「ぶんしょうもんだい」' }, { cost: 5, unit: 'mul', text: 'がくしゅうに「かけざん」' }] };
+export const learnUnitOpen = (tree = {}, unit) => { const i = PB_TREE_LEARN.nodes.findIndex((n) => n.unit === unit); return i < 0 || (tree.learn || 0) > i; };
+export const ORIPA_NAME = 'Mathematics of the Gathering〜さんすうオリパ〜';
 export const capOf = (tree = {}) => PB.cap + PB.capStep * (tree.cap || 0);
 export const deckMaxOf = (tree = {}) => PB.deckBase + (tree.deck || 0);
 
@@ -497,4 +503,28 @@ export function deckProblems({ count, points, colors, missing }, { size = 20, ca
   if (colors > 2) out.push(`色が ${colors}色 ある（2色まで）`);
   if (missing > 0) out.push(`カードが ${missing}まい たりない（もって いる まい数より 多く 入って いる）`);
   return out;
+}
+
+// ---- 合体版：パック（おためし）の とくべつ枠（2026-11-29。docs/SANSU_ORIPA.md 12章） ----
+// 本編と 番外編（FGO・スターレイル・ゼンレスゾーンゼロ・魔法使いの夜）から えらんだ レジェンド 20まい（白・青・赤・緑 5まいずつ。黒は 入れない）。
+// えらびかた：① 1年生にも わかる かんたんな ルール ② ほかの カードや コンボが なくても 1まいで つよい。★＝番外編
+// その 弾・パックが まだ ひらいて いなくても、おためしでは 出る。おためしで 出た カードは trial.got に かぞえて、パックの 解放（もって いる カード）には かぞえない
+export const TRIAL_LEGENDS = [
+  'W09', 'W40', 'FG02', 'SR06', 'ZZ82', // 白：ヘリオッド（第1弾）・白い 大猫（第2弾）・★アルトリア（FGO）・★景元（スターレイル）・★0号アンビー（ゼンゼロ 第2弾）
+  'U08', 'U40', 'FG110', 'SR84', 'ZZ13', // 青：タッサ（第1弾）・大だこの 王（みならい）・★メルトリリス（FGO 異聞帯）・★飛霄（スターレイル 第2弾）・★星見雅（ゼンゼロ）
+  'R26', 'R37', 'FG135', 'SR88', 'ZZ22', // 赤：嵐息吹の ドラゴン（第1弾）・金づかいの ドラゴン（第2弾）・★宮本武蔵（FGO 異聞帯）・★モーディス（スターレイル 第2弾）・★バーニス（ゼンゼロ）
+  'G37', 'G102', 'FG12', 'ZZ99', 'MY05', // 緑：ナイレア（第2弾）・ネシアンの 大ざる（みならい）・★ヘラクレス（FGO）・★葉瞬光（ゼンゼロ 第2弾）・★ルゥ・ベオウルフ（魔法使いの夜）
+];
+// おためしパック（2026-11-30）：がくしゅうモードで 買える パックは これ 1しゅるい だけ。
+// 中身（8まい）は さいしょから ひらいて いる 3しゅるい（みならいパック・第1弾・第2弾）を あわせた もの で こてい。TCGモードで ほかの パックを ひらいても ふえない
+export const TRIAL_FROM = ['p1', 's1', 's2'];
+export const trialPack = () => ({ id: 'trial', name: 'おためしパック', trial: 1, ids: [...new Set(TRIAL_FROM.flatMap((id) => packsFor().find((p) => p.id === id).ids))] });
+// 1パック 8まいの うち 1まいが とくべつ枠：はじめての おためしは かならず レジェンド。そのあとは 40%。2パック つづけて 出なかったら 3パックめは かならず
+export const TRIAL = { rate: 0.4, pity: 2 };
+// とくべつ枠の レジェンドを えらぶ（出ない ときは null）。have：いま もって いる まい数（この パックの ほかの カードも こみ）。まだ もって いない ものを さきに
+export function trialPick(rng, tr = {}, have = {}, max = 4) {
+  const hit = !(tr.n > 0) || (tr.miss || 0) >= TRIAL.pity || rng() < TRIAL.rate;
+  if (!hit) return null;
+  const room = TRIAL_LEGENDS.filter((id) => (have[id] || 0) < max), fresh = room.filter((id) => !(have[id] > 0)), l = fresh.length ? fresh : room;
+  return l.length ? l[Math.floor(rng() * l.length)] : null;
 }

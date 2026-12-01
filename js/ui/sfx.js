@@ -1,7 +1,9 @@
 // 効果音（WebAudio でその場で合成。音声ファイルなし）。タップのあとでないと鳴らない
+import { isOripa } from './solo.js';
 const KEY = 'mtg-sound';
 let ctx = null;
-let on = (() => { try { return localStorage.getItem(KEY) !== 'off'; } catch { return true; } })();
+// まだ きめて いない とき：合体版（さんすうオリパ）は「おと なし」から（2026-11-30）。ほかは いままでどおり「あり」
+let on = (() => { try { const v = localStorage.getItem(KEY); return v == null ? !isOripa() : v !== 'off'; } catch { return !isOripa(); } })();
 
 export const soundOn = () => on;
 export function setSound(v) {
@@ -64,3 +66,5 @@ export const sfx = {
   unlock: () => { [72, 79, 84].forEach((n, i) => tone(NOTE(n), i * 0.08, 0.28, { type: 'triangle', gain: 0.08 })); tone(NOTE(91), 0.26, 0.6, { type: 'sine', gain: 0.05 }); }, // あたらしく かいほう された！
   trophy: () => { [67, 72, 76, 79].forEach((n, i) => tone(NOTE(n), i * 0.09, 0.3, { type: 'triangle', gain: 0.08 })); tone(NOTE(84), 0.4, 0.6, { type: 'sine', gain: 0.07 }); },
 };
+// みじかい 音 1つ（がくしゅうの もんだいの 出しかた：リールの カチカチ など）。f：高さ（Hz）、d：長さ（びょう）、t：なんびょう あとか
+export const beep = (f, d, t = 0, type = 'square', v = 0.07) => tone(f, t, d, { type, gain: v });

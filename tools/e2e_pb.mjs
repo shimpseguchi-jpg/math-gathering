@@ -882,9 +882,7 @@ const startMy = async (hand, mine, foes) => { await page.reload(); await page.wa
 const mp = () => page.evaluate(() => { const s = window.__s, a = s.P.bf.find((p) => p.def.id === 'MY01'); return { mp: a?.mp || 0, life: s.E.life, foes: s.E.bf.map((p) => `${p.def.name}:${p.dmg}`).join(), q: s.aimQ?.length || 0, hand: s.P.hand.length }; });
 const pickSheet = async (label) => { await page.locator('#sheet:not([hidden]) .pick-list').waitFor({ timeout: 5000 }); const t = (await page.locator('#sheet .sheet-title').innerText()).replace(/\s+/g, ' '); await page.locator('#sheet .pick', { hasText: label }).first().click(); await page.click('#sheet [data-ok]'); await page.waitForTimeout(250); return t; };
 // ---- カットイン（イラストの ある カードが 場に 出た とき。2026-11-30）----
-// 単体版（この ブランチ）は イラストが まだ ない（js/data/cardart.js が から）：カットインが 出ない ことだけ しらべる
-const ART_N = await page.evaluate(async () => Object.keys((await import('./js/data/cardart.js')).CARD_ART).length);
-if (ART_N) {
+{
   const startCut = async (mine, foes, hand = []) => { await page.reload(); await page.waitForTimeout(900); return page.evaluate(async ([mine, foes, hand]) => {
     window.__cutLog = [];
     const b = await import('./js/ui/battle.js'), { BY_ID, BASICS } = await import('./js/data/cards.js'), { pvp } = await import('./js/data/enemies.js');
@@ -937,13 +935,6 @@ if (ART_N) {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   check('カットイン：うごきを へらす せってい では すべりこまず、ふわっと 出て きえる だけ', !!c3 && /still/.test(c3.cls) && c3.anim === 'ci-fade', JSON.stringify(c3));
   await page.waitForFunction(() => !document.getElementById('cutin'), null, { timeout: 4000 }).catch(() => {});
-} else {
-  await page.reload(); await page.waitForTimeout(900);
-  await page.evaluate(async () => { window.__cutLog = []; const b = await import('./js/ui/battle.js'), { BY_ID, BASICS } = await import('./js/data/cards.js'), { pvp } = await import('./js/data/enemies.js');
-    b.startBattle({ deck: Array(20).fill(BASICS.G), floor: pvp({ deck: Array(20).fill(BASICS.C), first: 'P', life: 20, name: 'テスト' }), diff: 'easy', floorName: 'カットインの テスト', onEnd: () => {}, quit: { label: 'やめる', note: '', go: () => location.reload() },
-      setup: (s, api) => { for (const id of ['G17', 'R37']) api.enter(s, 'P', BY_ID[id]); s.E.hand = []; } }); });
-  await page.locator('.battle').waitFor(); await page.waitForTimeout(1500);
-  check('カットイン：単体版は イラストが まだ ない ので 出ない（こわれない）', (await page.evaluate(() => (window.__cutLog || []).length)) === 0 && !(await page.locator('#cutin').count()));
 }
 await startMy(['MY47', 'MY47'], ['MY01'], [['てきA', 2, 2], ['てきB', 1, 3]]);
 await page.locator('.battle').waitFor();
