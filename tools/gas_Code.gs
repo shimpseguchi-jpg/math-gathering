@@ -626,6 +626,82 @@ function mtgRtEnd(q) {
   });
 }
 
+// ---- QR たいせんの「6けた コード」（2026-12-01 第26弾。docs/SANSU_ORIPA.md 26章）----
+// ちかくの 2台を WebRTC で つなぐ ための ゆうびんうけ（ランデブー）。6けたの コードと、つなぐ ための じょうほう（第24弾の 接続コード MTGQR1…）を むすびつける だけ。
+// たいせんの そうさは サーバーを とおらない（つながった あとは 2台の あいだ だけ）。キャッシュ（CacheService）だけに おく。シートには 書かない
+// コード：すうじ 4つ ＋ もじ 2つ（A〜I）。れい 4827CE（画面では 4827-CE）。つかえるのは 5分。つかい おわったら つかえなく する
+var QR_TTL = 5 * 60 * 1000;   // コードが つかえる 時間
+var QR_KEEP = 30 * 60;        // きえた コードを「じかんぎれ」と こたえる ため、キャッシュに のこす 秒
+var QR_LEN = 1200;            // 接続コードの ながさの 上限（ふつうは 100〜300 もじ）
+var QR_ABC = 'ABCDEFGHI';
+function qrCode_(c) { c = String(c == null ? '' : c).toUpperCase().replace(/[^0-9A-I]/g, ''); return /^\d{4}[A-I]{2}$/.test(c) ? c : ''; }
+function qrParam_(p, head) { p = String(p == null ? '' : p); if (!p || p.length > QR_LEN || p.indexOf(head) !== 0 || /[\s<>"']/.test(p)) throw new Error('つなぐ ための じょうほうが おかしい'); return p; }
+function qrGet_(c) { var v = CacheService.getScriptCache().get('qr:' + c); return v ? JSON.parse(v) : null; }
+function qrPut_(m) { CacheService.getScriptCache().put('qr:' + m.c, JSON.stringify(m), QR_KEEP); }
+function qrLeft_(m) { return Math.max(0, m.at + QR_TTL - Date.now()); }
+// ホスト：{ p: よびかけの 接続コード（MTGQR1o…）} → { c: 6けたの コード, k: ひみつの 番号, left: のこりの ミリ秒 }。コードが かさなったら つくりなおす
+function mtgQrHost(q) {
+  var p = qrParam_(q && q.p, 'MTGQR1o|');
+  return withLock_(function () {
+    for (var t = 0; t < 60; t++) {
+      var c = ('000' + Math.floor(Math.random() * 10000)).slice(-4) + QR_ABC.charAt(Math.floor(Math.random() * 9)) + QR_ABC.charAt(Math.floor(Math.random() * 9));
+      var old = qrGet_(c);
+      if (old && old.st === 'wait' && qrLeft_(old) > 0) continue; // まだ つかえる コードと かさなった
+      var m = { c: c, k: Utilities.getUuid().replace(/-/g, ''), h: p, a: '', st: 'wait', at: Date.now() };
+      qrPut_(m);
+      return { c: c, k: m.k, left: QR_TTL };
+    }
+    throw new Error('いまは コードが いっぱい。すこし まってね');
+  });
+}
+// ゲスト：{ c } → { st: 'ok', p: よびかけ } か { st: 'none'（ない）| 'old'（じかんぎれ）| 'used'（もう つかわれた） }
+function mtgQrGet(q) {
+  var c = qrCode_(q && q.c);
+  if (!c) return { st: 'bad' };
+  var m = qrGet_(c);
+  if (!m) return { st: 'none' };
+  if (m.st !== 'wait') return { st: 'used' };
+  if (!qrLeft_(m)) return { st: 'old' };
+  return { st: 'ok', p: m.h };
+}
+// ゲスト：{ c, a: へんじの 接続コード（MTGQR1a…）} → { st: 'ok' } か mtgQrGet と おなじ st。さきに きた 1人 だけ
+function mtgQrAnswer(q) {
+  var c = qrCode_(q && q.c);
+  if (!c) return { st: 'bad' };
+  var a = qrParam_(q && q.a, 'MTGQR1a|');
+  return withLock_(function () {
+    var m = qrGet_(c);
+    if (!m) return { st: 'none' };
+    if (m.st !== 'wait') return { st: 'used' };
+    if (!qrLeft_(m)) return { st: 'old' };
+    m.a = a; m.st = 'answered'; qrPut_(m);
+    return { st: 'ok' };
+  });
+}
+// ホスト：{ c, k } → { st: 'ok', a: へんじ }（うけとったら コードは おしまい）・{ st: 'wait', left }・{ st: 'old' | 'none' }
+function mtgQrPoll(q) {
+  var c = qrCode_(q && q.c), k = String(q && q.k || '');
+  if (!c) return { st: 'none' };
+  return withLock_(function () {
+    var m = qrGet_(c);
+    if (!m || m.k !== k) return { st: 'none' };
+    if (m.st === 'answered') { var a = m.a; m.st = 'done'; m.a = ''; m.h = ''; qrPut_(m); return { st: 'ok', a: a }; }
+    if (m.st === 'done') return { st: 'none' };
+    if (!qrLeft_(m)) return { st: 'old' };
+    return { st: 'wait', left: qrLeft_(m) };
+  });
+}
+// ホスト：やめた → コードを つかえなく する
+function mtgQrEnd(q) {
+  var c = qrCode_(q && q.c), k = String(q && q.k || '');
+  if (!c) return { st: 'none' };
+  return withLock_(function () {
+    var m = qrGet_(c);
+    if (m && m.k === k) { m.st = 'done'; m.a = ''; m.h = ''; qrPut_(m); }
+    return { st: 'done' };
+  });
+}
+
 // ───── きょうの ぼうけん（js/ui/daily.js・docs/DAILY.md）─────
 // 日づけごとに、1人 1回の けっか（のぼった 階・ぴったり・ターン）。さいしょに とどいた ものを のこす。DAILY_KEEP 日より 古い 行は けす
 var DAILY_KEEP = 14, DAILY_TOP = 20, DAILY_FLOORS = 5;

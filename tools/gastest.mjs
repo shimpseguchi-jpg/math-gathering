@@ -295,5 +295,34 @@ throws(() => G.mtgAdminUpdate(), '子どもは 最新に できない');
   O.mtgAdminSave({ admins: [['tanaka@school.ed.jp', '2組']] }); m.setUser('tanaka@school.ed.jp');
   ok(O.mtgOripaClass().rows.length === 3, '先生画面：かんりしゃ シートに 書いた 先生も よべる'); }
 
+// ---- QR たいせんの 6けた コード（第26弾）：ゆうびんうけ ----
+{
+  const OF = 'MTGQR1o|ab12|pwpwpwpwpwpwpwpwpwpwpwpw|' + 'A'.repeat(43) + '|x|192.168.1.5~5000~h', AN = 'MTGQR1a|cd34|qwqwqwqwqwqwqwqwqwqwqwqw|' + 'B'.repeat(43) + '|c|192.168.1.6~5001~h';
+  const h = G.mtgQrHost({ p: OF });
+  ok(/^\d{4}[A-I]{2}$/.test(h.c) && h.k.length >= 16 && h.left === 5 * 60 * 1000, `QR コード：ホストが よびかけを あずけると 6けた（すうじ 4つ＋A〜I 2つ）の コードと ひみつの 番号・のこり 5分 ${h.c}`);
+  ok(G.mtgQrPoll({ c: h.c, k: h.k }).st === 'wait', 'QR コード：へんじが まだ なら wait');
+  const g = G.mtgQrGet({ c: h.c.toLowerCase() });
+  ok(g.st === 'ok' && g.p === OF, 'QR コード：ゲストが コードで よびかけを うけとる（小さい 文字でも よい）');
+  ok(G.mtgQrGet({ c: '12345' }).st === 'bad' && G.mtgQrGet({ c: '1234JJ' }).st === 'bad' && G.mtgQrGet({ c: h.c.slice(0, 4) + (h.c[4] === 'A' ? 'B' : 'A') + h.c[5] }).st === 'none', 'QR コード：かたちが ちがう（bad）・ない コード（none）');
+  ok(G.mtgQrAnswer({ c: h.c, a: AN }).st === 'ok', 'QR コード：ゲストが へんじを あずける');
+  ok(G.mtgQrAnswer({ c: h.c, a: AN }).st === 'used' && G.mtgQrGet({ c: h.c }).st === 'used', 'QR コード：つかった コードは もう つかえない（2人めは used）');
+  ok(G.mtgQrPoll({ c: h.c, k: 'ちがう' }).st === 'none', 'QR コード：ひみつの 番号が ちがうと へんじは もらえない');
+  const p1 = G.mtgQrPoll({ c: h.c, k: h.k });
+  ok(p1.st === 'ok' && p1.a === AN && G.mtgQrPoll({ c: h.c, k: h.k }).st === 'none' && !JSON.parse(cache['qr:' + h.c]).h, 'QR コード：ホストが へんじを うけとると コードは おしまい（中身は けす）');
+  throws(() => G.mtgQrHost({ p: 'MTGQR1a|x' }), 'QR コード：よびかけ で ない ものは あずからない');
+  throws(() => G.mtgQrHost({ p: 'MTGQR1o|' + 'x'.repeat(2000) }), 'QR コード：ながすぎる ものは あずからない');
+  // じかんぎれ（5分）：コードは「old」・へんじも うけとらない
+  const h2 = G.mtgQrHost({ p: OF }), m2 = JSON.parse(cache['qr:' + h2.c]); m2.at -= 5 * 60 * 1000 + 1; cache['qr:' + h2.c] = JSON.stringify(m2);
+  ok(G.mtgQrGet({ c: h2.c }).st === 'old' && G.mtgQrAnswer({ c: h2.c, a: AN }).st === 'old' && G.mtgQrPoll({ c: h2.c, k: h2.k }).st === 'old', 'QR コード：5分 たつと じかんぎれ（old）');
+  // やめた コードは つかえない
+  const h3 = G.mtgQrHost({ p: OF }); G.mtgQrEnd({ c: h3.c, k: h3.k });
+  ok(G.mtgQrGet({ c: h3.c }).st === 'used', 'QR コード：ホストが やめた コードは つかえない');
+  // かさなり：まだ つかえる コードとは かさならない（つくりなおす）
+  const seen = new Set(); let dup = 0;
+  for (let i = 0; i < 300; i++) { const x = G.mtgQrHost({ p: OF }); if (seen.has(x.c)) dup++; seen.add(x.c); }
+  ok(dup === 0, `QR コード：まだ つかえる コードと かさならない（300こ）`);
+  ok(!rows('ひきつぎ').some((r) => JSON.stringify(r).includes('MTGQR1')), 'QR コード：シートには 書かない（キャッシュ だけ）');
+}
+
 console.log(bad ? `\n${bad}こ NG` : '\nぜんぶ OK');
 process.exit(bad ? 1 : 0);
