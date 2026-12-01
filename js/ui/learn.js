@@ -101,6 +101,7 @@ export function learnMenu(o) {
       <em>${open ? 'はじめる' : 'ロック'}</em></button>${open && dn ? `<button type="button" class="lq-danb" data-dpick="${u.id}"><b>${dn}だん</b><small>だんを えらぶ</small></button>` : ''}</li>`;
   };
   app().innerHTML = `<main class="zukan construct pb lq-menu pop">
+    <div class="nav-row"><button type="button" class="btn ghost nav-back" data-back="1">◀ ホームへ</button></div>
     <p class="eyebrow">${esc(O.name)}</p>
     <div class="oripa-head"><h2>がくしゅう</h2>${O.fullBtn ? O.fullBtn() : ''}</div>
     <ul class="pb-stats">
@@ -110,7 +111,6 @@ export function learnMenu(o) {
     </ul>
     <p class="pb-guide">${l.combo >= 5 ? `フィーバー中！ コイン ${l.combo >= 10 ? 3 : 2}ばい。まちがえなければ つづくよ。` : 'たんげんを えらんで けいさん しよう。だんが 上がるほど 1もんの コインが ふえるよ。5もん れんぞくで フィーバー（コイン 2ばい）、10もんで 3ばい！'}</p>
     <ol class="pb-steps">${UNITS.map(row).join('')}${kakiRow(UNITS.length)}</ol>
-    <button type="button" class="btn ghost" data-back="1">ホームへ</button>
   </main>`;
   app().onclick = (e) => {
     const b = e.target.closest('button'); if (!b) return;
@@ -138,11 +138,11 @@ function kaki() {
 function danPick(u) {
   const x = L().units[u], cur = x.dan;
   app().innerHTML = `<main class="zukan construct pb lq-menu lq-danpick pop">
+    <div class="nav-row"><button type="button" class="btn ghost nav-back" data-back="1">◀ もどる</button></div>
     <p class="eyebrow">${esc(O.name)}</p>
     <h2>${UNIT_NAME[u]}の だんを えらぶ</h2>
     <p class="pb-guide">いまは <b>${cur}だん</b>。${DAN_UP}もん れんぞく せいかいで 1だん アップ、${DAN_DOWN}もん つづけて まちがえると 1だん ダウン。じぶんで えらんでも いいよ。</p>
     <ol class="lq-dans">${DAN[u].map(([n, ex], i) => `<li><button type="button" class="lq-dan ${i + 1 === cur ? 'on' : ''}" data-dan="${i + 1}"><b>${i + 1}だん</b><span>${esc(n)}</span><small>れい ${esc(ex)}</small></button></li>`).join('')}</ol>
-    <button type="button" class="btn ghost" data-back="1">もどる</button>
   </main>`;
   app().onclick = (e) => {
     const b = e.target.closest('button'); if (!b) return;
@@ -320,7 +320,7 @@ function render() {
   const c = st.combo, sf = st.hell, m = mult(Q, c);
   const cb = c >= 2 ? `<span class="lq-combo ${c >= 10 ? 'c10' : c >= 5 ? 'c5' : ''}" id="lq-combo">${c >= 5 && !Q.tier ? `フィーバー×${c >= 10 ? 3 : 2}　` : ''}${c}れんぞく！</span>` : '<span class="lq-combo" id="lq-combo"></span>';
   let h = `<main class="zukan construct pb lq pop ${sf || Q.tier ? 'hell' : ''} ${c >= 10 ? 'fv10' : c >= 5 ? 'fv' : ''}" data-unit="${st.mode}">
-    <div class="lq-top"><button type="button" class="btn ghost" data-menu="1">◀ もどる</button><h2>${sf ? 'スーパーフィーバー！' : UNIT_NAME[st.mode]}${st.dan ? ` <i class="lq-dan-chip" id="lq-dan">${st.dan}だん</i>` : ''}</h2><span class="lq-coin">コイン <b id="lq-coin">${S().pts}</b></span></div>
+    <div class="lq-top"><button type="button" class="btn ghost nav-back" data-menu="1">◀ もどる</button><h2>${sf ? 'スーパーフィーバー！' : UNIT_NAME[st.mode]}${st.dan ? ` <i class="lq-dan-chip" id="lq-dan">${st.dan}だん</i>` : ''}</h2><span class="lq-coin">コイン <b id="lq-coin">${S().pts}</b></span></div>
     <div class="lq-bar">${cb}${danBar()}${sf ? '<button type="button" class="btn" data-unhell="1">ふつうに もどる</button>' : ''}</div>
     <div class="lq-board ${c >= 10 ? 'c10' : c >= 5 ? 'c5' : c >= 2 ? `c${c}` : ''} ${Q.tier ? `tier t${Q.tier}` : Q.lucky && !Q.spin ? 'lucky' : ''}" id="lq-board">`;
   if (Q.tier) h += `<p class="lq-tag t${Q.jump === 3 ? 2 : 1}" id="lq-tag">スーパー：${Q.dan}だんの もんだい　コイン ${m}ばい</p>`;

@@ -30,6 +30,7 @@ function menu() {
   document.title = `かんたんバトル｜${document.title.split('｜').pop()}`;
   const E = data(), ok = pickOk();
   app().innerHTML = `<main class="zukan construct pb oripa pop eb eb-menu">
+    <div class="nav-row"><button type="button" class="btn ghost nav-back" data-back="1">◀ ホームへ</button></div>
     <div class="oripa-head"><div><p class="pop-mode">がくしゅうモード</p><h2 class="oripa-title">かんたんバトル</h2></div></div>
     <p class="pb-guide">${ruby('あつめた クリーチャーを 5しゅるい えらんで たたかおう。つかうのは コストと パワー／タフネス だけ！')}</p>
     <section class="eb-deck">
@@ -42,7 +43,6 @@ function menu() {
       <span><i class="st-title">${ruby(f.who)}</i><small>${f.level}・ライフ ${f.life}・かつと ＋${f.coins}コイン</small></span>
       <em>${E.wins[f.id] ? `${E.wins[f.id]}かい かった` : 'まだ'}</em></button></li>`).join('')}</ol>
     ${ok ? '' : '<p class="eb-hint">デッキを えらぶと たたかえるよ</p>'}
-    <div class="pop-foot"><button type="button" class="btn ghost" data-back="1">ホームへ</button></div>
   </main>`;
   app().onclick = async (e) => {
     const b = e.target.closest('button'); if (!b || b.disabled) return;
@@ -57,6 +57,7 @@ function picker() {
   const all = owned(); let sel = data().pick.filter((id) => all.some((d) => d.id === id));
   const draw = () => {
     app().innerHTML = `<main class="zukan construct pb oripa pop eb eb-pickscr">
+      <div class="nav-row"><button type="button" class="btn ghost nav-back" data-cancel="1">◀ もどる</button></div>
       <div class="oripa-head"><div><p class="pop-mode">かんたんバトル</p><h2 class="oripa-title">デッキを えらぶ</h2></div></div>
       <p class="pb-guide">${ruby('クリーチャーを 5しゅるい えらんでね。2まいずつ 入って 10まいの デッキに なるよ。')}</p>
       <p class="eb-count" id="eb-count"><b>${sel.length}</b> / ${EASY.kinds}しゅるい</p>
@@ -65,7 +66,7 @@ function picker() {
         const [p, t] = easyPT(d), on = sel.includes(d.id);
         return `<button type="button" class="eb-opt ${on ? 'on' : ''}" data-id="${esc(d.id)}" aria-pressed="${on}">${cardFace(d)}<small>コスト ${d.cost}・${p}/${t}</small></button>`;
       }).join('')}</div>
-      <div class="eb-pickacts"><button type="button" class="btn primary" data-ok="1" ${sel.length === EASY.kinds ? '' : 'disabled'}>これで けってい</button><button type="button" class="btn ghost" data-cancel="1">もどる</button></div>
+      <div class="eb-pickacts"><button type="button" class="btn primary" data-ok="1" ${sel.length === EASY.kinds ? '' : 'disabled'}>これで けってい</button></div>
     </main>`;
   };
   draw();
@@ -96,6 +97,7 @@ function render(msg) {
   if (msg != null) B.msg = msg;
   const s = B.s, f = B.foe, my = s.who === 'P' && !s.over && !B.busy;
   app().innerHTML = `<main class="pb oripa pop eb eb-battle ${s.who === 'E' ? 'foe-turn' : ''}">
+    <div class="nav-row"><button type="button" class="btn ghost nav-back" data-quit="1" ${B.busy ? 'disabled' : ''}>◀ やめる</button></div>
     <div class="eb-side eb-eside"><b class="eb-who">${face({ ...f, n: '' })}<span>${ruby(f.who)}</span></b>
       <span class="eb-life" id="eb-elife">ライフ <b>${s.E.life}</b></span><span class="eb-mana" id="eb-emana">マナ ${s.E.mana}/${s.E.max}</span>
       <span class="eb-small">てふだ ${s.E.hand.length}・やまふだ ${s.E.deck.length}</span></div>
@@ -106,7 +108,7 @@ function render(msg) {
       <span class="eb-life" id="eb-plife">ライフ <b>${s.P.life}</b></span><span class="eb-mana" id="eb-pmana">マナ <b>${s.P.mana}</b>/${s.P.max}</span>
       <span class="eb-small">やまふだ ${s.P.deck.length}</span></div>
     <div class="eb-hand" id="eb-hand">${s.P.hand.map((c) => cardHTML(c, 'hand')).join('') || '<p class="eb-empty">（てふだ なし）</p>'}</div>
-    <div class="eb-acts"><button type="button" class="btn primary" data-end="1" ${my ? '' : 'disabled'}>ターンを おわる</button><button type="button" class="btn ghost" data-quit="1" ${B.busy ? 'disabled' : ''}>やめる</button></div>
+    <div class="eb-acts"><button type="button" class="btn primary" data-end="1" ${my ? '' : 'disabled'}>ターンを おわる</button></div>
   </main>`;
 }
 const findC = (uid) => [...B.s.P.hand, ...B.s.P.bf, ...B.s.E.bf].find((c) => c.uid === +uid);
@@ -192,10 +194,11 @@ async function finish() {
   const why = s.judged ? `<p class="eb-judge">10ターン おわり！ ライフ ${s.P.life} たい ${s.E.life}${s.P.life === s.E.life ? '（おなじ なので クリア）' : ''}</p>` : '';
   await nap(WAIT());
   app().innerHTML = `<main class="zukan construct pb oripa pop eb eb-end ${win ? 'win' : 'lose'}">
+    <div class="nav-row"><button type="button" class="btn ghost nav-back" data-menu="1">◀ かんたんバトルへ</button></div>
     <h2 class="eb-result" id="eb-result">${win ? 'かった！' : 'まけちゃった…'}</h2>
     ${why}
     <p class="eb-reward" id="eb-reward">${win ? `＋${coins}コイン！（いま ${S().pts}コイン）` : 'また ちょうせん してね'}</p>
-    <div class="eb-pickacts"><button type="button" class="btn primary" data-again="1">もう いちど</button><button type="button" class="btn ghost" data-menu="1">かんたんバトルへ</button></div>
+    <div class="eb-pickacts"><button type="button" class="btn primary" data-again="1">もう いちど</button></div>
   </main>`;
   app().onclick = (e) => {
     const b = e.target.closest('button'); if (!b) return;

@@ -46,7 +46,7 @@ function render() {
     ? `<div class="kk-fb good" id="kk-fb" data-res="pass"><b>できた！</b> おもいだして かけたね。</div>`
     : `<div class="kk-fb" id="kk-fb" data-res="${Q.result}"><b>こたえ：${esc(Q.cells.join(''))}</b><span>${Q.result === 'skip' ? 'だいじょうぶ。' : 'おしい！ '}あかい うすい 字が お手本だよ。つぎも ちょうせん しよう</span></div>`;
   app().innerHTML = `<main class="zukan construct pb lq pop kk ${c >= 10 ? 'fv10' : c >= 5 ? 'fv' : ''}" data-unit="kaki" data-form="${Q.form}">
-    <div class="lq-top"><button type="button" class="btn ghost" data-menu="1">◀ もどる</button><h2>かきかえ <i class="lq-dan-chip kk-kind">${Q.form === 'kata' ? 'カタカナ' : 'かんじ'}</i></h2><span class="lq-coin">コイン <b id="lq-coin">${S().pts}</b></span></div>
+    <div class="lq-top"><button type="button" class="btn ghost nav-back" data-menu="1">◀ もどる</button><h2>かきかえ <i class="lq-dan-chip kk-kind">${Q.form === 'kata' ? 'カタカナ' : 'かんじ'}</i></h2><span class="lq-coin">コイン <b id="lq-coin">${S().pts}</b></span></div>
     <div class="lq-bar">${cb}<span class="lq-dcoin" id="kk-coin">かけると <b>${KAKI_COIN * m}</b>コイン${m > 1 ? `<small>（${KAKI_COIN}×${m}ばい）</small>` : ''}</span></div>
     <div class="lq-board kk-board" id="kk-board">${prompt}<div class="kk-pads" id="kk-pads" style="--n:${Q.cells.length}">${pads}</div>${fb}</div>
     <div class="lq-side kk-side">

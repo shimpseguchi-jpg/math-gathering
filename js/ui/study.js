@@ -29,6 +29,7 @@ export function studyScreen(app, o) {
   // ---- はじめる まえ：もんだいの しゅるいを えらぶ（学校で ならった ものだけに できる） ----
   const intro = () => {
     app().innerHTML = `<main class="study">
+      ${o.navTop && !o.noBack ? o.navTop(o.backLabel || 'もどる') : ''}
       <p class="eyebrow">${esc(o.eyebrow || 'しゅぎょうの へや')}</p>
       ${o.say ? `<p class="say qz-say"><b>${esc(o.say.who)}</b><span>${esc(o.say.text)}</span></p>` : ''}
       <h2>${esc(o.title || `${QUIZ_SECONDS}びょう しゅぎょう`)}</h2>
@@ -36,7 +37,7 @@ export function studyScreen(app, o) {
       <h3 class="zk-h">もんだいの しゅるい</h3>
       <div class="qz-cats">${Object.entries(CATS).map(([k, c]) => `<button type="button" class="qz-cat ${cats.includes(k) ? 'on' : ''}" data-cat="${k}" aria-pressed="${cats.includes(k)}"><b>${esc(c.name)}</b><small>${esc(c.note)}</small></button>`).join('')}</div>
       <p class="zk-note">まだ ならって いない ものは タップして はずせる。</p>
-      <div class="row-btns"><button type="button" class="btn primary" data-start="1" ${cats.length ? '' : 'disabled'}>はじめる</button>${o.noBack ? '' : `<button type="button" class="btn" data-back="1">${esc(o.backLabel || 'もどる')}</button>`}</div>
+      <div class="row-btns"><button type="button" class="btn primary" data-start="1" ${cats.length ? '' : 'disabled'}>はじめる</button>${o.noBack || o.navTop ? '' : `<button type="button" class="btn" data-back="1">${esc(o.backLabel || 'もどる')}</button>`}</div>
     </main>`;
     app().onclick = (e) => {
       const b = e.target.closest('button'); if (!b) return;
@@ -53,7 +54,7 @@ export function studyScreen(app, o) {
     const stat = {}, miss = [];
     let n = 0, ok = 0, q = null, typed = '', wait = false, over = false;
     app().innerHTML = `<main class="study run">
-      <div class="qz-top"><span class="qz-time" aria-live="off">のこり <b>${QUIZ_SECONDS}</b>びょう</span><span class="qz-score">せいかい <b>0</b> / 0</span><button type="button" class="btn ghost qz-quit" data-quit="1">やめる</button></div>
+      <div class="qz-top">${o.navTop ? '<button type="button" class="btn ghost qz-quit nav-back" data-quit="1">◀ やめる</button>' : ''}<span class="qz-time" aria-live="off">のこり <b>${QUIZ_SECONDS}</b>びょう</span><span class="qz-score">せいかい <b>0</b> / 0</span>${o.navTop ? '' : '<button type="button" class="btn ghost qz-quit" data-quit="1">やめる</button>'}</div>
       <div class="qz-bar"><i></i></div>
       <section class="qz-q" aria-live="polite"></section>
       <div class="qz-in"></div>
@@ -131,6 +132,7 @@ export function studyScreen(app, o) {
     const pass = passed(r.n, r.ok);
     const need = Math.floor((7 * r.n) / 10) + 1; // 7わりより おおく
     app().innerHTML = `<main class="study done">
+      ${o.navTop ? o.navTop(o.doneLabel || (gain ? 'もんしょうを えらぶ' : 'もどる')) : ''}
       <p class="eyebrow">しゅぎょう おしまい</p>
       <h2>${o.noPass ? (r.ok ? 'よく できました！' : 'また やって みよう') : pass ? 'ごうかく！' : r.n < PASS_MIN ? 'もう すこし とこう' : 'あと すこし！'}</h2>
       <p class="qz-result"><b>${r.ok}</b> / ${r.n}もん せいかい<small>（${pct(r.n, r.ok)}%）</small></p>
@@ -139,7 +141,7 @@ export function studyScreen(app, o) {
       ${r.ticketNote ? `<p class="qz-gain">${r.ticket ? `パックけん <b>＋${r.ticket}</b>` : ''}<small>${esc(r.ticketNote)}</small></p>` : ''}
       <ul class="qz-break">${Object.entries(r.stat).map(([k, [a, b]]) => `<li><span>${esc(CATS[k].name)}</span><b>${b} / ${a}</b></li>`).join('')}</ul>
       ${r.miss.length ? `<h3 class="zk-h">まちがえた もんだい</h3><ul class="qz-miss">${r.miss.map(({ q, given }) => `<li>${q.story ? esc(q.story) : q.clock ? `とけい（${esc(q.answer)}）` : q.kind === 'num' ? esc(q.text.includes('□') ? q.text.replace('□', `［${q.answer}］`) : `${q.text} ＝ ${q.answer}`) : marked(q.text.replace('□', `［${q.answer}］`))}<small>こたえ：${esc(q.answer)}・あなた：${esc(given)}</small></li>`).join('')}</ul>` : ''}
-      <div class="row-btns"><button type="button" class="btn primary" data-back="1">${esc(o.doneLabel || (gain ? 'もんしょうを えらぶ' : 'もどる'))}</button>${o.noAgain ? '' : '<button type="button" class="btn" data-again="1">もう いちど</button>'}</div>
+      <div class="row-btns">${o.navTop ? '' : `<button type="button" class="btn primary" data-back="1">${esc(o.doneLabel || (gain ? 'もんしょうを えらぶ' : 'もどる'))}</button>`}${o.noAgain ? '' : '<button type="button" class="btn" data-again="1">もう いちど</button>'}</div>
     </main>`;
     app().onclick = (e) => {
       const b = e.target.closest('button'); if (!b) return;

@@ -10,10 +10,10 @@ const MAX_NO = 40;
 export function numberPick(app, done, first = false) {
   const cur = classNo();
   app().innerHTML = `<main class="zukan construct pb oripa pop cn-pick">
+    ${first ? '' : '<div class="nav-row"><button type="button" class="btn ghost nav-back" data-back="1">◀ もどる</button></div>'}
     <div class="oripa-head"><div><p class="pop-mode">がくしゅうモード</p><h2 class="oripa-title">しゅっせき ばんごう</h2></div></div>
     <p class="pb-guide">${first ? 'はじめに、じぶんの しゅっせき ばんごうを えらんでね。' : 'しゅっせき ばんごうを えらびなおしてね。'}${cur ? `（いまは <b>${cur}ばん</b>）` : ''}</p>
     <div class="cn-grid" id="cn-grid">${Array.from({ length: MAX_NO }, (_, i) => `<button type="button" class="cn-no ${cur === i + 1 ? 'on' : ''}" data-no="${i + 1}">${i + 1}</button>`).join('')}</div>
-    ${first ? '' : '<div class="row-btns"><button type="button" class="btn ghost" data-back="1">もどる</button></div>'}
   </main>`;
   app().onclick = async (e) => {
     const b = e.target.closest('button'); if (!b) return;
@@ -41,13 +41,14 @@ export async function teacherView(app, back) {
     <td class="tv-u ${x.kaki.clear ? 'clr' : ''}"><b>${x.kaki.ok}</b><small>ごうかく${x.kaki.clear ? '<i class="tv-ok">クリア</i>' : ''}</small></td>
     <td class="tv-n">${x.pts}</td><td class="tv-n">${x.gp}</td><td class="tv-at">${when(x.at)}</td></tr>`).join('');
   app().innerHTML = `<main class="zukan construct pb oripa pop tv">
+    <div class="nav-row"><button type="button" class="btn ghost nav-back" data-back="1">◀ ホームへ</button></div>
     <div class="oripa-head"><div><p class="pop-mode">先生用（よむ だけ）</p><h2 class="oripa-title">がくしゅうの すすみ</h2></div></div>
     <p class="pb-guide" id="tv-msg">${err ? `よみこめませんでした（${esc(err)}）` : `${rows.length}人。しゅっせき ばんごうの じゅん（未登録は さいご）。「だん」は いまの だん、「もん」は せいかいの かず、「クリア」は 10もん せいかい（初クリア）ずみ。`}</p>
     <div class="tv-wrap"><table class="tv-table" id="tv-table">
       <thead><tr><th scope="col" class="tv-no">ばん<br>ごう</th>${UNITS.map(([, n]) => `<th scope="col">${n}</th>`).join('')}<th scope="col">かきかえ</th><th scope="col">コイン</th><th scope="col">GP</th><th scope="col">さいごの<br>ほぞん</th></tr></thead>
       <tbody>${body || '<tr><td colspan="10" class="tv-none">まだ だれも いません</td></tr>'}</tbody>
     </table></div>
-    <div class="row-btns"><button type="button" class="btn" data-reload="1">さいしんに する</button><button type="button" class="btn ghost" data-back="1">ホームへ</button></div>
+    <div class="row-btns"><button type="button" class="btn" data-reload="1">さいしんに する</button></div>
   </main>`;
   app().onclick = (e) => {
     const b = e.target.closest('button'); if (!b) return;

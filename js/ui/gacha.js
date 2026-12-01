@@ -72,10 +72,10 @@ export function gacha(app, cards, o = {}) {
       </main>`;
       return;
     }
-    app().innerHTML = `<main class="gacha ${o.cls || ''} ${o.lavish ? 'lavish' : ''}">${top()}
+    app().innerHTML = `<main class="gacha ${o.cls || ''} ${o.lavish ? 'lavish' : ''}">${o.navTop ? `<div class="nav-row"><button type="button" class="btn ghost nav-back" data-done="1">◀ ${esc(o.doneLabel || 'つぎへ')}</button></div>` : ''}${top()}
       <h2 class="sum-title">このパックの カード</h2>
       <div class="pack-grid">${ids.map((id, i) => `<button type="button" class="sum-card ${GLOW[BY_ID[id].rar]}" data-i="${i}">${cardFace(BY_ID[id])}${!owned.has(id) ? '<span class="new">NEW</span>' : ''}</button>`).join('')}</div>
-      <div class="row-btns"><button type="button" class="btn primary" data-done="1">${esc(o.doneLabel || 'つぎへ')}</button></div>
+      ${o.navTop ? '' : `<div class="row-btns"><button type="button" class="btn primary" data-done="1">${esc(o.doneLabel || 'つぎへ')}</button></div>`}
     </main>`;
   };
   draw();
