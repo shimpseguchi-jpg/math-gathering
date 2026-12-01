@@ -78,7 +78,7 @@ function drawPad(i) {
   drawGrid(P.ctx, P.size);
   if (Q.done && !Q.ok[i]) drawStrokes(P.ctx, cellModel(Q.cells[i]).strokes, P.size, 'rgba(240,138,123,.62)', 0.07); // こたえあわせの あとだけ お手本を かさねる
   drawStrokes(P.ctx, Q.pads[i], P.size, '#2f2b40', Q.cells.length > 1 ? 0.05 : 0.036);
-  if (act && act.i === i && act.st.length > 1) drawStrokes(P.ctx, [act.st], P.size, '#2f2b40', Q.cells.length > 1 ? 0.05 : 0.036); // かいて いる とちゅうの 線も（そろえなおした とき きえない ように）
+  if (act && !act.dead && act.i === i && act.st.length > 1) drawStrokes(P.ctx, [act.st], P.size, '#2f2b40', Q.cells.length > 1 ? 0.05 : 0.036); // かいて いる とちゅうの 線も（そろえなおした とき きえない ように）
 }
 // マスの 大きさに あわせて canvas の 画素を そろえる（ぜんがめんの 出入り・画面の 回転・リサイズの あとも。第20弾）。
 // かいた 画は マスの 0〜100 で もって いるので、そろえなおしても 位置は かわらない（かきなおす だけ）
@@ -88,13 +88,15 @@ function fitPad(i) {
   if (css < 4 || n === P.el.width) return;
   P.el.width = P.el.height = n; P.size = n; drawPad(i);
 }
-const fitAll = () => PADS.forEach((_, i) => fitPad(i));
+// 画面の 大きさ・位置が かわった とき。かいて いる とちゅうの 線は とりけす（マスが ゆびの 下から うごくので、つづけると 線が とぶ。
+// はなすまで その ゆびは つかわない。かいた ほかの 線は そのまま）
+const fitAll = () => { const a = act && !act.dead && act.st.length ? act : null; if (a) a.dead = true; PADS.forEach((_, i) => fitPad(i)); if (a) drawPad(a.i); };
 // かいて いる 線を おわらせて マスに のこす（はなした とき・とどかなかった とき）
 // stale：「はなした」が とどかなかった 線（1てん だけ なら すてる。ふれた だけの 点を 画に しない）
 function endAct(stale = false) {
   if (!act) return;
-  const { st, i } = act; act = null;
-  if (stale && st.length < 2) return drawPad(i);
+  const { st, i, dead } = act; act = null;
+  if (dead || (stale && st.length < 2)) return drawPad(i);
   if (st.length === 1) st.push([st[0][0] + 0.6, st[0][1] + 0.6]);
   if (!Q.done && Q.pads?.[i]) Q.pads[i].push(st);
   drawPad(i);
@@ -119,6 +121,7 @@ function initPads() {
     });
     el.addEventListener('pointermove', (e) => {
       if (!act || act.id !== e.pointerId || act.i !== i) return; e.preventDefault();
+      if (act.dead) return;
       const p = pt(e), l = act.st[act.st.length - 1]; if (Math.hypot(p[0] - l[0], p[1] - l[1]) < 0.6) return;
       const k = PADS[i].size / 100, x = PADS[i].ctx; x.save(); x.lineCap = 'round'; x.strokeStyle = '#2f2b40'; x.lineWidth = PADS[i].size * (Q.cells.length > 1 ? 0.05 : 0.036);
       x.beginPath(); x.moveTo(l[0] * k, l[1] * k); x.lineTo(p[0] * k, p[1] * k); x.stroke(); x.restore(); act.st.push(p);
