@@ -2607,3 +2607,20 @@ main.tv { max-width: 1180px; margin-inline: auto; }
 /* 第23弾：「◀ もどる」を 左上で よこ 1行に した ので、スマホの ぶんしょうもんだいの 見出しは 2行に おる（はみ出さない） */
 .lq-top { grid-template-columns: auto minmax(0, 1fr) auto; }
 @media (max-width: 560px) { .lq[data-unit=word] .lq-top h2, .lq.hell .lq-top h2 { white-space: normal; word-break: keep-all; overflow-wrap: normal; line-height: 1.15; } }
+/* QR で たいせん（第24弾）：QR は 大きく（よみやすく）、カメラの わくも 大きく */
+main.qrb h2 small { font-size: 0.6em; margin-left: 6px; }
+.qrb-go { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 8px 0; }
+.qrb-go .btn { min-height: 72px; font-size: 18px; }
+@media (max-width: 420px) { .qrb-go { grid-template-columns: 1fr; } }
+.qrb-qr { width: min(88vw, 420px, 58vh); margin: 8px auto; padding: 10px; background: #fff; border-radius: 12px; box-sizing: border-box; }
+.qr-svg { display: block; width: 100%; height: auto; }
+.qrb-cam { position: relative; width: min(88vw, 460px); aspect-ratio: 1; margin: 8px auto; border-radius: 14px; overflow: hidden; background: #111; }
+.qrb-cam video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.qrb-cam::after { content: ''; position: absolute; inset: 14%; border: 4px solid rgba(255, 255, 255, 0.85); border-radius: 12px; box-shadow: 0 0 0 999px rgba(0, 0, 0, 0.25); pointer-events: none; }
+.qrb-cam.off::after { display: none; }
+.qrb-cam-msg { position: absolute; left: 8px; right: 8px; bottom: 8px; margin: 0; padding: 6px 10px; border-radius: 10px; background: rgba(0, 0, 0, 0.6); color: #fff; font-size: 14px; text-align: center; z-index: 1; }
+.qrb-code { margin: 8px 0; }
+.qrb-code summary { cursor: pointer; font-size: 14px; padding: 8px 0; min-height: 32px; }
+.qrb-text { width: 100%; box-sizing: border-box; font: 12px/1.4 ui-monospace, monospace; padding: 8px; border-radius: 8px; word-break: break-all; }
+.qrb-code .btn { margin-top: 8px; }
+.qrb-fail { line-height: 1.8; }

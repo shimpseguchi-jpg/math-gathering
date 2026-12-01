@@ -457,12 +457,12 @@ function tcgMenu() {
       ${big('battle', ICON.battle, 'バトル', `${stageNote()}。あいてを えらんで たたかう`, ok ? 'いどめる' : 'デッキが まだ')}
       ${big('shop', ICON.shop, 'パック（TCG）', `ぜんぶの パックが ここで 買える（1つ ${PB.pack}コイン）`, packLeft() ? `あと ${waitText(packLeft())}` : S.pts >= PB.pack ? `${Math.floor(S.pts / PB.pack)}つ あけられる` : `あと ${PB.pack - S.pts}コイン`)}
     </ol>
-    <div class="tcg-small"><button type="button" class="btn" data-go="zukan">${ICON.zukan}コレクション<small>${kinds().length}しゅるい</small></button><button type="button" class="btn" data-go="quiz">${ICON.quiz}もんだい（${QUIZ_SECONDS}びょう）<small>1もん ＋${PB.quiz}コイン</small></button></div>
+    <div class="tcg-small"><button type="button" class="btn" data-go="zukan">${ICON.zukan}コレクション<small>${kinds().length}しゅるい</small></button>${QRB ? `<button type="button" class="btn" data-go="qr">${ICON.battle}QR で たいせん<small>ちかくの あいて</small></button>` : ''}<button type="button" class="btn" data-go="quiz">${ICON.quiz}もんだい（${QUIZ_SECONDS}びょう）<small>1もん ＋${PB.quiz}コイン</small></button></div>
   </main>`;
   app().onclick = async (e) => {
     const b = e.target.closest('button'); if (!b || b.disabled) return;
     if (b.dataset.home) return homeOripa();
-    const go = { quiz, shop, deck: deckList, battle: arena, zukan: collection, grow }[b.dataset.go];
+    const go = { quiz, shop, deck: deckList, battle: arena, zukan: collection, grow, qr: qrBattle }[b.dataset.go];
     if (go) return go();
   };
 }
@@ -645,6 +645,19 @@ function runQuiz(tier) {
     },
     gainLabel: c('ポイント'), gainUnit: ORIPA ? 'コイン' : 'P', noPass: true, quitNote: c('やめても、ここまでの ポイントは もらえる。'),
     back: home, backLabel: homeL(), doneLabel: homeL(), navTop: ORIPA ? (l) => navTop(esc(l)) : null, // 第23弾：合体版は 左上
+  });
+}
+
+// ---- QR で たいせん（ちかくの あいて。第24弾・合体版 だけ）：つかうのは「つかう デッキ」。ポイント・カード・ステージは かわらない ----
+// qrbattle.js は oripa-main.js が setQrBattle で わたす（本編・単体版の ファイルには 入らない）
+let QRB = null;
+export const setQrBattle = (fn) => { QRB = fn; };
+function qrBattle() {
+  if (!QRB) return home();
+  const A = activeDeck(), D = deckInfo();
+  QRB(APP, home, {
+    deck: { label: `${A ? A.name : 'デッキ'}`, sub: D.problems.length ? 'まだ くめて いない' : `${deckLine(D)}・たりない ぶんは きほんカード`, d: D.problems.length ? [] : playDeck().map((d) => d.id) },
+    problems: D.problems, navTop: (l) => navTop(esc(l)),
   });
 }
 

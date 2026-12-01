@@ -1101,7 +1101,7 @@ check('はじめから やりなおす：コイン 200・せいちょうポイ�
     await t('[data-ok]'); await p.waitForTimeout(200); await t('.eb-foe'); await look('かんたんバトル たたかい');
     await p.reload(); await p.locator('.oripa-doors').waitFor();
     await t('[data-go=tcg]'); await look('TCGメニュー');
-    for (const g of ['grow', 'deck', 'shop', 'zukan', 'quiz']) { if (await p.locator(`main.tcg-menu [data-go=${g}]`).count()) { await t(`main.tcg-menu [data-go=${g}]`); await look(`TCG ${g}`); await t('[data-back], .oripa-back'); await p.waitForTimeout(300); if (!(await p.locator('main.tcg-menu').count())) { await p.reload(); await p.locator('.oripa-doors').waitFor(); await t('[data-go=tcg]'); } } }
+    for (const g of ['grow', 'deck', 'shop', 'zukan', 'quiz', 'qr']) { if (await p.locator(`main.tcg-menu [data-go=${g}]`).count()) { await t(`main.tcg-menu [data-go=${g}]`); await look(`TCG ${g}`); await t('[data-back], .oripa-back'); await p.waitForTimeout(300); if (!(await p.locator('main.tcg-menu').count())) { await p.reload(); await p.locator('.oripa-doors').waitFor(); await t('[data-go=tcg]'); } } }
     await t('main.tcg-menu [data-go=battle]'); await look('アリーナ');
     await t('[data-foe]'); await p.waitForTimeout(500);
     if (await p.locator('#sheet:not([hidden]) button:has-text("はじめる")').count()) await t('#sheet:not([hidden]) button:has-text("はじめる")');
