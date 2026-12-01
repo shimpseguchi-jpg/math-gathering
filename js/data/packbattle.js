@@ -9,6 +9,7 @@ import { ANTE_POOLS, ANTE_POOLS_STRONG, STRONG_SWAPS } from './antepools.js';
 import { SETS } from './cards.js';
 import { BY_ID } from './cards.js';
 import { seeded } from '../engine/rng.js';
+import { DAN_GATE } from './learn.js';
 
 export const PB_NAME = 'パック＆バトル';
 
@@ -467,11 +468,30 @@ export const PB_TREE = [
   { id: 'deck', mark: '▲', name: 'デッキの わく', note: 'のこせる デッキの 数が ふえる',
     nodes: [{ cost: 3, text: `デッキを ${PB.deckBase + 1}こまで` }, { cost: 5, text: `デッキを ${PB.deckBase + 2}こまで` }] },
 ];
-// 合体版「さんすうオリパ」だけ：がくしゅうの 枝（たんげんを ふやす）。ほかの 枝と おなじ「左から じゅんばん」。tree.learn ＝ とった 数（1：まぜまぜ、2：ぶんしょうもんだい）
-// たしざん・ひきざんは はじめから。docs/SANSU_ORIPA.md 4章
-export const PB_TREE_LEARN = { id: 'learn', mark: '＋', name: 'がくしゅう', note: 'がくしゅうの たんげんが ふえる',
-  nodes: [{ cost: 3, unit: 'mix', text: 'がくしゅうに「まぜまぜ」' }, { cost: 5, unit: 'word', text: 'がくしゅうに「ぶんしょうもんだい」' }, { cost: 5, unit: 'mul', text: 'がくしゅうに「かけざん」' }] };
-export const learnUnitOpen = (tree = {}, unit) => { const i = PB_TREE_LEARN.nodes.findIndex((n) => n.unit === unit); return i < 0 || (tree.learn || 0) > i; };
+// 合体版「さんすうオリパ」だけ：がくしゅうの 枝（2026-12-01 第22弾で 作りかえ）。どれからでも とれる（free）。とった ものは セーブの lgate
+//  ・たしざん・ひきざん・まぜまぜ・ぶんしょうもんだい：たんげんは はじめから。だんの とちゅうの さかいめ（js/data/learn.js の DAN_GATE）から 先を ひらく
+//  ・かけざん：たんげんを ひらく（まえと おなじ 5ポイント）
+//  まえの まぜまぜ（3）・ぶんしょうもんだい（5）の たんげんを ひらく ノードは なくした（みんな はじめから）。docs/SANSU_ORIPA.md 4章・22章
+export const PB_TREE_LEARN = { id: 'learn', mark: '＋', name: 'がくしゅう', note: 'がくしゅうの むずかしい だんと たんげんが ひらく（どれからでも）', free: true, learn: true,
+  nodes: [
+    { cost: 3, gate: 'add', text: 'たしざんの 4だんから 上（2けたの くりあがり など）' },
+    { cost: 3, gate: 'sub', text: 'ひきざんの 4だんから 上（2けたの くりさがり など）' },
+    { cost: 4, gate: 'mix', text: 'まぜまぜの 5だんから 上（2けたの くりあがり・くりさがり など）' },
+    { cost: 4, gate: 'word', text: 'ぶんしょうもんだいの 6だんから 上（2けた どうし など）' },
+    { cost: 5, gate: 'mul', unit: 'mul', text: 'がくしゅうに「かけざん」' },
+  ] };
+// たんげんが ひらいて いるか（かけざん だけ せいちょう）。lgate：セーブの lgate
+export const learnUnitOpen = (lgate = {}, unit) => unit !== 'mul' || !!lgate.mul;
+// まえの がくしゅうの 枝（tree.learn ＝ 左から とった 数：1 まぜまぜ 3・2 ぶんしょうもんだい 5・3 かけざん 5）から うつす（第22弾）
+//  → { lgate, refund }：まぜまぜ・ぶんしょうもんだいに つかった ポイントは かえす。かけざんは ひらいた まま。
+//  さかいめより 先の だんに もう いる たんげんは ひらいた ことに する（うしろに もどさない）
+export function migrateLearnTree(oldLearn = 0, units = {}, gate = DAN_GATE) {
+  const n = Math.max(0, Math.min(3, Math.floor(+oldLearn || 0))), lgate = {};
+  const refund = (n >= 1 ? 3 : 0) + (n >= 2 ? 5 : 0);
+  if (n >= 3) lgate.mul = 1;
+  for (const [u, g] of Object.entries(gate)) if ((+units?.[u]?.dan || 0) > g) lgate[u] = 1;
+  return { lgate, refund };
+}
 export const ORIPA_NAME = 'Mathematics of the Gathering〜さんすうオリパ〜';
 export const capOf = (tree = {}) => PB.cap + PB.capStep * (tree.cap || 0);
 export const deckMaxOf = (tree = {}) => PB.deckBase + (tree.deck || 0);

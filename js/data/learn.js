@@ -161,6 +161,12 @@ export const DAN = {
 };
 export const DAN_MAX = Object.fromEntries(Object.entries(DAN).map(([k, v]) => [k, v.length]));
 export const DAN_KEY = { add: 'A', sub: 'S', mix: 'Z', mul: 'M', word: 'B' };
+// 2026-12-01（第22弾）：せいちょうで ひらく さかいめ。1年生を 大きく こえる ところ（本格的な 2けたの くりあがり・くりさがり）から 先は、
+// せいちょう（TCGモードの「がくしゅう」の 枝）で ひらくまで すすめない。ここに かいた だん までは 成績で じどうに 上がり下がり（だんを えらぶ でも ここまで）。
+// かけざんは たんげんごと（さかいめ なし）
+export const DAN_GATE = { add: 3, sub: 3, mix: 4, word: 5 };
+// いま すすめる いちばん 上の だん。lgate：ひらいた さかいめ（セーブの lgate）
+export const danCap = (unit, lgate = {}) => (DAN_GATE[unit] && !lgate[unit] ? DAN_GATE[unit] : DAN_MAX[unit]);
 export const BLANK_RATE = 0.3; // あなうめの わりあい（あなうめ だけの だん いがい）
 export const DAN_UP = 5; // その だんで 5もん れんぞく せいかい → 1だん アップ
 export const DAN_DOWN = 3; // 3もん れんぞく まちがい → 1だん ダウン（1だんより 下には ならない）
@@ -245,7 +251,9 @@ function danQ(st) {
   const m = st.mode, prev = st.prev || {}, cur = Math.max(1, Math.min(DAN_MAX[m], st.dan || 1));
   if (st.hell && st.combo < SF_COMBO) st.hell = false;
   let d = cur, jump = 0;
-  if (st.hell && Math.random() < SF_RATE) { jump = pick(SF_JUMP); d = Math.min(DAN_MAX[m], cur + jump); } // はんいの そとは スーパーフィーバー中 だけ
+  // はんいの そとは スーパーフィーバー中 だけ。st.cap：まだ ひらいて いない さかいめが あれば そこまで（こえない。第22弾）
+  const top = Math.min(DAN_MAX[m], st.cap || DAN_MAX[m]);
+  if (st.hell && Math.random() < SF_RATE) { jump = pick(SF_JUMP); d = Math.min(top, cur + jump); if (top < DAN_MAX[m] && d - cur < jump) { jump = Math.max(0, d - cur); if (!jump) d = cur; } }
   if (m === 'word') return wordQ(st, d, jump);
   let g;
   do g = danGen(m, d); while (g.terms.join() === (prev.terms || []).join() && g.blank === prev.blank);

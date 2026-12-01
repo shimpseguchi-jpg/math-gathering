@@ -1,7 +1,7 @@
 // がくしゅう（合体版「さんすうオリパ」）の もんだいづくりの テスト：node tools/learntest.mjs
 // たくさん つくって、きまり（docs/SANSU_ORIPA.md 2章 ＝ けいさんオリパと おなじ）を まもって いるか しらべる
-import { newQ, mult, SF_COMBO, SF_RATE, SF_MULT, UNITS, LEARN_GP, CLEAR_OK, LEARN_COIN, DAN, DAN_MAX, DAN_UP, DAN_DOWN, BLANK_RATE, danGen, evalTerms, carries, borrows, wordGen, WORD_DAN, exprOk, danCoin, qCoin } from '../js/data/learn.js';
-import { PB, PB_TREE, PB_TREE_LEARN, learnUnitOpen, packsFor, ORIPA_NAME, TRIAL_LEGENDS, TRIAL, trialPick, trialPack, TRIAL_FROM, packOpen } from '../js/data/packbattle.js';
+import { newQ, mult, SF_COMBO, SF_RATE, SF_MULT, UNITS, LEARN_GP, CLEAR_OK, LEARN_COIN, DAN, DAN_MAX, DAN_UP, DAN_DOWN, BLANK_RATE, danGen, evalTerms, carries, borrows, wordGen, WORD_DAN, exprOk, danCoin, qCoin, DAN_GATE, danCap } from '../js/data/learn.js';
+import { PB, PB_TREE, PB_TREE_LEARN, learnUnitOpen, migrateLearnTree, packsFor, ORIPA_NAME, TRIAL_LEGENDS, TRIAL, trialPick, trialPack, TRIAL_FROM, packOpen } from '../js/data/packbattle.js';
 import { BY_ID } from '../js/data/cards.js';
 import { colorsOf } from '../js/engine/game.js';
 import { CARD_ART } from '../js/data/cardart.js';
@@ -154,8 +154,24 @@ for (const u of ['add', 'sub', 'mix', 'mul']) {
 // ---- たんげんと せいちょう ----
 {
   check('たんげんは 5つ：たしざん・ひきざん・まぜまぜ・ぶんしょうもんだい・かけざん', UNITS.map((u) => u.id).join() === 'add,sub,mix,word,mul');
-  check('かけざんは がくしゅうの 枝の 3つめ（5ポイント・ぶんしょうもんだいの あと）', !learnUnitOpen({}, 'mul') && !learnUnitOpen({ learn: 2 }, 'mul') && learnUnitOpen({ learn: 3 }, 'mul') && PB_TREE_LEARN.nodes[2].unit === 'mul' && PB_TREE_LEARN.nodes[2].cost === 5 && PB_TREE_LEARN.nodes.length === 3);
-  check('はじめから えらべるのは たしざん・ひきざん。まぜまぜは 枝 1つめ（3）、ぶんしょうもんだいは 2つめ（5）', learnUnitOpen({}, 'add') && learnUnitOpen({}, 'sub') && !learnUnitOpen({}, 'mix') && !learnUnitOpen({}, 'word') && learnUnitOpen({ learn: 1 }, 'mix') && !learnUnitOpen({ learn: 1 }, 'word') && learnUnitOpen({ learn: 2 }, 'word') && PB_TREE_LEARN.nodes.map((x) => `${x.unit}${x.cost}`).join() === 'mix3,word5,mul5');
+  // 第22弾：まぜまぜ・ぶんしょうもんだいは はじめから。かけざんは たんげんごと。たし・ひき・まぜ・ぶんしょうは だんの とちゅうに さかいめ
+  check('第22弾：まぜまぜ・ぶんしょうもんだいは はじめから えらべる（せいちょう なし）。かけざんは せいちょうで ひらく（5ポイント）', ['add', 'sub', 'mix', 'word'].every((u) => learnUnitOpen({}, u)) && !learnUnitOpen({}, 'mul') && learnUnitOpen({ mul: 1 }, 'mul') && PB_TREE_LEARN.nodes.find((n) => n.unit === 'mul')?.cost === 5);
+  check('第22弾：さかいめ（じどうで すすめる さいごの だん）：たしざん A3・ひきざん S3・まぜまぜ Z4・ぶんしょうもんだい B5。かけざんには ない', DAN_GATE.add === 3 && DAN_GATE.sub === 3 && DAN_GATE.mix === 4 && DAN_GATE.word === 5 && DAN_GATE.mul == null
+    && danCap('add', {}) === 3 && danCap('add', { add: 1 }) === 10 && danCap('sub', {}) === 3 && danCap('mix', {}) === 4 && danCap('word', {}) === 5 && danCap('word', { word: 1 }) === 10 && danCap('mul', {}) === 5);
+  check('第22弾：がくしゅうの 枝：さかいめを ひらく 4つ（たし 3・ひき 3・まぜ 4・ぶんしょう 4）＋ かけざん（5）。どれからでも とれる。まぜまぜ・ぶんしょうもんだいの たんげんを ひらく ノードは ない',
+    PB_TREE_LEARN.free && PB_TREE_LEARN.nodes.map((n) => `${n.gate}${n.cost}`).join() === 'add3,sub3,mix4,word4,mul5' && !PB_TREE_LEARN.nodes.some((n) => n.unit === 'mix' || n.unit === 'word'));
+  {
+    const m0 = migrateLearnTree(0, { add: { dan: 3 } }), m1 = migrateLearnTree(1, {}), m2 = migrateLearnTree(2, { word: { dan: 6 }, mix: { dan: 4 } }), m3 = migrateLearnTree(3, { add: { dan: 7 }, sub: { dan: 4 } });
+    check('第22弾 セーブの ひきつぎ：まぜまぜ（3）・ぶんしょうもんだい（5）に つかった ポイントを かえす。かけざんは ひらいた まま。さかいめより 先の だんに いる たんげんは ひらいた ことに',
+      m0.refund === 0 && !Object.keys(m0.lgate).length && m1.refund === 3 && m2.refund === 8 && !m2.lgate.mul && m2.lgate.word && !m2.lgate.mix && m3.refund === 8 && m3.lgate.mul && m3.lgate.add && m3.lgate.sub && !m3.lgate.word, JSON.stringify({ m0, m1, m2, m3 }));
+  }
+  {
+    // スーパーフィーバーの はんいの そと：ひらいて いない さかいめを こえない（ひらいた あとは いままで どおり 2〜3だん 上）
+    const run = (mode, dan, cap) => { const ds = new Set(), js = new Set(); for (let i = 0; i < 1500; i++) { const st = { mode, dan, cap, hell: true, combo: SF_COMBO + 1, qSeen: 9, okSeen: 9, prev: null }; const q = newQ(st); ds.add(q.dan); if (q.jump) js.add(q.jump); } return { ds: [...ds].sort((a, b) => a - b), js: [...js].sort() }; };
+    const a = run('add', 2, 3), b = run('add', 3, 3), c = run('add', 3, 10), d = run('word', 4, 5), e = run('mix', 4, 4);
+    check('第22弾：スーパーフィーバーの はんいの そとは、まだ ひらいて いない さかいめを こえない（さかいめに いる ときは ふつうの もんだい）。ひらいた あとは 2〜3だん 上',
+      a.ds.every((x) => x <= 3) && a.ds.includes(3) && b.ds.join() === '3' && !b.js.length && c.ds.join() === '3,5,6' && d.ds.every((x) => x <= 5) && e.ds.join() === '4', JSON.stringify({ a, b, c, d, e }));
+  }
   check('がくしゅうの 枝は「パック」の 枝とは べつ。まえからの 枝（キャパシティ・パック・もんだい・デッキの わく）は そのまま', PB_TREE_LEARN.id === 'learn' && PB_TREE.map((t) => t.id).join() === 'cap,pack,quiz,deck' && PB_TREE.filter((t) => !t.free).flatMap((t) => t.nodes).reduce((t, x) => t + x.cost, 0) === 38);
   check('がくしゅうの せいちょうポイント：初クリア（10もん せいかい）3・3つの かずの 初かいほう 2・スーパーフィーバー 初とつにゅう 2・20もん れんぞく 3', LEARN_GP.clear === 3 && LEARN_GP.tri === 2 && LEARN_GP.sf === 2 && LEARN_GP.s20 === 3 && CLEAR_OK === 10);
   check('パックと ねだんは そのまま（16しゅるい・100）。はじめの コイン 200・もんだい 10・かち 50・ボス 100', packsFor().length === 16 && PB.pack === 100 && PB.start === 200 && PB.quiz === 10 && PB.win === 50 && PB.boss === 100 && PB.exact === 10 && PB.exactMax === 5);

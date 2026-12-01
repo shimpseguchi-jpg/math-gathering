@@ -136,22 +136,27 @@ function kaki() {
 }
 // だんを えらぶ（じぶんで えらんだ だんが いまの だんに なる）
 function danPick(u) {
-  const x = L().units[u], cur = x.dan;
+  const x = L().units[u], cur = x.dan, cap = capOf(u);
   app().innerHTML = `<main class="zukan construct pb lq-menu lq-danpick pop">
     <div class="nav-row"><button type="button" class="btn ghost nav-back" data-back="1">◀ もどる</button></div>
     <p class="eyebrow">${esc(O.name)}</p>
     <h2>${UNIT_NAME[u]}の だんを えらぶ</h2>
     <p class="pb-guide">いまは <b>${cur}だん</b>。${DAN_UP}もん れんぞく せいかいで 1だん アップ、${DAN_DOWN}もん つづけて まちがえると 1だん ダウン。じぶんで えらんでも いいよ。</p>
-    <ol class="lq-dans">${DAN[u].map(([n, ex], i) => `<li><button type="button" class="lq-dan ${i + 1 === cur ? 'on' : ''}" data-dan="${i + 1}"><b>${i + 1}だん</b><span>${esc(n)}</span><small>れい ${esc(ex)}</small></button></li>`).join('')}</ol>
+    <ol class="lq-dans">${DAN[u].map(([n, ex], i) => i + 1 > cap
+      ? `<li><button type="button" class="lq-dan lock" data-dlock="${i + 1}" aria-disabled="true"><b>${i + 1}だん</b><span>まだ ひらいて いない</span><small>れい ${esc(ex)}</small></button></li>`
+      : `<li><button type="button" class="lq-dan ${i + 1 === cur ? 'on' : ''}" data-dan="${i + 1}"><b>${i + 1}だん</b><span>${esc(n)}</span><small>れい ${esc(ex)}</small></button></li>`).join('')}</ol>
   </main>`;
   app().onclick = (e) => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.back) { sfx.tap(); return learnMenu(); }
-    if (b.dataset.dan) { Object.assign(x, { dan: +b.dataset.dan, up: 0, dn: 0 }); O.save(); sfx.tap(); return start(u); }
+    if (b.dataset.dlock) { sfx.tap(); return O.goGrow('dan'); } // まだ ひらいて いない だん：「まだ ひらいて いない」だけ（TCG・せいちょうには ふれない）
+    if (b.dataset.dan && +b.dataset.dan <= cap) { Object.assign(x, { dan: +b.dataset.dan, up: 0, dn: 0 }); O.save(); sfx.tap(); return start(u); }
   };
 }
+// いま すすめる いちばん 上の だん（せいちょうで ひらく さかいめ。第22弾）
+const capOf = (u) => (DAN[u] ? Math.min(DAN_MAX[u], O.danCap ? O.danCap(u) : DAN_MAX[u]) : 0);
 function start(mode) {
-  st = { mode, qSeen: 0, okSeen: 0, combo: L().combo, hell: false, prev: null, dan: DAN[mode] ? L().units[mode].dan : 0 }; sfAsked = false;
+  st = { mode, qSeen: 0, okSeen: 0, combo: L().combo, hell: false, prev: null, dan: DAN[mode] ? L().units[mode].dan : 0, cap: capOf(mode) }; sfAsked = false;
   next(); render();
 }
 // つぎの もんだい。3つの かずが はじめて まざる ように なったら ごほうび
@@ -381,9 +386,10 @@ function click(e) {
 function danOk() {
   if (!st.dan || Q.tier || Q.dan !== st.dan) return;
   const u = L().units[st.mode]; u.dn = 0;
+  if (u.dan >= st.cap && u.dan < DAN_MAX[st.mode]) { u.up = 0; return; } // さかいめで とまって いる あいだは かぞえない（ひらいた あと 5もん れんぞくで 上がる）
   if (++u.up < DAN_UP) return;
   u.up = 0;
-  if (u.dan >= DAN_MAX[st.mode]) return;
+  if (u.dan >= DAN_MAX[st.mode] || u.dan >= st.cap) return; // さかいめ（まだ ひらいて いない だん）の まえで とまる
   st.dan = ++u.dan;
   const top = u.dan === DAN_MAX[st.mode] && !u.top; // さいごの だんに はじめて とどいた：とくべつ ごうか
   if (top) u.top = 1;
@@ -430,9 +436,10 @@ function danNg() {
 // 問題画面の「せいかいすると ○コイン」と、だんアップまでの ほし 5つ（れんぞく せいかいで 1つずつ 光る）
 function danBar() {
   if (!Q.dan) return '';
-  const base = danCoin(Q.dan), m = mult(Q, st.combo + 1), u = L().units[st.mode], top = st.dan >= DAN_MAX[st.mode];
+  const base = danCoin(Q.dan), m = mult(Q, st.combo + 1), u = L().units[st.mode], top = st.dan >= DAN_MAX[st.mode], gate = !top && st.dan >= st.cap;
   const coin = `<span class="lq-dcoin" id="lq-dcoin">${Q.word ? 'けいさんで' : 'せいかいすると'} <b>${base * m}</b>コイン${m > 1 ? `<small>（${base}×${m}ばい）</small>` : ''}</span>`;
   const stars = top ? '<span class="lq-dstars top" id="lq-dstars">さいこうの だん！</span>'
+    : gate ? '<span class="lq-dstars gate" id="lq-dstars">つぎの だんは まだ ひらいて いない</span>'
     : `<span class="lq-dstars" id="lq-dstars" aria-label="だんアップまで あと ${DAN_UP - u.up}もん">${Array.from({ length: DAN_UP }, (_, i) => `<i class="${i < u.up ? 'on' : ''}">★</i>`).join('')}</span>`;
   return coin + stars;
 }
