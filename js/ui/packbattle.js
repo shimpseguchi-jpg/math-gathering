@@ -29,6 +29,7 @@ import { applyTheme } from './settings.js';
 import { isSolo, isOripa } from './solo.js';
 import { learnMenu, freshLearn, fixLearn } from './learn.js';
 import { danCap } from '../data/learn.js';
+import { BP, bpState, bpUse, bpDots } from './bp.js';
 import { easyMenu } from './easybattle.js';
 import { gasOn, classNo, STATE as GAS } from './oripa-gas.js';
 import { numberPick, teacherView } from './oripa-class.js';
@@ -327,7 +328,7 @@ function homeOripa() {
       ${panel('learn', 'p-learn', '＋−', 'がくしゅう', ruby('たんげんを えらんで けいさん。せいかいで コイン。だんが 上がると コインも ふえる！'), `たんげん ${units} / ${Object.keys(S.learn.units).length}`)}
       ${panel('trial', 'p-trial', ICON.shop, 'パック（おためし）', `コインで おためしパックを あけて カードを あつめよう（1つ ${PB.pack}コイン）`, packLeft() ? `あと ${waitText(packLeft())}` : S.pts >= PB.pack ? `${Math.floor(S.pts / PB.pack)}つ あけられる` : `あと ${PB.pack - S.pts}コイン`)}
       ${panel('binder', 'p-binder', ICON.zukan, 'カードバインダー', 'あつめた カードを 見よう', `${kinds().length}しゅるい`)}
-      ${panel('easy', 'p-easy', ICON.battle, 'かんたんバトル', 'クリーチャーを 5しゅるい えらんで あそぼう。かつと コイン！', '')}
+      ${panel('easy', 'p-easy', ICON.battle, 'かんたんバトル', 'クリーチャーを 5しゅるい えらんで あそぼう。かつと コイン！', bpMark('easy'))}
       ${S.tcg ? panel('tcg', 'p-tcg', ICON.battle, 'TCGモード', 'デッキを くんで バトル・せいちょう・ぜんぶの パック', '')
         : panel('gate', 'p-gate', '？', '？？？', 'なにかが ねむって いる…', '')}
     </ol>
@@ -336,7 +337,7 @@ function homeOripa() {
   app().onclick = async (e) => {
     const b = e.target.closest('button'); if (!b || b.disabled) return;
     if (await footTap(b, homeOripa)) return;
-    const go = { learn, trial, binder: () => { HUB = 'home'; collection(true); }, easy: () => { HUB = 'home'; lookPop(); easyMenu({ app: APP, get: () => S, save, back: home }); }, gate: () => gate(), tcg: tcgMenu }[b.dataset.go];
+    const go = { learn, trial, binder: () => { HUB = 'home'; collection(true); }, easy: () => { HUB = 'home'; lookPop(); easyMenu({ app: APP, get: () => S, save, back: home, bp: bpCtl('easy') }); }, gate: () => gate(), tcg: tcgMenu }[b.dataset.go];
     if (go) return go();
   };
 }
@@ -454,7 +455,7 @@ function tcgMenu() {
     <ol class="pb-steps tcg-grid">
       ${big('grow', ICON.grow, 'せいちょう', 'パックと たんげんを ひらく・つよく なる', `${S.gp}ポイント`)}
       ${big('deck', ICON.deck, 'デッキ', ok ? `${A.name}：${deckLine(D)}` : D.problems[0], `ぜんぶで ${S.decks.length}こ`)}
-      ${big('battle', ICON.battle, 'バトル', `${stageNote()}。あいてを えらんで たたかう`, ok ? 'いどめる' : 'デッキが まだ')}
+      ${big('battle', ICON.battle, 'バトル', `${stageNote()}。あいてを えらんで たたかう`, ok ? bpMark('tcg') : 'デッキが まだ')}
       ${big('shop', ICON.shop, 'パック（TCG）', `ぜんぶの パックが ここで 買える（1つ ${PB.pack}コイン）`, packLeft() ? `あと ${waitText(packLeft())}` : S.pts >= PB.pack ? `${Math.floor(S.pts / PB.pack)}つ あけられる` : `あと ${PB.pack - S.pts}コイン`)}
     </ol>
     <div class="tcg-small"><button type="button" class="btn" data-go="zukan">${ICON.zukan}コレクション<small>${kinds().length}しゅるい</small></button>${QRB ? `<button type="button" class="btn" data-go="qr">${ICON.battle}QR で たいせん<small>ちかくの あいて</small></button>` : ''}<button type="button" class="btn" data-go="quiz">${ICON.quiz}もんだい（${QUIZ_SECONDS}びょう）<small>1もん ＋${PB.quiz}コイン</small></button></div>
@@ -695,6 +696,41 @@ const waitText = (ms) => { const m = Math.ceil(ms / 60000), h = Math.floor(m / 6
 // あけられない あいだの おしらせ（id="pack-wait"）。のこりが なくなったら、画面を ひらきなおさなくても あけられる（そのとき 画面を かきなおす）
 const waitHTML = () => { const ms = packLeft(); return ms ? `<p class="pack-wait" id="pack-wait" data-left="${ms}">⏳ つぎの パックは <b>あと ${waitText(ms)}</b>で ひらけるよ</p>` : ''; };
 let waitTick = 0;
+// ---- バトルポイント（合体版。第27弾。js/ui/bp.js）：S.bp ＝ { easy: { n, at }, tcg: { n, at } } ----
+// テスト用：#dbg で window.__pbNoBp を たてると へらない（ほかの テストで バトルを つづけて する ため）・window.__pbBp(mode, { n, at }) で セーブを かえる
+if (typeof location !== 'undefined' && /dbg/.test(location.hash)) window.__pbBp = (mode, rec) => { S.bp = { ...(S.bp || {}), [mode]: rec }; save(); return S.bp[mode]; };
+const noBp = () => !ORIPA || (/dbg/.test(location.hash) && window.__pbNoBp);
+export const bpOf = (mode) => (noBp() ? { n: BP.max[mode], next: 0 } : bpState(S.bp?.[mode], BP.max[mode], Date.now()));
+// 1点 つかう（つかえなければ false）。バトルを はじめる ときに よぶ
+function bpTake(mode) {
+  if (noBp()) return true;
+  const rec = bpUse(S.bp?.[mode], BP.max[mode], Date.now());
+  if (!rec) return false;
+  S.bp = { ...(S.bp || {}), [mode]: rec }; save();
+  return true;
+}
+// 表示（入口の しるし・あいて えらびの 行）
+const bpMark = (mode) => { const b = bpOf(mode); return `<span class="bp-dots" aria-label="バトルポイント ${b.n}">${bpDots(b.n, BP.max[mode])}</span>`; };
+function bpHTML(mode) {
+  const b = bpOf(mode), max = BP.max[mode], m = Math.max(1, Math.ceil(b.next / 60000));
+  return `<div class="bp-line ${b.n ? '' : 'empty'}" id="bp-${mode}" data-n="${b.n}"><p><b class="bp-dots">${bpDots(b.n, max)}</b> バトルポイント ${b.n}/${max}${b.n < max ? `<small>つぎの かいふくまで あと ${m}ふん</small>` : ''}</p>${b.n ? '' : `<p class="bp-empty">${ruby('バトルポイントが たまったら また あそべるよ。もんだいや がくしゅうは いつでも できるよ。')}</p>`}</div>`;
+}
+// 画面を ひらいた まま かいふく したら、その場で かきなおす（あいて えらびの 画面だけ）
+let bpTick = 0;
+function watchBp(mode, again, scope) {
+  clearTimeout(bpTick);
+  const b = bpOf(mode); if (!b.next) return;
+  bpTick = setTimeout(() => {
+    const el = document.querySelector(`${scope} #bp-${mode}`);
+    if (!el) return; // もう べつの 画面（けっかの 画面などでは かきなおさない）
+    if (bpOf(mode).n !== +el.dataset.n) { if (!document.querySelector('#sheet:not([hidden])')) return again(); }
+    else el.outerHTML = bpHTML(mode);
+    watchBp(mode, again, scope);
+  }, Math.min(b.next + 50, 15000));
+}
+// かんたんバトル（easybattle.js）に わたす もの
+const bpCtl = (mode) => ({ ok: () => bpOf(mode).n > 0, take: () => bpTake(mode), html: () => bpHTML(mode), watch: (again, scope) => watchBp(mode, again, scope) });
+
 function watchWait(again) {
   clearTimeout(waitTick);
   const ms = packLeft(); if (!ms) return;
@@ -967,7 +1003,8 @@ const AI_WORD = { rush: 'こうげきできる 子は ぜんぶ こうげき', g
 // ステージを 左右に めくる（スワイプ・やじるし・下の 点）。まだの ステージも 見られるが、えらべない
 function arena() {
   if (ORIPA) look();
-  const t = top(), D = deckInfo(), ok = !D.problems.length, N = PB_STAGES.length;
+  const t = top(), D = deckInfo(), N = PB_STAGES.length;
+  const deckOk = !D.problems.length, bpOk = !ORIPA || bpOf('tcg').n > 0, ok = deckOk && bpOk; // 第27弾：バトルポイントが ない ときも あいてを えらべない
   const pages = N + (t >= PB_MAIN ? 1 : 0); // ステージ 1〜6 を クリアすると むげんの たたかいの ページが ふえる（特別ステージ 7 と いっしょに ひらく）
   if (VIEW == null) VIEW = Math.min(t, pages - 1);
   VIEW = Math.max(0, Math.min(pages - 1, VIEW));
@@ -997,6 +1034,7 @@ function arena() {
     ${navTop(homeL())}
     <p class="eyebrow">${NAME}　たおした てき ${S.wins}たい</p>
     <h2>バトル</h2>
+    ${ORIPA ? '<!--bp-->' : ''}
     <div class="pb-pager" role="group" aria-label="ステージを えらぶ">
       <button type="button" class="btn pb-arrow" data-step="-1" ${VIEW <= 0 ? 'disabled' : ''} aria-label="まえの ステージ">◀</button>
       <p class="pb-page"><b>${endless ? 'むげんの たたかい' : `ステージ ${VIEW + 1}`}</b><span>${endless ? ruby(`${E.lap}しゅうめ`) : ruby(PB_STAGES[VIEW].name)}</span></p>
@@ -1012,11 +1050,11 @@ function arena() {
       <ol>${foesOf(VIEW, S.seed).map(foeRow).join('')}</ol>`}
       <p class="zk-note">すきな あいてから たたかえる。かつと ポイントと カード 1まい（アンティ）。ぴったり 1回ごとに ＋${PB.exact}P（${PB.exactMax}回まで）。まけても ポイントと カードは なくならない。</p>
     </section>
-    ${ok ? `<p class="deckline">つかう デッキ：${esc(activeDeck().name)}　${deckLine(D)}</p>`
+    ${deckOk ? `<p class="deckline">つかう デッキ：${esc(activeDeck().name)}　${deckLine(D)}</p>`
     : `<div class="pb-need"><p><b>つかう デッキが まだ できて いない</b>ので、バトルに 出られない。</p>${needList(D.problems)}</div>`}
-    ${S.open ? `<div class="row-btns"><button type="button" class="btn" data-go="deck">${ok ? 'デッキを かえる' : 'デッキを なおす'}</button></div>` : `<p class="pb-guide">${esc(`${PB_STARTER.name}で あいてを 1たい たおすと、ショップと デッキが あくよ。`)}</p>`}
+    ${S.open ? `<div class="row-btns"><button type="button" class="btn" data-go="deck">${deckOk ? 'デッキを かえる' : 'デッキを なおす'}</button></div>` : `<p class="pb-guide">${esc(`${PB_STARTER.name}で あいてを 1たい たおすと、ショップと デッキが あくよ。`)}</p>`}
     ${navBottom(`<button type="button" class="btn ghost" data-back="1">${homeL()}</button>`)}
-  </main>`);
+  </main>`).replace('<!--bp-->', ORIPA ? bpHTML('tcg') : ''); // c() が「ポイント」を「コイン」に かえない ように あとから 入れる
   const step = (d) => { const v = VIEW + d; if (v < 0 || v >= pages) return; VIEW = v; arena(); };
   // スワイプ：よこに 40px いじょう（たてより よこが 大きい とき）。スワイプの すぐ あとの タップは あいてを えらばない
   const main = app().firstElementChild;
@@ -1029,6 +1067,7 @@ function arena() {
     if (Math.abs(dx) < 40 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
     SWIPED = Date.now(); step(dx < 0 ? 1 : -1);
   };
+  if (ORIPA) watchBp('tcg', arena, 'main.pb-arena');
   app().onclick = (e) => {
     const b = e.target.closest('button'); if (!b || b.disabled || Date.now() - SWIPED < 350) return;
     if (b.dataset.back) return home();
@@ -1060,6 +1099,7 @@ const anteShow = (d, dupe) => sheet(`<div class="ante-card ${d.rar === 'L' ? 'le
   [{ label: 'つぎへ', value: 1, kind: 'primary' }], { title: 'アンティ：かって もらった カード', cls: 'ante', dismiss: false });
 function fight(f) {
   if (!f || deckInfo().problems.length) return arena();
+  if (ORIPA && !bpTake('tcg')) return arena(); // 第27弾：バトルポイントが ない（ボタンは おせない ので ふつうは ここに こない）
   const label = f.endless != null ? `むげん ${f.endless + 1}：${foeName(f)}` : `ステージ ${f.si + 1}：${foeName(f)}${f.strong ? '（つよい）' : ''}`;
   startBattle({
     deck: playDeck(), floor: pbFloor(f), diff: f.diff, floorName: label, buff: f.buff,

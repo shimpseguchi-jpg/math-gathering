@@ -34,7 +34,7 @@ const TRIES = Number(process.env.TRIES || 12);
 const CHROME = process.env.CHROME || '/opt/pw-browsers/chromium-1194/chrome-linux/chrome';
 const browser = await chromium.launch(existsSync(CHROME) ? { executablePath: CHROME } : {});
 const page = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true });
-await page.addInitScript(() => { window.__pbNoWait = true; }); // パックの あける 間（第21弾）は この page では かぞえない（さいごの テストで しらべる）
+await page.addInitScript(() => { window.__pbNoWait = true; window.__pbNoBp = true; }); // バトルポイント（第27弾）も この page では へらない（さいごの テストで しらべる）。 // パックの あける 間（第21弾）は この page では かぞえない（さいごの テストで しらべる）
 const errors = [], fails = [], outside = [];
 page.on('pageerror', (e) => errors.push(e.message));
 page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
@@ -1287,6 +1287,68 @@ check('はじめから やりなおす：コイン 200・せいちょうポイ�
     m1.gp === 2 + 8 && m1.lgate.mul === 1 && m1.lgate.add === 1 && m1.lgate.word === 1 && !m1.lgate.sub && !m1.lgate.mix && m1.learn.units.add.dan === 6 && m1.learn.units.word.dan === 7 && m1.tree.cap === 1 && m1.tree.learn == null
     && dm.add === 'oooooooooo' && dm.sub === 'oooxxxxxxx' && dm.mix === 'ooooxxxxxx' && dm.word === 'oooooooooo' && um === 'add,sub,mix,word,mul'
     && m2.gp === 8 && !m2.lgate.mul && um2 === 'add,sub,mix,word,mul×' && m3.gp === 8, JSON.stringify({ m1: { gp: m1.gp, lgate: m1.lgate, tree: m1.tree }, dm, um, m2: { gp: m2.gp, lgate: m2.lgate }, um2, m3: m3.gp }));
+}
+
+// ---- 第27弾：バトルポイント（かんたんバトル 3点・TCG 5点。30分で 1点 かいふく）----
+{
+  const H = 30 * 60 * 1000;
+  const pg = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true }); // __pbNoBp なし（ほんとうの きまり）
+  pg.on('pageerror', (e) => errors.push(e.message));
+  pg.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  await pg.goto(url); await pg.evaluate(() => localStorage.clear()); await pg.reload(); await pg.locator('.oripa-doors').waitFor();
+  await pg.evaluate((k) => { const v = JSON.parse(localStorage.getItem(k)); v.tcg = 1; for (const id of ['W10', 'W02', 'W03', 'G01', 'G11']) v.cards[id] = 2; v.easy = { pick: ['W10', 'W02', 'W03', 'G01', 'G11'], wins: {} }; localStorage.setItem(k, JSON.stringify(v)); }, KEY);
+  const home = async () => { await pg.reload(); await pg.locator('.oripa-doors').waitFor(); };
+  const st = () => pg.evaluate((k) => JSON.parse(localStorage.getItem(k)).bp || {}, KEY);
+  const setBp = (mode, rec) => pg.evaluate(([m, r]) => window.__pbBp(m, r), [mode, rec]);
+  const line = async (mode) => ((await pg.locator(`#bp-${mode}`).count()) ? (await pg.locator(`#bp-${mode}`).innerText()).replace(/\s+/g, ' ') : '');
+  const toEasy = async () => { await home(); await pg.click('.oripa-doors [data-go=easy]'); await pg.locator('.eb-menu').waitFor(); };
+  const toArena = async () => { await home(); await pg.click('.oripa-doors [data-go=tcg]'); await pg.locator('main.tcg-menu').waitFor(); await pg.click('main.tcg-menu [data-go=battle]'); await pg.locator('main.pb-arena').waitFor(); };
+  const easyFoes = () => pg.locator('.eb-foe').evaluateAll((xs) => xs.map((x) => x.disabled));
+  const arenaFoes = () => pg.locator('main.pb-arena [data-foe]').evaluateAll((xs) => xs.map((x) => x.disabled));
+  // 1) はじめは まんたん（かんたん ●●● 3/3・TCG ●●●●● 5/5）。入口にも
+  await home(); const panel = (await pg.locator('.oripa-doors [data-go=easy]').innerText()).replace(/\s+/g, ' ');
+  await toEasy(); const e0 = await line('easy'), ef0 = await easyFoes();
+  await toArena(); const t0 = await line('tcg'), tf0 = await arenaFoes();
+  check('BP：はじめは まんたん。かんたんバトル ●●● 3/3（ホームの 入口にも）・TCG ●●●●● 5/5（あいて えらびに）', /●●●/.test(panel) && /●●● バトルポイント 3\/3/.test(e0) && ef0.every((d) => !d) && /●●●●● バトルポイント 5\/5/.test(t0) && tf0.some((d) => !d), `${panel}｜${e0}｜${t0}`);
+  // 2) かんたんバトルを はじめると 1点（やめても もどらない）。TCG は そのまま（べつの プール）
+  await toEasy(); await pg.click('.eb-foe >> nth=0'); await pg.locator('.eb-battle').waitFor();
+  await pg.click('[data-quit]'); await pg.locator('#sheet:not([hidden]) button:has-text("やめる")').first().click(); await pg.locator('.eb-menu').waitFor();
+  const e1 = await line('easy'), s1 = await st();
+  await toArena(); const t1 = await line('tcg');
+  check('BP：かんたんバトルを はじめると 1点 へる（やめても もどらない）。「つぎの かいふくまで あと 30ふん」。TCG の 点は かわらない（モードごとに べつ）', /●●○ バトルポイント 2\/3/.test(e1) && /あと 30ふん/.test(e1) && s1.easy?.n === 2 && /5\/5/.test(t1) && !s1.tcg, `${e1}｜${t1}`);
+  // 3) TCG の バトルを はじめると TCG だけ 1点
+  await pg.locator('main.pb-arena [data-foe]:not([disabled])').first().click(); await pg.waitForTimeout(300);
+  if (await pg.locator('#sheet:not([hidden]) button:has-text("はじめる")').count()) await pg.locator('#sheet:not([hidden]) button:has-text("はじめる")').click();
+  await pg.locator('.battle').waitFor({ timeout: 10000 });
+  const s2 = await st();
+  await home(); await toArena(); const t2 = await line('tcg'); await toEasy(); const e2 = await line('easy');
+  check('BP：TCG の CPU バトルを はじめると TCG だけ 1点 へる（4/5）。かんたんバトルは 2/3 の まま', s2.tcg?.n === 4 && s2.easy?.n === 2 && /●●●●○ バトルポイント 4\/5/.test(t2) && /2\/3/.test(e2), `${t2}｜${e2}`);
+  // 4) 0点：あいてを えらべない・やさしい あんない（TCG の 入口の しるしも）
+  await setBp('easy', { n: 0, at: Date.now() }); await setBp('tcg', { n: 0, at: Date.now() });
+  await toEasy(); const e3 = await line('easy'), ef3 = await easyFoes();
+  await toArena(); const t3 = await line('tcg'), tf3 = await arenaFoes();
+  await home(); await pg.click('.oripa-doors [data-go=tcg]'); const tb = (await pg.locator('main.tcg-menu [data-go=battle]').innerText()).replace(/\s+/g, ' ');
+  check('BP：0点の ときは あいてを えらべない（かんたん・TCG とも）。「バトルポイントが たまったら また あそべるよ」', ef3.every((d) => d) && tf3.every((d) => d) && /○○○/.test(e3) && /たまったら また あそべるよ/.test(e3) && /○○○○○/.test(t3) && /たまったら/.test(t3) && /○○○○○/.test(tb), `${e3}｜${t3}｜${tb}`);
+  // 5) 30分 たつと 1点。上限で とまる。45分 たつと 1点（のこり 15ふん）
+  await setBp('easy', { n: 0, at: Date.now() - H - 1000 }); await toEasy(); const e4 = await line('easy');
+  await setBp('easy', { n: 1, at: Date.now() - 10 * H }); await toEasy(); const e5 = await line('easy');
+  await setBp('tcg', { n: 1, at: Date.now() - 45 * 60000 }); await toArena(); const t5 = await line('tcg');
+  check('BP：30分で 1点 かいふく・上限（3）で とまる・45分なら 1点 ＋ のこり 15ふん', /1\/3/.test(e4) && /3\/3/.test(e5) && !/つぎの/.test(e5) && /2\/5/.test(t5) && /あと 15ふん/.test(t5), `${e4}｜${e5}｜${t5}`);
+  // 6) 端末の 時計が もどった（いまが まえに つかった 時こくより まえ）：かいふく しない
+  await setBp('easy', { n: 0, at: Date.now() + 2 * H }); await toEasy(); const e6 = await line('easy'), ef6 = await easyFoes();
+  check('BP：端末の 時計が もどって いても かいふく しない（0点の まま・あいては えらべない）', /0\/3/.test(e6) && ef6.every((d) => d) && /あと (8[5-9]|90)ふん/.test(e6), e6);
+  // 7) 画面を ひらいた まま 時間に なると、その場で かいふく して えらべる
+  await setBp('easy', { n: 0, at: Date.now() - H + 2500 }); await toEasy(); const ef7a = await easyFoes();
+  await pg.waitForFunction(() => document.querySelector('#bp-easy')?.dataset.n === '1', null, { timeout: 10000 }).catch(() => {});
+  const ef7b = await easyFoes(), still = await pg.locator('.eb-menu').count();
+  await setBp('tcg', { n: 0, at: Date.now() - H + 2500 }); await toArena(); const tf7a = await arenaFoes();
+  await pg.waitForFunction(() => document.querySelector('#bp-tcg')?.dataset.n === '1', null, { timeout: 10000 }).catch(() => {});
+  const tf7b = await arenaFoes();
+  check('BP：あいて えらびの 画面を ひらいた まま 30分に なると、その場で 1点 かいふく して えらべる（かんたん・TCG）', ef7a.every((d) => d) && ef7b.every((d) => !d) && still === 1 && tf7a.every((d) => d) && tf7b.some((d) => !d), JSON.stringify({ ef7a, ef7b, tf7a, tf7b }));
+  // 8) セーブに のこる（ひらきなおしても つづく）
+  await setBp('easy', { n: 0, at: Date.now() }); await pg.reload(); await pg.locator('.oripa-doors').waitFor(); await toEasy();
+  check('BP：セーブに のこる（ひらきなおしても 0点の まま）', /0\/3/.test(await line('easy')) && (await st()).easy.n === 0);
+  await pg.close();
 }
 
 check('そとへの 通信が ない（この ファイル 1つ だけ）', outside.length === 0, outside.slice(0, 3).join(' '));

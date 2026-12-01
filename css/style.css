@@ -2638,3 +2638,9 @@ main.qrb h2 small { font-size: 0.6em; margin-left: 6px; }
 .qrk-key:disabled { opacity: 0.35; cursor: default; }
 .qrk-go { min-height: 56px; min-width: 160px; }
 @media (max-width: 420px) { .qrk-slot { width: 40px; height: 54px; font-size: 28px; } .qrk-key { min-width: 44px; min-height: 52px; font-size: 22px; } }
+/* バトルポイント（第27弾） */
+.bp-line { margin: 8px 0; padding: 8px 14px; border-radius: 14px; background: rgba(255, 255, 255, 0.14); font-weight: 800; }
+.bp-line p { margin: 0; } .bp-line small { margin-left: 10px; font-weight: 700; opacity: 0.85; }
+.bp-dots { letter-spacing: 0.12em; color: #f4a300; }
+.bp-line.empty { background: #fff3e0; color: #5a3d00; }
+.bp-empty { margin-top: 4px !important; font-weight: 700; font-size: 14px; }

@@ -29,7 +29,7 @@ function face(f) { const src = PB_FACES[f.id]; return src ? `<img class="pb-face
 
 function menu() {
   document.title = `かんたんバトル｜${document.title.split('｜').pop()}`;
-  const E = data(), ok = pickOk();
+  const E = data(), deckOk = pickOk(), bpOk = !C.bp || C.bp.ok(), ok = deckOk && bpOk; // 第27弾：バトルポイントが ない ときは たたかえない
   app().innerHTML = `<main class="zukan construct pb oripa pop eb eb-menu">
     <div class="nav-row"><button type="button" class="btn ghost nav-back" data-back="1">◀ ホームへ</button></div>
     <div class="oripa-head"><div><p class="pop-mode">がくしゅうモード</p><h2 class="oripa-title">かんたんバトル</h2></div></div>
@@ -39,12 +39,14 @@ function menu() {
       <div class="eb-picked" id="eb-picked">${E.pick.length ? E.pick.map((id) => `<div class="eb-mini">${cardFace(BY_ID[id])}</div>`).join('') : '<p class="eb-none">まだ えらんで いないよ</p>'}</div>
       <button type="button" class="btn primary eb-pickbtn" data-pick="1">デッキを えらぶ</button>
     </section>
+    ${C.bp ? C.bp.html() : ''}
     <ol class="eb-foes">${EASY_FOES.map((f, n) => `<li><button type="button" class="pop-panel eb-foe" data-foe="${n}" ${ok ? '' : 'disabled'}>
       <b class="pop-ico">${face({ ...f, n: n + 1 })}</b>
       <span><i class="st-title">${ruby(f.who)}</i><small>${f.level}・ライフ ${f.life}・かつと ＋${f.coins}コイン</small></span>
       <em>${E.wins[f.id] ? `${E.wins[f.id]}かい かった` : 'まだ'}</em></button></li>`).join('')}</ol>
-    ${ok ? '' : '<p class="eb-hint">デッキを えらぶと たたかえるよ</p>'}
+    ${deckOk ? '' : '<p class="eb-hint">デッキを えらぶと たたかえるよ</p>'}
   </main>`;
+  C.bp?.watch(menu, 'main.eb-menu');
   app().onclick = async (e) => {
     const b = e.target.closest('button'); if (!b || b.disabled) return;
     if (b.dataset.back) return C.back();
@@ -122,6 +124,7 @@ const findC = (uid) => [...B.s.P.hand, ...B.s.P.bf, ...B.s.E.bf].find((c) => c.u
 const nm = (c) => info(BY_ID[c.id]).name;
 
 function battle(foe) {
+  if (C.bp && !C.bp.take()) return menu(); // 第27弾：はじめる ときに バトルポイントを 1点（ボタンは おせない ので ふつうは ここに こない）
   B = { foe, s: easyStart(data().pick, foe), msg: '', busy: false, hl: null, cutSeen: new Set() };
   cutClear();
   B.render = () => render();
@@ -206,7 +209,8 @@ async function finish() {
     <h2 class="eb-result" id="eb-result">${win ? 'かった！' : 'まけちゃった…'}</h2>
     ${why}
     <p class="eb-reward" id="eb-reward">${win ? `＋${coins}コイン！（いま ${S().pts}コイン）` : 'また ちょうせん してね'}</p>
-    <div class="eb-pickacts"><button type="button" class="btn primary" data-again="1">もう いちど</button></div>
+    ${C.bp ? C.bp.html() : ''}
+    <div class="eb-pickacts"><button type="button" class="btn primary" data-again="1" ${!C.bp || C.bp.ok() ? '' : 'disabled'}>もう いちど</button></div>
   </main>`;
   app().onclick = (e) => {
     const b = e.target.closest('button'); if (!b) return;

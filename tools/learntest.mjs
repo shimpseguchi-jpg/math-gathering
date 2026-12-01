@@ -3,6 +3,7 @@
 import { newQ, mult, SF_COMBO, SF_RATE, SF_MULT, UNITS, LEARN_GP, CLEAR_OK, LEARN_COIN, DAN, DAN_MAX, DAN_UP, DAN_DOWN, BLANK_RATE, danGen, evalTerms, carries, borrows, wordGen, WORD_DAN, exprOk, danCoin, qCoin, DAN_GATE, danCap } from '../js/data/learn.js';
 import { PB, PB_TREE, PB_TREE_LEARN, learnUnitOpen, migrateLearnTree, packsFor, ORIPA_NAME, TRIAL_LEGENDS, TRIAL, trialPick, trialPack, TRIAL_FROM, packOpen } from '../js/data/packbattle.js';
 import { BY_ID } from '../js/data/cards.js';
+import { BP, bpState, bpUse, bpDots } from '../js/ui/bp.js';
 import { colorsOf } from '../js/engine/game.js';
 import { CARD_ART } from '../js/data/cardart.js';
 // view.js（カードの 表示）を node で よむ ための かりの DOM
@@ -230,5 +231,19 @@ for (const u of ['add', 'sub', 'mix', 'mul']) {
   const others = Object.values(BY_ID).filter((d) => !CARD_ART[d.id]), changed = others.filter((d) => { const h = fullCard(d); return /has-img|<img/.test(h) || !/<div class="fc-art">/.test(h); });
   check('イラストの ない カード（のこり ぜんぶ）は 今までどおり 色の マーク', changed.length === 0 && others.length > 100, `${others.length}まい・かわった：${changed.map((d) => d.id).join(' ') || 'なし'}`);
 }
+// ---- バトルポイント（第27弾）----
+{
+  const H = 30 * 60 * 1000, T = 1e12;
+  const st = (r, max, now) => bpState(r, max, now);
+  check('BP：上限 かんたん 3・TCG 5、30分で 1点。セーブが なければ まんたん', BP.max.easy === 3 && BP.max.tcg === 5 && BP.step === H && st(null, 3, T).n === 3 && st(undefined, 5, T).n === 5 && st(null, 3, T).next === 0);
+  const u1 = bpUse(null, 3, T), u2 = bpUse(u1, 3, T + 10 * 60000), u3 = bpUse(u2, 3, T + 20 * 60000);
+  check('BP：つかうと へる（まんたんから つかうと その 時こくから 30分）。0点では つかえない', u1.n === 2 && u1.at === T && u2.n === 1 && u2.at === T && u3.n === 0 && bpUse(u3, 3, T + 21 * 60000) === null && st(u3, 3, T + 20 * 60000).next === 10 * 60000);
+  check('BP：30分ごとに 1点 かいふく・上限で とまる', st(u3, 3, T + H).n === 1 && st(u3, 3, T + 2 * H + 1).n === 2 && st(u3, 3, T + 10 * H).n === 3 && st(u3, 3, T + 10 * H).next === 0 && st({ n: 0, at: T }, 5, T + 4 * H).n === 4 && st({ n: 0, at: T }, 5, T + 9 * H).n === 5);
+  const p = bpUse({ n: 1, at: T }, 3, T + H + 20 * 60000);
+  check('BP：かいふくの とちゅうの 時間は むだに しない（45分 たって 1点 つかうと、のこり 15分で つぎ）', p.n === 1 && p.at === T + H && st(p, 3, T + H + 20 * 60000).next === 10 * 60000, JSON.stringify(p));
+  check('BP：端末の 時計が もどったら かいふく しない（fail closed）。つかっても at は そのまま', st({ n: 0, at: T }, 3, T - 5 * H).n === 0 && st({ n: 1, at: T }, 3, T - H).n === 1 && st({ n: 1, at: T }, 3, T - H).next === 2 * H && bpUse({ n: 1, at: T }, 3, T - H).at === T && bpUse({ n: 0, at: T }, 3, T - H) === null);
+  check('BP：へんな セーブ（n が 数で ない・上限より 多い）は まんたん／上限に', st({ n: 'x', at: 0 }, 3, T).n === 3 && st({ n: 99, at: T }, 3, T).n === 3 && bpDots(1, 3) === '●○○');
+}
+
 console.log(fails ? `FAILED: ${fails} / ${n}` : `ALL OK（${n}）`);
 process.exit(fails ? 1 : 0);
