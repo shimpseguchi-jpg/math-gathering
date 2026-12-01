@@ -102,6 +102,7 @@ const A = await open('A');
 await A.page.click('main.tcg-menu [data-go=qr]'); await A.page.locator('main.qrb').waitFor();
 const intro = (await A.page.locator('main.qrb').innerText()).replace(/\s+/g, ' ');
 check('TCGメニューに「QR で たいせん（ちかくの あいて）」の 入口。せつめいと「QR を 出す」「QR を よむ」・左上に「◀ TCGモードへ」', /QR で たいせん/.test(intro) && await A.page.locator('[data-q=host]').count() === 1 && await A.page.locator('[data-q=guest]').count() === 1 && /◀ TCGモードへ/.test(await A.page.locator('main.qrb .nav-back').innerText()), intro.slice(0, 80));
+check('ファイル版（GAS に つながって いない）：6けたの コードの 入口は 出さず「この しかたは 学校の ページでだけ つかえるよ」（QR は つかえる）（第26弾）', await A.page.locator('[data-q=chost], [data-q=cguest]').count() === 0 && /学校.{0,8}の ページでだけ つかえるよ/.test(intro) && await A.page.locator('[data-q=host]:not([disabled])').count() === 1, intro.slice(0, 40));
 for (let game = 1; game <= GAMES; game++) {
   const t0 = Date.now();
   await A.page.click('[data-q=host]'); await A.page.locator('#qrb-qr svg').waitFor({ timeout: 20000 });
