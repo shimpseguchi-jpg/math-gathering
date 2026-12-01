@@ -308,7 +308,7 @@ function homeOripa() {
     <p class="pb-guide">${esc(homeGuide())}</p>
     <ol class="pb-steps oripa-doors">
       ${panel('learn', 'p-learn', '＋−', 'がくしゅう', ruby('たんげんを えらんで けいさん。せいかいで コイン。だんが 上がると コインも ふえる！'), `たんげん ${units} / ${Object.keys(S.learn.units).length}`)}
-      ${panel('trial', 'p-trial', ICON.shop, 'パック（おためし）', `コインで おためしパックを あけて カードを あつめよう（1つ ${PB.pack}コイン）`, S.pts >= PB.pack ? `${Math.floor(S.pts / PB.pack)}つ あけられる` : `あと ${PB.pack - S.pts}コイン`)}
+      ${panel('trial', 'p-trial', ICON.shop, 'パック（おためし）', `コインで おためしパックを あけて カードを あつめよう（1つ ${PB.pack}コイン）`, packLeft() ? `あと ${waitText(packLeft())}` : S.pts >= PB.pack ? `${Math.floor(S.pts / PB.pack)}つ あけられる` : `あと ${PB.pack - S.pts}コイン`)}
       ${panel('binder', 'p-binder', ICON.zukan, 'カードバインダー', 'あつめた カードを 見よう', `${kinds().length}しゅるい`)}
       ${panel('easy', 'p-easy', ICON.battle, 'かんたんバトル', 'クリーチャーを 5しゅるい えらんで あそぼう。かつと コイン！', '')}
       ${S.tcg ? panel('tcg', 'p-tcg', ICON.battle, 'TCGモード', 'デッキを くんで バトル・せいちょう・ぜんぶの パック', '')
@@ -396,17 +396,19 @@ function unlocked() {
 function trial() {
   HUB = 'home';
   lookPop(); document.title = `パック（おためし）｜${ORIPA_NAME}`;
-  const afford = S.pts >= PB.pack, p = trialPack(), st = packState(p);
+  const afford = S.pts >= PB.pack, p = trialPack(), st = packState(p), wait = packLeft() > 0;
   app().innerHTML = `<main class="zukan construct pb pop pop-trial">
     <p class="pop-mode">がくしゅうモード</p>
     <h2>パック（おためし）</h2>
     <p class="pop-coin">コイン <b id="pb-pts">${S.pts}</b></p>
     <p class="pb-guide">${ruby(`おためしパック 1つ ${PB.pack}コインで、カードが 8まい 入って いる。あけた カードは ずっと きみの もの。`)}</p>
+    ${waitHTML()}
     ${afford ? '' : `<p class="pop-err">コインが あと <b>${PB.pack - S.pts}</b> たりない。「がくしゅう」で ためよう！</p><div class="row-btns"><button type="button" class="btn primary" data-learn="1">がくしゅうへ</button></div>`}
     <ul class="pop-packs one"><li class="pop-pack trial-pack ${st.done ? 'done' : ''}"><span><b>${ruby(p.name)}</b><small>カード 8まい（1まいは とくべつ わく）・もって いる ${st.have} / ${st.list.length}しゅるい</small></span>
-      <button type="button" class="btn ${st.done ? '' : 'primary'}" data-buy="${p.id}" ${st.done || !afford ? 'disabled' : ''}>${st.done ? 'コンプリート！' : 'あける'}<small>${st.done ? 'ぜんぶ 4まい' : `${PB.pack}コイン`}</small></button>${bulkBtns(p, st.done, trial)}</li></ul>
+      <button type="button" class="btn ${st.done ? '' : 'primary'}" data-buy="${p.id}" ${st.done || !afford || wait ? 'disabled' : ''}>${st.done ? 'コンプリート！' : 'あける'}<small>${st.done ? 'ぜんぶ 4まい' : `${PB.pack}コイン`}</small></button>${bulkBtns(p, st.done, trial)}</li></ul>
     <button type="button" class="btn ghost" data-back="1">ホームへ もどる</button>
   </main>`;
+  watchWait(trial);
   app().onclick = (e) => {
     const b = e.target.closest('button'); if (!b || b.disabled) return;
     if (b.dataset.back) return homeOripa();
@@ -435,7 +437,7 @@ function tcgMenu() {
       ${big('grow', ICON.grow, 'せいちょう', 'パックと たんげんを ひらく・つよく なる', `${S.gp}ポイント`)}
       ${big('deck', ICON.deck, 'デッキ', ok ? `${A.name}：${deckLine(D)}` : D.problems[0], `ぜんぶで ${S.decks.length}こ`)}
       ${big('battle', ICON.battle, 'バトル', `${stageNote()}。あいてを えらんで たたかう`, ok ? 'いどめる' : 'デッキが まだ')}
-      ${big('shop', ICON.shop, 'パック（TCG）', `ぜんぶの パックが ここで 買える（1つ ${PB.pack}コイン）`, S.pts >= PB.pack ? `${Math.floor(S.pts / PB.pack)}つ あけられる` : `あと ${PB.pack - S.pts}コイン`)}
+      ${big('shop', ICON.shop, 'パック（TCG）', `ぜんぶの パックが ここで 買える（1つ ${PB.pack}コイン）`, packLeft() ? `あと ${waitText(packLeft())}` : S.pts >= PB.pack ? `${Math.floor(S.pts / PB.pack)}つ あけられる` : `あと ${PB.pack - S.pts}コイン`)}
     </ol>
     <div class="tcg-small"><button type="button" class="btn" data-go="zukan">${ICON.zukan}コレクション<small>${kinds().length}しゅるい</small></button><button type="button" class="btn" data-go="quiz">${ICON.quiz}もんだい（${QUIZ_SECONDS}びょう）<small>1もん ＋${PB.quiz}コイン</small></button></div>
     <button type="button" class="btn oripa-back2" data-home="1">◀ ホームへ もどる</button>
@@ -650,10 +652,34 @@ const packState = (p) => {
   const wins = u ? Math.min(PB.need, unlockWins(p.id, S.beat, S.seed)) : 0;
   return { list, have, full, done: full === list.length, open, u, wins, left: PB.need - wins, canFight: u ? unlockStage(p.id) <= top() : true, stage: u ? unlockStage(p.id) + 1 : 0 };
 };
+// ---- パックを あける 間（合体版。2026-12-01 第21弾）----
+// 1回 あけたら（1パック でも まとめ開封 ×5・×10 でも おなじ 1回）、その 時刻から 3じかんは つぎを あけられない。
+// おためし（がくしゅうモード）と パック（TCG）で おなじ タイマー。さいごに あけた 時刻は セーブの packAt（GAS 版では サーバーに のこる）
+// 端末の 時計が もどって いて、あけた 時刻より いまが まえ なら、あけられない（packAt＋3じかん に なるまで）。単体版には ない
+export const PACK_WAIT = 3 * 60 * 60 * 1000;
+// テスト用：#dbg で ひらいて、テストが window.__pbNoWait を たてた とき だけ 間を かぞえない（ほかの テストで パックを つづけて あける ため）。
+// #dbg の とき window.__pbPackAt(ms) で さいごに あけた 時刻を かえられる（時刻を ずらす テスト）
+if (typeof location !== 'undefined' && /dbg/.test(location.hash)) window.__pbPackAt = (ms) => { S.packAt = ms; save(); return S.packAt; };
+const packLeft = () => { if (!ORIPA || !(S.packAt > 0) || (/dbg/.test(location.hash) && window.__pbNoWait)) return 0; return Math.max(0, S.packAt + PACK_WAIT - Date.now()); };
+const waitText = (ms) => { const m = Math.ceil(ms / 60000), h = Math.floor(m / 60), r = m % 60; return `${h ? `${h}じかん ` : ''}${h && !r ? '' : `${r}ふん`}`.trim(); };
+// あけられない あいだの おしらせ（id="pack-wait"）。のこりが なくなったら、画面を ひらきなおさなくても あけられる（そのとき 画面を かきなおす）
+const waitHTML = () => { const ms = packLeft(); return ms ? `<p class="pack-wait" id="pack-wait" data-left="${ms}">⏳ つぎの パックは <b>あと ${waitText(ms)}</b>で ひらけるよ</p>` : ''; };
+let waitTick = 0;
+function watchWait(again) {
+  clearTimeout(waitTick);
+  const ms = packLeft(); if (!ms) return;
+  waitTick = setTimeout(() => {
+    const el = document.getElementById('pack-wait');
+    if (!el) return; // もう べつの 画面
+    if (!packLeft()) { if (!document.querySelector('#sheet:not([hidden])')) again(); else watchWait(again); return; }
+    el.querySelector('b').textContent = `あと ${waitText(packLeft())}`; el.dataset.left = packLeft();
+    watchWait(again);
+  }, Math.min(ms + 50, 15000));
+}
 function shop() {
   if (ORIPA) look();
   if (!S.open) return home();
-  const afford = S.pts >= PB.pack;
+  const afford = S.pts >= PB.pack, wait = packLeft() > 0;
   const rows = packsFor().map((p) => {
     const st = packState(p);
     if (!st.open) return `<li class="cs-set pb-pack-lock" data-lock="${p.id}">
@@ -665,7 +691,7 @@ function shop() {
     return `<li class="cs-set ${st.done ? 'done' : ''}">
       <span class="cs-set-name"><b>${ruby(p.name)}</b>
         <small>${p.note ? `${ruby(p.note)}・` : ''}もって いる ${st.have} / ${st.list.length}しゅるい</small></span>
-      <button type="button" class="btn ${st.done ? '' : 'primary'}" data-buy="${p.id}" ${st.done || !afford ? 'disabled' : ''}>${st.done ? 'コンプリート！' : 'あける'}<small>${st.done ? 'ぜんぶ 4まい' : `${PB.pack}P`}</small></button>${bulkBtns(p, st.done, shop)}
+      <button type="button" class="btn ${st.done ? '' : 'primary'}" data-buy="${p.id}" ${st.done || !afford || wait ? 'disabled' : ''}>${st.done ? 'コンプリート！' : 'あける'}<small>${st.done ? 'ぜんぶ 4まい' : `${PB.pack}P`}</small></button>${bulkBtns(p, st.done, shop)}
     </li>`;
   }).join('');
   app().innerHTML = c(`<main class="zukan construct pb">
@@ -674,9 +700,11 @@ function shop() {
     <p class="zk-total">ポイント <b>${S.pts}</b>P</p>
     <p class="zk-note">${ruby(`パック 1つ ${PB.pack}P。カードが 8まい 入って いる。中の カードは あけるまで わからない。同じ カードは ${MAX_COPY}まいまで（${MAX_COPY}まい もって いる カードは もう 出ない）。ロックの パックは「せいちょう」で かいほうできる。`)}</p>
     ${afford ? '' : `<div class="pb-need"><p>ポイントが あと <b>${PB.pack - S.pts}P</b> たりない。もんだいを といて ためよう。</p><button type="button" class="btn primary" data-go="quiz">もんだいへ<small>1もん せいかいで ＋${PB.quiz}P</small></button></div>`}
+    ${waitHTML()}
     <ul class="cs-sets">${rows}</ul>
     <button type="button" class="btn ghost" data-back="1">${homeL()}</button>
   </main>`);
+  watchWait(shop);
   app().onclick = (e) => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.back) return home();
@@ -710,14 +738,15 @@ function openOne(p, isTrial) {
 }
 const canBuy = (p, back) => !!p && (p.trial ? ORIPA && back === trial : isOpen(p.id));
 async function buy(p, back = shop) {
-  if (!p || S.pts < PB.pack || !canBuy(p, back)) return back(); // ロックの パックは 買えない（おためしパックは おためしの 画面 だけ）
+  if (!p || S.pts < PB.pack || !canBuy(p, back) || packLeft()) return back(); // ロックの パックは 買えない（おためしパックは おためしの 画面 だけ）。あける 間の あいだも
   const ok = await sheet(c(`<p>${ruby(`${p.name}を あける？`)}</p><p class="cs-math">${S.pts}P − ${PB.pack}P ＝ <b>${S.pts - PB.pack}</b>P</p>`),
     [{ label: 'あける', value: 1, kind: 'primary' }, { label: 'やめる', value: 0 }], { title: back === shop ? 'ショップ' : 'パック（おためし）' });
-  if (!ok) return back();
+  if (!ok || packLeft()) return back();
   const before = { ...S.cards };
   const lavish = ORIPA && back === trial;
   const cards = openOne(p, lavish); // さきに のこす（とちゅうで とじても ポイントだけ へって カードが ない、に ならない）
   if (!cards) return back(); // コンプリート（ボタンは おせないので ここには こない）
+  if (ORIPA) S.packAt = Date.now(); // 第21弾：ここから 3じかん
   save();
   if (!SOLO) zukanPack(cards); // 単体版に ずかんは ない
   gacha(APP, cards, {
@@ -730,15 +759,16 @@ async function buy(p, back = shop) {
 }
 // ---- まとめ開封（合体版。×5・×10）：中身の きめかたは 1パックずつと おなじ（openOne を n回）。1まいずつの えんしゅつは せず、ぜんぶを ならべた 結果の 画面 ----
 const BULK = [5, 10];
-const bulkBtns = (p, done, back) => (ORIPA ? `<span class="bulk-btns">${BULK.map((n) => `<button type="button" class="btn bulk" data-buyn="${p.id}" data-n="${n}" ${done || S.pts < PB.pack * n ? 'disabled' : ''}>×${n}<small>${PB.pack * n}${back === trial ? 'コイン' : 'P'}</small></button>`).join('')}</span>` : '');
+const bulkBtns = (p, done, back) => (ORIPA ? `<span class="bulk-btns">${BULK.map((n) => `<button type="button" class="btn bulk" data-buyn="${p.id}" data-n="${n}" ${done || S.pts < PB.pack * n || packLeft() ? 'disabled' : ''}>×${n}<small>${PB.pack * n}${back === trial ? 'コイン' : 'P'}</small></button>`).join('')}</span>` : '');
 async function buyMany(p, n, back = shop) {
   const cost = PB.pack * n;
-  if (!ORIPA || !p || S.pts < cost || !canBuy(p, back)) return back(); // コインが たりなければ あけない（買える ぶん だけ には しない）
+  if (!ORIPA || !p || S.pts < cost || !canBuy(p, back) || packLeft()) return back(); // コインが たりなければ あけない（買える ぶん だけ には しない）
   const ok = await sheet(c(`<p>${ruby(`${p.name}を ${n}こ まとめて あける？`)}</p><p class="cs-math">${S.pts}P − ${PB.pack}P × ${n} ＝ <b>${S.pts - cost}</b>P</p>`),
     [{ label: `${n}こ あける`, value: 1, kind: 'primary' }, { label: 'やめる', value: 0 }], { title: back === shop ? 'パック（TCG）' : 'パック（おためし）' });
-  if (!ok) return back();
+  if (!ok || packLeft()) return back();
   const before = { ...S.cards }, packs = [];
   for (let i = 0; i < n; i++) { const cs = openOne(p, back === trial); if (!cs) break; packs.push(cs); } // コンプリートに なったら そこで とめる（その ぶんの コインは へらない）
+  if (packs.length) S.packAt = Date.now(); // 第21弾：まとめ開封も 1回（ここから 3じかん）
   save();
   // レジェンドが 出た ときだけ、その 1まいずつに 1パック開封の レジェンドの えんしゅつを はさむ（出た じゅん。タップで とばせる）→ さいごに グリッドの 結果
   const legs = packs.flat().filter((d) => d.rar === 'L');

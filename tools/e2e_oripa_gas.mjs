@@ -148,6 +148,17 @@ check('⑪ 先生の アカウント：出席番号は きかない・ホーム�
 check('⑪ 先生画面：出席番号を 登録すると 一覧に 出る（出席番号の じゅん・単元ごとの だんと せいかい数・かきかえ・コイン）。よむ だけ', !!taro && !!hana && tv.indexOf(hana) < tv.indexOf(taro) && /1だん 1もん/.test(taro[1]) && /4/.test(taro[6]) && taro[7] === String(ptsA) && (await T.page.locator('#tv-table input, #tv-table button').count()) === 0, JSON.stringify(tv));
 await T.page.click('.tv [data-back]'); await T.page.locator('.oripa-doors').waitFor();
 check('タップの かさなり（GAS 版）：しゅっせき ばんごう・ホーム（ばんごうを かえる・先生用）・先生画面で、タップできる ものどうしが かさならず 4px いじょう はなれて いる', tapBad.length === 0, tapBad.slice(0, 6).join(' ｜ '));
+// ⑫ パックを あける 間（第21弾）：さいごに あけた 時刻は セーブ（サーバー）に のこる → べつの 端末でも まつ
+const J1 = await device('jiro@school.ed.jp', { 'motg-sansu-oripa-v1': JSON.stringify({ v: 8, oripa: 1, open: 1, pts: 500, gp: 0, cards: {}, decks: [], beat: {}, learn: { units: {} } }) }, 21);
+await closeNote(J1.page);
+await J1.page.click('.oripa-doors [data-go=trial]'); await J1.page.locator('.pop-trial').waitFor();
+await J1.page.click('[data-buy=trial]'); await J1.page.locator('#sheet:not([hidden]) button:has-text("あける")').first().click();
+const sentAt = await waitSent(J1.page, () => serverSave('jiro@school.ed.jp')?.['motg-sansu-oripa-v1'] && JSON.parse(serverSave('jiro@school.ed.jp')['motg-sansu-oripa-v1']).packAt > 0);
+const J2 = await device('jiro@school.ed.jp');
+await closeNote(J2.page);
+await J2.page.click('.oripa-doors [data-go=trial]'); await J2.page.locator('.pop-trial').waitFor();
+const j2 = { dis: await J2.page.locator('[data-buy=trial]').isDisabled(), w: (await J2.page.locator('#pack-wait').count()) ? (await J2.page.locator('#pack-wait').innerText()).replace(/\s+/g, ' ') : '' };
+check('⑫ パックを あけた 時刻は サーバーに のこり、おなじ アカウントの べつの 端末でも 3じかん まつ（あける ボタンが おせない・のこりが 出る）', sentAt && j2.dis && /あと/.test(j2.w), JSON.stringify({ sentAt, j2 }));
 // ⑨ あそびかたは かわらない：GAS の 上でも サーバーの きのう（リアルタイムたいせん など）は 出さない
 check('⑨ GAS の 上でも あそびかたは ファイル版と おなじ（サーバーは セーブ・先生か どうか・先生画面 だけ。リアルタイムたいせん など ほかの サーバーの よびだしは しない）', rpc.every((f) => /^mtgOripa(Load|Save|Import|Class)$|^mtgConfig$/.test(f)), [...new Set(rpc)].join(','));
 check('エラーが 出ない', errors.length === 0, errors.slice(0, 3).join(' ｜ '));

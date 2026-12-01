@@ -32,6 +32,7 @@ const TRIES = Number(process.env.TRIES || 12);
 const CHROME = process.env.CHROME || '/opt/pw-browsers/chromium-1194/chrome-linux/chrome';
 const browser = await chromium.launch(existsSync(CHROME) ? { executablePath: CHROME } : {});
 const page = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true });
+await page.addInitScript(() => { window.__pbNoWait = true; }); // パックの あける 間（第21弾）は この page では かぞえない（さいごの テストで しらべる）
 const errors = [], fails = [], outside = [];
 page.on('pageerror', (e) => errors.push(e.message));
 page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
@@ -1098,6 +1099,68 @@ check('はじめから やりなおす：コイン 200・せいちょうポイ�
     await p.close();
   }
   check('タップの かさなり：おもな 画面（ホーム・がくしゅう・もんだい・かきかえ・バインダー・かんたんバトル・TCG・バトル）で、タップできる ものどうしが かさならず 4px いじょう はなれて いる。ぜんがめんの とき 左上（×）に タップできる ものが ない', bad.length === 0, bad.slice(0, 6).join(' ｜ '));
+}
+
+// ---- 第21弾：パックを あける 間（3じかん。おためしと TCGで おなじ タイマー）----
+{
+  const W = 3 * 60 * 60 * 1000;
+  const pg = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true }); // __pbNoWait なし（ほんとうの きまり）
+  pg.on('pageerror', (e) => errors.push(e.message));
+  pg.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  await pg.goto(url); await pg.evaluate(() => localStorage.clear()); await pg.reload(); await pg.locator('.oripa-doors').waitFor();
+  await pg.evaluate((k) => { const v = JSON.parse(localStorage.getItem(k)); v.tcg = 1; v.pts = 9999; localStorage.setItem(k, JSON.stringify(v)); }, KEY);
+  await pg.reload(); await pg.locator('.oripa-doors').waitFor();
+  const st = () => pg.evaluate((k) => JSON.parse(localStorage.getItem(k)), KEY);
+  const home = async () => { await pg.reload(); await pg.locator('.oripa-doors').waitFor(); };
+  const toTrial = async () => { await home(); await pg.click('.oripa-doors [data-go=trial]'); await pg.locator('.pop-trial').waitFor(); };
+  const toShop = async () => { await home(); await pg.click('.oripa-doors [data-go=tcg]'); await pg.locator('main.tcg-menu').waitFor(); await pg.click('main.tcg-menu [data-go=shop]'); await pg.locator('.cs-sets').waitFor(); };
+  // あける ボタン（1つ・×5・×10）が ぜんぶ おせない か／ひとつでも おせるか
+  const btns = () => pg.evaluate(() => [...document.querySelectorAll('[data-buy], [data-buyn]')].filter((b) => !b.closest('.pb-pack-lock') && !/コンプリート/.test(b.innerText)).map((b) => b.disabled));
+  const waitT = async () => ((await pg.locator('#pack-wait').count()) ? (await pg.locator('#pack-wait').innerText()).replace(/\s+/g, ' ') : '');
+  const setAt = (ms) => pg.evaluate((x) => window.__pbPackAt(x), ms);
+  const sheetOk = async (label) => { await pg.locator(`#sheet:not([hidden]) button:has-text("${label}")`).first().click(); await pg.waitForTimeout(200); };
+
+  // 1) はじめは あけられる → おためしで 1パック あける → その 時刻が のこる
+  await toTrial();
+  const a0 = { b: await btns(), w: await waitT() };
+  const t0 = Date.now(); await pg.click('[data-buy=trial]'); await sheetOk('あける');
+  const s1 = await st();
+  check('パックの 間：はじめは あけられる（おしらせ なし）。あけると その 時刻が セーブ（packAt）に のこる', a0.b.length >= 3 && a0.b.every((d) => !d) && !a0.w && s1.packAt >= t0 && s1.packAt <= Date.now(), JSON.stringify({ a0, packAt: s1.packAt - t0 }));
+  // 2) あけた すぐ あと：おためしも TCGの パックも あけられない（おなじ タイマー）。のこりの 時間が 出る。ホームの パネルにも
+  await home(); const hb = (await pg.locator('.oripa-doors [data-go=trial]').innerText()).replace(/\s+/g, ' ');
+  await toTrial(); const a1 = { b: await btns(), w: await waitT() };
+  await pg.click('[data-buy=trial]', { force: true }).catch(() => {}); await pg.waitForTimeout(200); const sh1 = await pg.locator('#sheet:not([hidden])').count();
+  await toShop(); const a2 = { b: await btns(), w: await waitT() };
+  check('パックの 間：あけた すぐ あとは おためしも パック（TCG）も ぜんぶの あける ボタン（1つ・×5・×10）が おせない。「あと 2じかん 59ふんで ひらけるよ」と 出る（ホームの パネルにも のこり）',
+    a1.b.every((d) => d) && a2.b.length >= 3 && a2.b.every((d) => d) && /あと (2じかん 59ふん|3じかん)で ひらけるよ/.test(a1.w) && /あと/.test(a2.w) && !sh1 && /あと [23]じかん/.test(hb), JSON.stringify({ a1, a2, hb, sh1 }));
+  // 3) 時刻を ずらす：3じかん たつ 1ぷん まえは まだ だめ・3じかん たてば あけられる
+  await setAt(Date.now() - W + 60000); await toShop(); const a3 = { b: await btns(), w: await waitT() };
+  await setAt(Date.now() - W - 1000); await toShop(); const a4 = { b: await btns(), w: await waitT() };
+  check('パックの 間：3じかん たつ まえ（のこり 1ぷん）は まだ あけられない・3じかん たてば あけられる', a3.b.every((d) => d) && /あと 1ふん/.test(a3.w) && a4.b.every((d) => !d) && !a4.w, JSON.stringify({ a3, a4 }));
+  // 4) まとめ開封（TCG ×5）も 1回：5パック あけて、時刻は 1つ。おためしも あけられなく なる
+  const s4a = await st(); const t4 = Date.now();
+  await pg.click('[data-buyn=p1][data-n="5"]'); await sheetOk('5こ あける');
+  const s4 = await st();
+  await toTrial(); const a5 = { b: await btns(), w: await waitT() };
+  await toShop(); const a6 = { b: await btns(), w: await waitT() };
+  check('パックの 間：まとめ開封（×5）も 1回。5パック あいて（500コイン）、その 時刻から 3じかん。おためし・TCG とも あけられない', s4.opened === s4a.opened + 5 && s4.pts === s4a.pts - 500 && s4.packAt >= t4 && a5.b.every((d) => d) && a6.b.every((d) => d) && /あと/.test(a5.w), JSON.stringify({ opened: [s4a.opened, s4.opened], pts: [s4a.pts, s4.pts], a5, a6 }));
+  // 5) TCGで あけても おためしは まって いる（ぎゃくも 2で）。3じかん たてば ×10 も あけられる → また まつ
+  await setAt(Date.now() - W - 1000); await toTrial(); const a7 = await btns();
+  await pg.click('[data-buyn=trial][data-n="10"]'); await sheetOk('10こ あける'); const s7 = await st();
+  await toShop(); const a8 = await btns();
+  check('パックの 間：おためしの まとめ開封（×10）も 1回。そのあと TCGの パックも あけられない（おなじ タイマー）', a7.every((d) => !d) && s7.opened === s4.opened + 10 && s7.packAt > s4.packAt && a8.every((d) => d), JSON.stringify({ a7, opened: s7.opened, a8 }));
+  // 6) 画面を ひらいた まま のこりが なくなると、ひらきなおさなくても あけられる
+  await setAt(Date.now() - W + 2500); await toTrial(); const b0 = { b: await btns(), w: await waitT() };
+  await pg.waitForFunction(() => !document.getElementById('pack-wait'), null, { timeout: 8000 }).catch(() => {});
+  const b1 = { b: await btns(), w: await waitT(), still: await pg.locator('.pop-trial').count() };
+  check('パックの 間：画面を ひらいた まま 時間に なると、ひらきなおさなくても おせる ように なる', b0.b.every((d) => d) && /あと 1ふん/.test(b0.w) && b1.still === 1 && b1.b.every((d) => !d) && !b1.w, JSON.stringify({ b0, b1 }));
+  // 7) 端末の 時計が もどった（いまが あけた 時刻より まえ）：あけられない がわ
+  await setAt(Date.now() + 60 * 60 * 1000); await toShop(); const c1 = { b: await btns(), w: await waitT() };
+  check('パックの 間：端末の 時計が もどって 経過が マイナスの ときは あけられない（あけた 時刻＋3じかん まで）', c1.b.every((d) => d) && /あと 4じかん/.test(c1.w), JSON.stringify(c1));
+  // 8) さいごに あけた 時刻は セーブに のこる（ひらきなおしても まって いる）
+  await setAt(Date.now()); await pg.reload(); await pg.locator('.oripa-doors').waitFor(); await toTrial(); const d1 = await btns();
+  check('パックの 間：さいごに あけた 時刻は セーブに のこり、ひらきなおしても つづく', d1.every((d) => d) && (await st()).packAt > 0, JSON.stringify(d1));
+  await pg.close();
 }
 
 // ---- 第22弾：だんの さかいめ（せいちょうで ひらく）と セーブの ひきつぎ ----
