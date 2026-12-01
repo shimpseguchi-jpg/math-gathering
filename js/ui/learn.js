@@ -386,6 +386,7 @@ function click(e) {
 function danOk() {
   if (!st.dan || Q.tier || Q.dan !== st.dan) return;
   const u = L().units[st.mode]; u.dn = 0;
+  if (u.dan >= st.cap && u.dan < DAN_MAX[st.mode]) { u.up = 0; return; } // さかいめで とまって いる あいだは かぞえない（ひらいた あと 5もん れんぞくで 上がる）
   if (++u.up < DAN_UP) return;
   u.up = 0;
   if (u.dan >= DAN_MAX[st.mode] || u.dan >= st.cap) return; // さかいめ（まだ ひらいて いない だん）の まえで とまる

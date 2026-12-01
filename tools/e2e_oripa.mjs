@@ -984,7 +984,7 @@ check('はじめから やりなおす：コイン 200・せいちょうポイ�
   const dl = { add: await dans('add'), sub: await dans('sub'), mix: await dans('mix'), word: await dans('word') };
   check('第22弾：さかいめより 先の だんは「だんを えらぶ」でも えらべない（たし・ひき 4だん〜、まぜまぜ 5だん〜、ぶんしょうもんだい 6だん〜）。まぜまぜ・ぶんしょうもんだいは はじめから えらべる',
     dl.add === 'oooxxxxxxx' && dl.sub === 'oooxxxxxxx' && dl.mix === 'ooooxxxxxx' && dl.word === 'oooooxxxxx', JSON.stringify(dl));
-  await page.click('[data-dpick=add]'); await page.click('.lq-dans [data-dlock="7"]'); await page.waitForTimeout(200);
+  await page.click('[data-dpick=add]'); await page.click('.lq-dans [data-dlock="7"]', { force: true }); await page.waitForTimeout(200);
   const lockT = await text('#sheet .sheet-body'), lockB = await page.locator('#sheet:not([hidden]) button').count();
   learnTexts.push({ where: 'ひらいて いない だんを おした とき', t: lockT });
   await sheetClick('とじる');
