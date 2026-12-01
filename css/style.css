@@ -2596,3 +2596,6 @@ main.tv { max-width: 1180px; margin-inline: auto; }
 .nav-back, .lq-top .nav-back { flex: none; width: auto; min-height: 44px; padding: 6px 14px; white-space: nowrap; }
 .qz-top .nav-back { order: -1; margin-right: auto; }
 .gacha > .nav-row { align-self: stretch; } /* 第23弾：まとめの 画面も 左上 */
+/* 第23弾：「◀ もどる」を 左上で よこ 1行に した ので、スマホの ぶんしょうもんだいの 見出しは 2行に おる（はみ出さない） */
+.lq-top { grid-template-columns: auto minmax(0, 1fr) auto; }
+@media (max-width: 560px) { .lq[data-unit=word] .lq-top h2, .lq.hell .lq-top h2 { white-space: normal; word-break: keep-all; overflow-wrap: normal; line-height: 1.15; } }
