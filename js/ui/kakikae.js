@@ -2,11 +2,16 @@
 // もとは ユーザーの アプリ「かきとり」（kakitori-app-v22.html）の かきかえ モード。判定は engine/kakikae.js、ことばと 字形は data/kakikae.js
 // かきかえの やくそく：お手本の 線・かきはじめ／かきおわりの しるしは 出さない。マスと うすい 十字 だけ（おもいだして かく）
 // 1. ひらがな語 → カタカナ：ことばの もじの 数だけ マス。2. ひらがな語 → 漢字：みじかい 文の 中で、その ことばだけ ひらがな → 漢字で かく
-// 判定は その場で。合格で 10コイン（れんぞく・フィーバーの ばいりつは ほかの たんげんと おなじ）。不合格は しからない ことばで、正しい 字の お手本を 見せる
+// 判定は その場で。合格で 20コイン（第17弾。れんぞく・フィーバーの ばいりつは ほかの たんげんと おなじ。もんだいは むずかしく しない）。不合格は しからない ことばで、正しい 字の お手本を 見せる
 // 「ひょう」：五十音の ひょう（漢字の もんだいでは 1年の 漢字）。見るだけ（ひらいた 回数などは きろく しない）
 import { KK_KATA_WORDS, KK_KANJI_WORDS, KK_KANJI } from '../data/kakikae.js';
 import { judgeCell, cellModel, kataToHira, hiraToKata } from '../engine/kakikae.js';
-import { mult, LEARN_COIN, LEARN_GP, CLEAR_OK } from '../data/learn.js';
+import { mult, LEARN_GP, CLEAR_OK } from '../data/learn.js';
+// かきかえの 素点（第17弾：10 → 20コイン。けいさんの たんげんの 素点・だんコインは かえない）
+export const KAKI_COIN = 20;
+// フィーバー（第17弾）：れんぞく せいかいの ばいりつ だけ（5れんぞくで ×2、10れんぞくで ×3。けいさんと おなじ mult）。
+// もんだいは むずかしく しない（フィーバー中も おなじ ことばの リストから おなじ 出しかた）。スーパーフィーバー（はんいの そとの もんだい）と その さそいは 出さない
+const kakiMult = (combo) => mult({}, combo);
 import { esc, sheet, toast } from './view.js';
 import { sfx } from './sfx.js';
 
@@ -30,7 +35,7 @@ function next() {
 
 // ---- 画面 ----
 function render() {
-  const c = L().combo, m = mult({}, c + 1);
+  const c = L().combo, m = kakiMult(c + 1);
   const cb = c >= 2 ? `<span class="lq-combo ${c >= 10 ? 'c10' : c >= 5 ? 'c5' : ''}" id="lq-combo">${c >= 5 ? `フィーバー×${c >= 10 ? 3 : 2}　` : ''}${c}れんぞく！</span>` : '<span class="lq-combo" id="lq-combo"></span>';
   const one = Q.cells.length === 1;
   const prompt = Q.form === 'kata'
@@ -42,7 +47,7 @@ function render() {
     : `<div class="kk-fb" id="kk-fb" data-res="${Q.result}"><b>こたえ：${esc(Q.cells.join(''))}</b><span>${Q.result === 'skip' ? 'だいじょうぶ。' : 'おしい！ '}あかい うすい 字が お手本だよ。つぎも ちょうせん しよう</span></div>`;
   app().innerHTML = `<main class="zukan construct pb lq pop kk ${c >= 10 ? 'fv10' : c >= 5 ? 'fv' : ''}" data-unit="kaki" data-form="${Q.form}">
     <div class="lq-top"><button type="button" class="btn ghost" data-menu="1">◀ もどる</button><h2>かきかえ <i class="lq-dan-chip kk-kind">${Q.form === 'kata' ? 'カタカナ' : 'かんじ'}</i></h2><span class="lq-coin">コイン <b id="lq-coin">${S().pts}</b></span></div>
-    <div class="lq-bar">${cb}<span class="lq-dcoin" id="kk-coin">かけると <b>${LEARN_COIN * m}</b>コイン${m > 1 ? `<small>（${LEARN_COIN}×${m}ばい）</small>` : ''}</span></div>
+    <div class="lq-bar">${cb}<span class="lq-dcoin" id="kk-coin">かけると <b>${KAKI_COIN * m}</b>コイン${m > 1 ? `<small>（${KAKI_COIN}×${m}ばい）</small>` : ''}</span></div>
     <div class="lq-board kk-board" id="kk-board">${prompt}<div class="kk-pads" id="kk-pads" style="--n:${Q.cells.length}">${pads}</div>${fb}</div>
     <div class="lq-side kk-side">
       ${Q.done ? '<button type="button" class="btn primary kk-next" data-next="1">つぎへ ▶</button>'
@@ -105,7 +110,7 @@ function judge(skip) {
   const l = L(), k = K();
   if (Q.result === 'pass') {
     l.combo = (l.combo || 0) + 1; k.ok++;
-    const m = mult({}, l.combo), g = LEARN_COIN * m;
+    const m = kakiMult(l.combo), g = KAKI_COIN * m;
     S().pts += g; S().earned = (S().earned || 0) + g;
     const ch = C.cheer(l.combo), body = `${ch[1]}<small>コイン ＋${g}${m > 1 ? `（${m}ばい！）` : ''}</small>`;
     C.pop(ch[0] ? body : `<span>${body}</span>`, `p${ch[0]}`, [900, 850, 950, 1000][ch[0]]);

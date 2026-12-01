@@ -356,14 +356,20 @@ check('② たんげんは 5つ（かけざんが ふえた）。はじめは �
   // 合格：お手本どおりに かく（テスト用の 書きこみ）→ 10コイン・合格の 数が ふえる
   const pass = async () => { const pts = (await state()).pts; await page.evaluate(() => { const T = window.__oripaTest, q = T.kaki(); [...q.cells].forEach((c, i) => T.kakiWrite(i, T.kakiModel(c))); }); await page.click('[data-done]'); await page.waitForTimeout(250); const r = { q: await kk(), fb: await text('#kk-fb'), d: (await state()).pts - pts, st: await state() }; await page.click('[data-next]'); await page.waitForTimeout(150); return r; };
   const ok1 = await pass();
-  check('②k 合格：その場で「できた！」・10コイン ふえる・合格の 数（kaki.ok）が ふえる・れんぞく ＋1', ok1.q.result === 'pass' && /できた/.test(ok1.fb) && ok1.d === 10 && ok1.st.learn.kaki.ok === 1 && ok1.q.combo === 1, JSON.stringify({ r: ok1.q.result, d: ok1.d, ok: ok1.st.learn.kaki.ok }));
+  check('②k 合格：その場で「できた！」・20コイン（かきかえの 素点）ふえる・合格の 数（kaki.ok）が ふえる・れんぞく ＋1', ok1.q.result === 'pass' && /できた/.test(ok1.fb) && ok1.d === 20 && ok1.st.learn.kaki.ok === 1 && ok1.q.combo === 1, JSON.stringify({ r: ok1.q.result, d: ok1.d, ok: ok1.st.learn.kaki.ok }));
   // れんぞく・フィーバーの ばいりつは ほかの たんげんと おなじ（5れんぞくから 2ばい）
-  const ds = []; for (let i = 0; i < 4; i++) ds.push((await pass()).d);
+  // フィーバー中も もんだいは おなじ（しゅるい・ことばの リスト・マスの 数）。スーパーフィーバーの さそいは 出ない
+  const ds = [], fq = [], { KK_KATA_WORDS, KK_KANJI_WORDS } = await import(pathToFileURL(join(ROOT, 'js/data/kakikae.js')).href);
+  for (let i = 0; i < 9; i++) { const r = await pass(); ds.push(r.d); fq.push({ combo: r.q.combo, form: r.q.form, cells: r.q.cells, ask: await page.locator('#lq-ask').count(), hell: await page.locator('main.kk.hell, .lq-tag, .lq-flames').count(), cls: await page.evaluate(() => document.querySelector('main.kk').className), next: await kk() }); }
+  const inList = (q) => (q.form === 'kata' ? KK_KATA_WORDS.includes(q.cells) && [...q.cells].length === q.pads.length : KK_KANJI_WORDS.some((x) => x.c === q.cells) && q.pads.length === 1);
+  const fev = fq.filter((x) => x.combo >= 5);
+  check('②k フィーバーは ばいりつ だけ：素点 20、5れんぞくで ×2（40コイン）、10れんぞくで ×3（60コイン）。けいさんと おなじ ばいりつ', ds.join() === '20,20,20,40,40,40,40,40,60', ds.join());
+  check('②k フィーバー中も もんだいは かわらない（2しゅるいの まま・おなじ ことばの リスト・マスの 数も おなじ・スーパーの しるしや ほのおは 出ない）。スーパーフィーバーの さそい（はいる／はいらない）は 出ない', fev.length >= 5 && fq.every((x) => x.ask === 0 && x.hell === 0 && inList(x.next)) && fev.some((x) => /fv/.test(x.cls)), JSON.stringify(fq.map((x) => [x.combo, x.next.form, x.next.cells, x.ask, x.hell])));
   // 初クリア（合格 10もん）：せいちょうポイント ＋3（1回 だけ）
-  await page.evaluate((k) => { const v = JSON.parse(localStorage.getItem(k)); v.learn.kaki.ok = 9; localStorage.setItem(k, JSON.stringify(v)); }, KEY);
+  await page.evaluate((k) => { const v = JSON.parse(localStorage.getItem(k)); v.learn.kaki = { ok: 9, clear: 0 }; localStorage.setItem(k, JSON.stringify(v)); }, KEY);
   await page.click('[data-menu]'); await page.reload(); await page.locator('.oripa-doors').waitFor(); await go('learn'); await page.click('[data-kaki]'); await page.locator('main.kk').waitFor();
   const g0 = (await state()).gp, c10 = await pass(), c11 = await pass();
-  check('②k れんぞく・フィーバー：2〜4れんぞくは 10コイン、5れんぞくで 2ばい（20コイン）。初クリア（合格 10もん）で せいちょうポイント ＋3（1回 だけ）', ds.join() === '10,10,10,20' && c10.st.gp === g0 + 3 && c10.st.learn.kaki.clear === 1 && c11.st.gp === g0 + 3, JSON.stringify({ ds, gp: [g0, c10.st.gp, c11.st.gp] }));
+  check('②k 初クリア（合格 10もん）で せいちょうポイント ＋3（1回 だけ）', c10.st.gp === g0 + 3 && c10.st.learn.kaki.clear === 1 && c11.st.gp === g0 + 3, JSON.stringify({ ds, gp: [g0, c10.st.gp, c11.st.gp] }));
   // 「ひょう」：カタカナの もんだいは 五十音（ひらがな・カタカナ）、かんじの もんだいは 1年の かんじ 80字
   const hy = {};
   for (let i = 0; i < 40 && Object.keys(hy).length < 2; i++) {
