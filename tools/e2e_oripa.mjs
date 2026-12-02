@@ -145,7 +145,7 @@ check('① セーブ：この アプリ だけの キー。がくしゅうの �
 // ---- ①b パック（おためし）：がくしゅうモードで ほんものの パックを 買う ----
 await go('trial'); await page.locator('.pop-trial').waitFor(); await shot('01b_trial'); await grab('パック（おためし）');
 const trialPool = /もって いる \d+ \/ (\d+)しゅるい/.exec(await text('.pop-trial'))?.[1];
-check('①b まとめ開封の ボタン（×5・×10）が ある。コインが たりない（200）ので どちらも おせない', (await page.locator('.pop-trial [data-buyn=trial]').evaluateAll((xs) => xs.map((x) => `${x.dataset.n}${x.disabled ? '×' : ''}`).join())) === '5×,10×');
+check('①b まとめ開封の ボタン（×5・×10・×20・×30・×40・×50。第33弾）が ある。コインが たりない（200）ので どれも おせない', (await page.locator('.pop-trial [data-buyn=trial]').evaluateAll((xs) => xs.map((x) => `${x.dataset.n}${x.disabled ? '×' : ''}`).join())) === '5×,10×,20×,30×,40×,50×');
 check('①b パック（おためし）：出るのは「おためしパック」1しゅるい だけ（ほかの パックの 行・ロックの 行・ほかの パックの ちゅうい書きは ない）。中身は みならい・第1弾・第2弾 あわせて 252しゅるい。1つ 100コイン。みためは ポップ', (await page.locator('[data-buy]').evaluateAll((xs) => xs.map((x) => x.dataset.buy).join())) === 'trial' && await page.locator('.pop-trial .pop-pack').count() === 1 && /おためしパック/.test(await text('.pop-trial .pop-pack')) && !/ほかの パック|ロック|せいちょう|第1弾|みならい/.test(await text('.pop-trial')) && await page.locator('.pop-trial .zk-note').count() === 0 && trialPool === '252' && /100コイン/.test(await text('.pop-trial')) && (await page.evaluate(() => document.documentElement.dataset.theme)) === 'pop', `${trialPool}・${(await text('.pop-trial')).slice(0, 120)}`);
 await page.click('[data-buy=trial]'); const trialT = await text('#sheet .sheet-body'); await sheetClick('あける');
 // おためしの あけかた：ふつうより はで（lavish）。レジェンドは くらく なって ため → 光の すじ・「レジェンド ゲット！！」・かみふぶき・ゆれ（4px・0.3びょう）
@@ -874,7 +874,54 @@ await page.click('[data-quit]'); await sheetClick('やめる');
   check('レジェンドが 1まいも 出ない まとめ開封では えんしゅつ なしで すぐ グリッドの 結果', sh5.r.legends === 0 && sh5.shows.length === 0 && sh5.r.packs === 5, `${sh5.r.legends} ${sh5.shows.length}`);
   await page.click('.bulk-res [data-back]'); await page.waitForTimeout(200);
   const dis = await page.locator('[data-buyn=p1]').evaluateAll((xs) => xs.map((x) => `${x.dataset.n}${x.disabled ? '×' : ''}`).join());
-  check('コインが たりない ときは まとめ開封の ボタンが おせない（のこり 900コイン：×5 は おせる・×10 は おせない。買える ぶん だけ あける ことは しない）', (await state()).pts === 900 && dis === '5,10×', dis);
+  check('コインが たりない ときは まとめ開封の ボタンが おせない（のこり 900コイン：×5 は おせる・×10〜×50 は おせない。買える ぶん だけ あける ことは しない）', (await state()).pts === 900 && dis === '5,10×,20×,30×,40×,50×', dis);
+  // ---- 第33弾：×20・×50（大きな まとめ開封）----
+  const setPts = async (n) => { const sv3 = await state(); sv3.pts = n; await page.evaluate(([k, v]) => localStorage.setItem(k, v), [KEY, JSON.stringify(sv3)]); await page.reload(); await page.locator('.pb-steps').waitFor(); };
+  await setPts(3500); await go('shop'); await page.waitForTimeout(150);
+  const dis35 = await page.locator('[data-buyn=p1]').evaluateAll((xs) => xs.map((x) => `${x.dataset.n}${x.disabled ? '×' : ''}`).join());
+  check('第33弾：のこり 3500コイン → ×5〜×30 は おせる・×40・×50 は おせない（代金 ＝ 100コイン × こ数）', dis35 === '5,10,20,30,40×,50×' && (await page.locator('[data-buyn=p1][data-n="30"]').innerText()).includes('3000'), dis35);
+  const resInfo = () => page.evaluate(() => {
+    const rows = [...document.querySelectorAll('.bulk-row')].map((r) => ({ id: r.dataset.card, n: +r.dataset.n, isNew: !!r.querySelector('.new') }));
+    const rar = Object.fromEntries([...document.querySelectorAll('#bulk-rar li')].map((li) => [li.dataset.rar, +li.querySelector('b').textContent]));
+    const sum = document.getElementById('bulk-sum').innerText.replace(/\s+/g, '');
+    return { big: document.querySelector('.bulk-res').classList.contains('big'), packs: +document.querySelector('.bulk-res').dataset.packs, rows, rar, sum, cards: document.querySelectorAll('.bulk-card').length, legChips: [...document.querySelectorAll('.bulk-leg-chip')].map((b) => b.dataset.card), dom: document.querySelectorAll('#app *').length };
+  });
+  // まだ そろって いない パック（みならいは ここまでで ほぼ そろって いて とちゅうで コンプリートに なる）
+  const p20 = await page.evaluate(() => [...document.querySelectorAll('[data-buyn][data-n="20"]:not([disabled])')].map((b) => b.dataset.buyn).find((id) => id !== 'p1' && id !== 'trial'));
+  const sh20 = await bulk(`[data-buyn=${p20}][data-n="20"]`, 20, 'shop20');
+  const r20 = await resInfo(), tot20 = r20.rows.reduce((t, x) => t + x.n, 0);
+  check('第33弾 パック（TCG）×20：20パック・2000コイン・クールダウンは 1回（packAt 1つ）。結果は カードごとに まとめた ならび（合計・レアリティべつ・あたらしい しゅるい が あう）',
+    sh20.s1.pts === sh20.s0.pts - 2000 && sh20.s1.opened === sh20.s0.opened + 20 && r20.big && r20.packs === 20 && r20.cards === 0 && tot20 === count(sh20.s1) - count(sh20.s0) && Object.values(r20.rar).reduce((t, x) => t + x, 0) === tot20 && new RegExp(`ぜんぶで${tot20}まい`).test(r20.sum) && r20.rows.filter((x) => x.isNew).length === +(/カード(\d+)しゅるい/.exec(r20.sum) || [])[1],
+    JSON.stringify({ p20, pts: [sh20.s0.pts, sh20.s1.pts], tot20, rar: r20.rar, sum: r20.sum }));
+  await page.click('.bulk-res [data-back]'); await page.waitForTimeout(200);
+  // おためし ×50（最大 400まい）：レジェンドの えんしゅつは「まとめて みる」で とばして 結果へ
+  await setPts(6000); await go('trial'); await page.locator('.pop-trial').waitFor();
+  const s50a = await state(), t50 = Date.now();
+  await page.click('[data-buyn=trial][data-n="50"]'); await sheetClick('50こ あける');
+  await page.locator('#bulk-leg').waitFor();
+  const legFirst = { all: await page.locator('#bulk-leg [data-blall]').count(), i: await page.locator('#bulk-leg').getAttribute('data-i') };
+  await shot('33_bulk_leg_trial50'); await page.click('#bulk-leg [data-blall]');
+  await page.locator('.bulk-res').waitFor(); const tRes = Date.now() - t50;
+  const s50 = await state(), r50 = await resInfo(), tot50 = r50.rows.reduce((t, x) => t + x.n, 0);
+  await shot('33_bulk_trial50');
+  const legN = r50.rar.L || 0, legKinds = new Set(r50.rows.filter((x) => BY_ID[x.id]?.rar === 'L').map((x) => x.id));
+  check('第33弾 おためし ×50：50パック・400まい・5000コイン。「まとめて みる」で のこりの レジェンドの えんしゅつを とばして すぐ 結果へ（えんしゅつは 1まいめ だけ）',
+    s50.pts === s50a.pts - 5000 && s50.opened === s50a.opened + 50 && tot50 === 400 && count(s50) === count(s50a) + 400 && legFirst.all === 1 && legFirst.i === '0' && !(await page.locator('#bulk-leg').count()) && r50.big && r50.packs === 50,
+    JSON.stringify({ pts: [s50a.pts, s50.pts], tot50, legFirst, tRes }));
+  check('第33弾 おためし ×50：レジェンド枠は 1パックごと（50パック ぶん かぞえが すすむ・2れんぞく はずれの つぎは かならず → 50パックで 16まい いじょう。はずれの かぞえは 2 まで）',
+    s50.trial.n === s50a.trial.n + 50 && s50.trial.miss <= 2 && legN >= 16 && Object.values(s50.trial.got).reduce((t, x) => t + x, 0) - Object.values(s50a.trial.got).reduce((t, x) => t + x, 0) === 400,
+    JSON.stringify({ n: [s50a.trial.n, s50.trial.n], miss: s50.trial.miss, legN }));
+  check('第33弾 結果一覧（×50）：合計 400まい・レアリティべつの まい数・あたらしい しゅるい・出た レジェンドの いちらん（しゅるいが あう）。カードの 絵は ならべず かるい（DOM 2000 いか）',
+    new RegExp(`ぜんぶで400まい`).test(r50.sum) && Object.values(r50.rar).reduce((t, x) => t + x, 0) === 400 && r50.legChips.length === legKinds.size && r50.legChips.every((id) => legKinds.has(id)) && r50.cards === 0 && r50.dom < 2000,
+    JSON.stringify({ rar: r50.rar, legChips: r50.legChips.length, legKinds: legKinds.size, dom: r50.dom }));
+  await page.locator('.bulk-leg-chip').first().click(); await page.waitForTimeout(250);
+  const legBig = await page.locator('#sheet:not([hidden]) .fcard').count(); await sheetClick('もどる');
+  await page.locator('.bulk-row').first().click(); await page.waitForTimeout(250);
+  const rowBig = await page.locator('#sheet:not([hidden]) .fcard').count(); const rowPlain = await plainOf('#sheet:not([hidden]) .fcard'); await sheetClick('もどる');
+  check('第33弾 結果一覧：レジェンドの いちらんも カードの ならびも タップで 大きく 見られる（がくしゅうモードの 見た目のまま）', legBig === 1 && rowBig === 1 && isPlainOk(rowPlain), JSON.stringify({ legBig, rowBig }));
+  { const { tapOverlaps } = await import(pathToFileURL(join(ROOT, 'tools/tapcheck.mjs')).href); const tp = await tapOverlaps(page);
+    check('第33弾 結果一覧（×50）：タップの かさなり なし', !tp.pairs.length && !tp.near.length, JSON.stringify(tp.pairs.concat(tp.near).slice(0, 3))); }
+  await page.click('.bulk-res [data-back]'); await page.locator('.pop-trial').waitFor();
 }
 // ---- ⑪ セーブ ----
 const ks = await page.evaluate(() => Object.keys(localStorage));
@@ -1231,6 +1278,12 @@ check('はじめから やりなおす：コイン 200・せいちょうポイ�
   // 8) さいごに あけた 時刻は セーブに のこる（ひらきなおしても まって いる）
   await setAt(Date.now()); await pg.reload(); await pg.locator('.oripa-doors').waitFor(); await toTrial(); const d1 = await btns();
   check('パックの 間：さいごに あけた 時刻は セーブに のこり、ひらきなおしても つづく', d1.every((d) => d) && (await st()).packAt > 0, JSON.stringify(d1));
+  // 9) 第33弾：×50 も 1回の 開封（50パック あいて、時刻は 1つ。おためし・TCG とも あけられない）
+  await setAt(Date.now() - W - 1000); await toTrial(); const e0 = await st(), te = Date.now();
+  await pg.click('[data-buyn=trial][data-n="50"]'); await sheetOk('50こ あける');
+  for (let i = 0; i < 200 && !(await pg.locator('.bulk-res').count()); i++) { if (await pg.locator('[data-blall]').count()) await pg.click('[data-blall]'); await pg.waitForTimeout(60); }
+  const e1 = await st(); await toTrial(); const e2 = { b: await btns(), w: await waitT() }; await toShop(); const e3 = await btns();
+  check('パックの 間（第33弾）：×50 の まとめ開封も 1回。50パック あいて（5000コイン）、その 時刻から 3じかん。おためし・TCG とも あけられない', e1.opened === e0.opened + 50 && e1.pts === e0.pts - 5000 && e1.packAt >= te && e2.b.every((d) => d) && e3.every((d) => d) && /あと/.test(e2.w), JSON.stringify({ opened: [e0.opened, e1.opened], e2 }));
   await pg.close();
 }
 
