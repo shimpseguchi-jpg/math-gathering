@@ -37,7 +37,7 @@ import { numberPick, teacherView } from './oripa-class.js';
 import { fullCan, isFull, setFull, homeTip } from './fullscreen.js';
 import { soundOn, setSound, sfx } from './sfx.js';
 import { nextStep as titleStep, unlockSheet, NEWS_TEXT } from './unlock.js';
-import { sheet, esc, ruby, info, fullCard, toast, COLOR_NAME, cardFace, byColorCost, setPlainCards } from './view.js';
+import { sheet, esc, ruby, info, fullCard, toast, COLOR_NAME, cardFace, byColorCost, setPlainCards, RAR } from './view.js';
 
 // 単体版（パック＆バトル だけの ゲーム）は べつの セーブ（本編の パック＆バトルと まざらない）。セーブの 中にも solo の しるし
 const SOLO = isSolo();
@@ -840,8 +840,9 @@ async function buy(p, back = shop) {
     done: back, // トロフィーは つけない（トロフィーで こうちくの パックけんが ふえて しまう。この モードの ものは この モードの 中だけ）
   });
 }
-// ---- まとめ開封（合体版。×5・×10）：中身の きめかたは 1パックずつと おなじ（openOne を n回）。1まいずつの えんしゅつは せず、ぜんぶを ならべた 結果の 画面 ----
-const BULK = [5, 10];
+// ---- まとめ開封（合体版。×5・×10・×20・×30・×40・×50。第33弾で ×20〜×50 を たした）：中身の きめかたは 1パックずつと おなじ（openOne を n回）。1まいずつの えんしゅつは せず、ぜんぶを ならべた 結果の 画面 ----
+const BULK = [5, 10, 20, 30, 40, 50]; // ×1 は「あける」。コインが たりない かずは おせない
+const BIG_BULK = 20; // この かず いじょうは 結果を「カードごとに まとめた ならび」に（カードの 絵を 400まい ならべない）
 const bulkBtns = (p, done, back) => (ORIPA ? `<span class="bulk-btns">${BULK.map((n) => `<button type="button" class="btn bulk" data-buyn="${p.id}" data-n="${n}" ${done || S.pts < PB.pack * n || packLeft() ? 'disabled' : ''}>×${n}<small>${PB.pack * n}${back === trial ? 'コイン' : 'P'}</small></button>`).join('')}</span>` : '');
 async function buyMany(p, n, back = shop) {
   const cost = PB.pack * n;
@@ -854,8 +855,9 @@ async function buyMany(p, n, back = shop) {
   if (packs.length) S.packAt = Date.now(); // 第21弾：まとめ開封も 1回（ここから 3じかん）
   save();
   // レジェンドが 出た ときだけ、その 1まいずつに 1パック開封の レジェンドの えんしゅつを はさむ（出た じゅん。タップで とばせる）→ さいごに グリッドの 結果
+  // 「まとめて みる」で のこりの えんしゅつを とばして 結果へ（第33弾：×20 いじょうで レジェンドが たくさん 出ても こまらない）
   const legs = packs.flat().filter((d) => d.rar === 'L');
-  for (let i = 0; i < legs.length; i++) await legendShow(legs[i], i, legs.length);
+  for (let i = 0; i < legs.length; i++) if ((await legendShow(legs[i], i, legs.length)) === 'all') break;
   bulkResult(p, packs, before, back);
 }
 // まとめ開封の レジェンド（2026-11-30 改）：1まいずつ ① えんしゅつ（くらく なる →「…！？」→ 白い 光 →「レジェンド ゲット！！」）→ ② その カードを 大きく 見る（ボタンで すすむ）
@@ -865,15 +867,19 @@ function legendShow(d, i, n) {
     const ov = document.createElement('div');
     ov.id = 'bulk-leg'; ov.className = 'bulk-leg'; ov.dataset.card = d.id; ov.dataset.i = i; ov.dataset.phase = 'q'; ov.setAttribute('role', 'status');
     const count = n > 1 ? `<p class="bl-count">レジェンド ${i + 1} / ${n}</p>` : '';
-    ov.innerHTML = `<div class="gx gx-dark gx-long"><b class="gx-q">…！？</b></div>${count}<p class="lq-up-skip">タップで とばす</p>`;
+    const allBtn = '<button type="button" class="btn bl-all" data-blall="1">まとめて みる<small>のこりの えんしゅつを とばして 結果へ</small></button>';
+    ov.innerHTML = `<div class="gx gx-dark gx-long"><b class="gx-q">…！？</b></div>${count}<p class="lq-up-skip">タップで とばす</p>${allBtn}`;
     document.body.appendChild(ov);
     let t2 = 0;
+    // 「まとめて みる」（どの ばめんでも）：のこりの レジェンドの えんしゅつを ぜんぶ とばして 結果へ
+    const all = (e) => { const b = e.target.closest?.('[data-blall]'); if (!b) return false; e.stopPropagation(); clearTimeout(t1); clearTimeout(t2); ov.remove(); res('all'); return true; };
+    ov.addEventListener('click', (e) => { all(e); }, true);
     const view = () => { // ② カードを 大きく 見る
       clearTimeout(t1); clearTimeout(t2);
       if (ov.dataset.phase === 'view') return;
       ov.dataset.phase = 'view'; ov.onclick = null;
       ov.innerHTML = `<div class="gx gx-dark bl-bg"></div><div class="bl-view"><p class="bl-title">レジェンド！${n > 1 ? `<small>${i + 1} / ${n}</small>` : ''}</p><div class="bl-card2 big-card legend">${fullCard(d)}</div>
-        <button type="button" class="btn primary bl-next" data-blnext="1">${i + 1 < n ? 'つぎへ' : 'けっかへ'}</button></div>`;
+        <button type="button" class="btn primary bl-next" data-blnext="1">${i + 1 < n ? 'つぎへ' : 'けっかへ'}</button>${i + 1 < n ? allBtn : ''}</div>`;
       ov.querySelector('[data-blnext]').onclick = (e) => { e.stopPropagation(); ov.remove(); res(); };
     };
     const t1 = setTimeout(() => { // 白い 光 →「レジェンド ゲット！！」
@@ -888,24 +894,45 @@ function legendShow(d, i, n) {
     ov.onclick = view; // えんしゅつは タップで とばす（カードの 画面へ）
   });
 }
-// まとめ開封の 結果：ぜんぶの カードを グリッドで。レジェンドは にじいろに 光る。はじめて 手に 入れた しゅるいに NEW。上に あわせた かず
+// まとめ開封の 結果：上に あわせた かず（ぜんぶで 何まい・レアリティべつ・あたらしい しゅるい・出た レジェンドの いちらん）
+//  ×10 までは ぜんぶの カードを パックごとの グリッドで（レジェンドは にじいろに 光る。はじめて 手に 入れた しゅるいに NEW）
+//  ×20 いじょう（第33弾。さいだい 400まい）：カードごとに まとめた かるい ならび（なまえ・色・×まい数・NEW。カードの 絵は ならべない）。タップで 大きく 見る
+const BULK_RAR = ['L', 'R', 'U', 'C', 'B'];
 function bulkResult(p, packs, before, back) {
   if (back === trial) lookPop(); else look();
-  const seen = new Set(Object.keys(before).filter((id) => before[id] > 0)), fresh = new Set();
-  let legends = 0, total = 0;
-  const rows = packs.map((cs, k) => `<li class="bulk-pack"><b class="bulk-no">${k + 1}</b><div class="bulk-grid">${cs.map((d, i) => {
-    total++; if (d.rar === 'L') legends++;
-    const isNew = !seen.has(d.id); if (isNew) { seen.add(d.id); fresh.add(d.id); }
-    return `<button type="button" class="bulk-card ${d.rar === 'L' ? 'legend' : ''}" data-card="${esc(d.id)}"${cs.sp === i ? ' data-sp="1"' : ''}>${cardFace(d)}${isNew ? '<span class="new">NEW</span>' : ''}</button>`;
-  }).join('')}</div></li>`).join('');
+  const seen = new Set(Object.keys(before).filter((id) => before[id] > 0)), fresh = new Set(), byRar = {}, byId = new Map();
+  let total = 0;
+  for (const cs of packs) for (const d of cs) {
+    total++; byRar[d.rar] = (byRar[d.rar] || 0) + 1;
+    const g = byId.get(d.id) || { d, n: 0, isNew: false }; g.n++; byId.set(d.id, g);
+    if (!seen.has(d.id)) { seen.add(d.id); fresh.add(d.id); g.isNew = true; }
+  }
+  const legends = byRar.L || 0, big = packs.length >= BIG_BULK;
+  const legList = [...byId.values()].filter((g) => g.d.rar === 'L');
+  const rarHTML = BULK_RAR.filter((r) => byRar[r]).map((r) => `<li class="br-${r}" data-rar="${r}"><span>${RAR[r]}</span><b>${byRar[r]}</b></li>`).join('');
+  const legHTML = legList.length ? `<div class="bulk-legs" id="bulk-legs"><p>出た レジェンド（${legends}まい・${legList.length}しゅるい）</p><ul>${legList.map((g) => `<li><button type="button" class="bulk-leg-chip" data-card="${esc(g.d.id)}">${ruby(g.d.name)}${g.n > 1 ? `<small>×${g.n}</small>` : ''}${g.isNew ? '<i class="new">NEW</i>' : ''}</button></li>`).join('')}</ul></div>` : '';
+  let body;
+  if (!big) {
+    const shownNew = new Set(Object.keys(before).filter((id) => before[id] > 0));
+    body = `<ol class="bulk-list">${packs.map((cs, k) => `<li class="bulk-pack"><b class="bulk-no">${k + 1}</b><div class="bulk-grid">${cs.map((d, i) => {
+      const isNew = !shownNew.has(d.id); if (isNew) shownNew.add(d.id);
+      return `<button type="button" class="bulk-card ${d.rar === 'L' ? 'legend' : ''}" data-card="${esc(d.id)}"${cs.sp === i ? ' data-sp="1"' : ''}>${cardFace(d)}${isNew ? '<span class="new">NEW</span>' : ''}</button>`;
+    }).join('')}</div></li>`).join('')}</ol>`;
+  } else {
+    const rows = [...byId.values()].sort((a, b) => BULK_RAR.indexOf(a.d.rar) - BULK_RAR.indexOf(b.d.rar) || b.n - a.n || (a.d.id < b.d.id ? -1 : 1));
+    const col = (d) => [...(d.color || '')].filter((x) => 'WUKGR'.includes(x))[0] || 'C';
+    body = `<p class="bulk-note">カードごとに まとめて います（タップで 大きく 見る）</p><ul class="bulk-sumlist" id="bulk-sumlist">${rows.map((g) => `<li><button type="button" class="bulk-row r-${g.d.rar} c-${col(g.d)}" data-card="${esc(g.d.id)}" data-n="${g.n}"><i class="dot"></i><span>${ruby(g.d.name)}</span>${g.isNew ? '<i class="new">NEW</i>' : ''}<b>×${g.n}</b></button></li>`).join('')}</ul>`;
+  }
   // c()（P → コイン）は 上の ぶん だけ（カードの 文の「ポイント」を かえない ため）
-  app().innerHTML = `<main class="zukan construct pb bulk-res ${back === trial ? 'pop' : ''}">
+  app().innerHTML = `<main class="zukan construct pb bulk-res ${big ? 'big' : ''} ${back === trial ? 'pop' : ''}" data-packs="${packs.length}">
     ${navTop(back === trial ? 'パック（おためし）へ' : 'パック（TCG）へ')}
     ${c(`<p class="eyebrow">${NAME}</p>
     <h2>${ruby(p.name)} × ${packs.length}</h2>
     <p class="bulk-sum" id="bulk-sum">ぜんぶで <b>${total}</b>まい の うち レジェンド <b class="lg">${legends}</b>まい・あたらしい カード <b>${fresh.size}</b>しゅるい</p>
     <p class="zk-total">のこり <b>${S.pts}</b>P</p>`)}
-    <ol class="bulk-list">${rows}</ol>
+    <ul class="bulk-rar" id="bulk-rar" aria-label="レアリティべつ の まい数">${rarHTML}</ul>
+    ${legHTML}
+    ${body}
   </main>`;
   app().onclick = async (e) => {
     const b = e.target.closest('button'); if (!b) return;
