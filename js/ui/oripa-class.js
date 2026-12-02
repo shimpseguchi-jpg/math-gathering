@@ -3,7 +3,7 @@
 //   セーブ（motg-sansu-oripa:no）に 入り サーバーに のこる。ホームの「ばんごうを かえる」で なおせる。かさなりの チェックは しない（目じるし）
 // ・先生画面：先生（mtgConfig の admin）だけ。ぜんいんの がくしゅうの すすみを 出席番号の じゅんに ならべた 一覧（よむ だけ）
 import { periodSums } from '../data/totals.js'; // 第30弾
-import { classNo, setClassNo, classList } from './oripa-gas.js';
+import { classNo, setClassNo, classList, gameUpdate, STATE } from './oripa-gas.js';
 import { sheet, esc } from './view.js';
 
 const MAX_NO = 40;
@@ -52,10 +52,25 @@ export async function teacherView(app, back) {
       <tbody>${body || `<tr><td colspan="${UNITS.length + 9}" class="tv-none">まだ だれも いません</td></tr>`}</tbody>
     </table></div>
     <div class="row-btns"><button type="button" class="btn" data-reload="1">さいしんに する</button></div>
+    ${STATE.admin ? `<section class="tv-upd" aria-label="ゲームを 最新に する"><h3>ゲームを 最新に する</h3>
+      <p class="zk-note">GitHub から あたらしい さんすうオリパを とって きます（1分ほど）。子どもの セーブは かわりません。先生の アカウント だけ（サーバーでも しらべます）。</p>
+      <button type="button" class="btn primary" data-update="1">ゲームを 最新に する</button><p class="tv-upd-msg" id="tv-upd-msg" role="status"></p></section>` : ''}
   </main>`;
   app().onclick = (e) => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.back) return back();
     if (b.dataset.reload) return teacherView(app, back);
+    if (b.dataset.update) return update(b);
   };
+}
+// 第32弾：先生画面の「ゲームを 最新に する」。じっこう中・できた・できなかった を 出す。できたら ひらきなおしを たのむ（GAS の 画面は 中から よみこみなおせない ため）
+async function update(b) {
+  const msg = document.getElementById('tv-upd-msg'), say = (t, k) => { if (msg) { msg.textContent = t; msg.dataset.st = k; } };
+  b.disabled = true; say('最新に して います…（1分ほど まってね。この 画面を とじないで）', 'run');
+  try {
+    const r = await gameUpdate();
+    say(`最新に しました（${r?.sha ? `${String(r.sha).slice(0, 7)}・` : ''}${when(r?.at || Date.now())}）。この 画面を とじて、もう一度 ひらくと 新しい ゲームに なります（子どもも ひらきなおすと 新しく なります）。`, 'ok');
+  } catch (e) {
+    say(`最新に できませんでした（${e?.message || e}）`, 'ng'); b.disabled = false;
+  }
 }

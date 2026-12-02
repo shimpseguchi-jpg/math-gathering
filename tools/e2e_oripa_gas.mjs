@@ -11,7 +11,7 @@ import { makeGas } from './gasmock.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const out = process.env.OUT || (await import('os')).tmpdir();
-const { G, setUser, book } = makeGas('');
+const { G, setUser, book, props } = makeGas('');
 let down = false;
 // google.script.run の かわり：学校アカウントは window.__gasUser（テストが 端末ごとに きめる）
 const SHIM = `<script>
@@ -34,6 +34,7 @@ const server = http.createServer(async (req, res) => {
     const q = JSON.parse(await body(req) || '{}');
     if (down) { res.writeHead(503); return res.end(); }
     rpc.push(q.fn);
+    if (q.fn === 'mtgAdminUpdate') await new Promise((r) => setTimeout(r, 1500)); // 第32弾：ほんものは 1分ほど かかる（じっこう中の 表示を 見る ため すこし まつ）
     try {
       if (typeof G[q.fn] !== 'function' || !/^mtg[A-Z]/.test(q.fn)) throw new Error(`Script function not found: ${q.fn}`);
       setUser(String(q.user || ''));
@@ -153,9 +154,27 @@ check('第30弾 先生画面：「コイン きょう・こんしゅう・こん
 check('第28弾 先生画面：ひきざんの つぎに「3つ いじょう」の 列（いまの だん・せいかい数・初クリア）', /^ばんごう,たしざん,ひきざん,3ついじょう,まぜまぜ,/.test(thd) && /7だん 12もん/.test(taro?.[3] || '') && /クリア/.test(taro?.[3] || ''), JSON.stringify({ thd, chain: taro?.[3] }));
 check('⑪ 先生の アカウント：出席番号は きかない・ホームに「先生用」の 入口', T.picked === null && tHome.teacher === 1, JSON.stringify({ picked: T.picked, tHome }));
 check('⑪ 先生画面：出席番号を 登録すると 一覧に 出る（出席番号の じゅん・単元ごとの だんと せいかい数・かきかえ・コイン）。よむ だけ', !!taro && !!hana && tv.indexOf(hana) < tv.indexOf(taro) && /1だん 1もん/.test(taro[1]) && /4/.test(taro[7]) && taro[8] === String(ptsA) && (await T.page.locator('#tv-table input, #tv-table button').count()) === 0, JSON.stringify(tv));
+// 第32弾：先生画面の「ゲームを 最新に する」（先生だけ）
+const up0 = props.ORIPA_META ?? null;
+const upBtn = await T.page.locator('.tv [data-update]').count();
+await T.page.click('.tv [data-update]');
+const upRun = { dis: await T.page.locator('.tv [data-update]').isDisabled(), t: await T.page.locator('#tv-upd-msg').innerText() };
+await T.page.waitForFunction(() => ['ok', 'ng'].includes(document.getElementById('tv-upd-msg')?.dataset.st), null, { timeout: 120000 });
+const upEnd = { st: await T.page.locator('#tv-upd-msg').getAttribute('data-st'), t: await T.page.locator('#tv-upd-msg').innerText() };
+const meta = props.ORIPA_META ? JSON.parse(props.ORIPA_META) : null;
+await T.page.screenshot({ path: `${out}/oripa_gas_4_update.png` });
+check('第32弾 先生画面：「ゲームを 最新に する」が ある → おすと「最新に して います」（ボタンは おせない）→ GitHub の oripa.html を とりこんで「最新に しました…ひらくと 新しい ゲーム」',
+  upBtn === 1 && upRun.dis && /最新に して います/.test(upRun.t) && upEnd.st === 'ok' && /最新に しました/.test(upEnd.t) && /もう一度 ひらく/.test(upEnd.t) && !up0 && meta?.built > 0 && meta.size > 2000000 && rpc.includes('mtgAdminUpdate'),
+  JSON.stringify({ upBtn, upRun, upEnd, meta: meta && { built: meta.built, size: meta.size } }));
+await tapLook(T.page, '先生画面（最新に した あと）');
 await T.page.click('.tv [data-back]'); await T.page.locator('.oripa-doors').waitFor();
 check('タップの かさなり（GAS 版）：しゅっせき ばんごう・ホーム（ばんごうを かえる・先生用）・先生画面で、タップできる ものどうしが かさならず 4px いじょう はなれて いる', tapBad.length === 0, tapBad.slice(0, 6).join(' ｜ '));
 check('第23弾「もどる」の おき場所（GAS 版）：しゅっせき ばんごうの えらびなおし・先生画面も「◀ いく さき」が 左上に 1つ だけ', navBad.length === 0, navBad.join(' ｜ '));
+// 第32弾：先生で ない 子には 先生用・最新に する ボタンは ない。直接 よんでも 書きかえない
+{ const meta1 = props.ORIPA_META;
+  const kid = { teacher: await B.page.locator('[data-teacher]').count(), upd: await B.page.locator('[data-update]').count() };
+  const direct = await B.page.evaluate(() => new Promise((ok) => google.script.run.withSuccessHandler(() => ok('ok')).withFailureHandler((e) => ok(`ng:${e.message}`)).mtgAdminUpdate()));
+  check('第32弾：先生で ない 子には「先生用」も「ゲームを 最新に する」も 出ない。直接 mtgAdminUpdate を よんでも エラーで、何も 書きかえない', kid.teacher === 0 && kid.upd === 0 && /^ng:.*先生だけ/.test(direct) && props.ORIPA_META === meta1, JSON.stringify({ kid, direct })); }
 // ⑫ パックを あける 間（第21弾）：さいごに あけた 時刻は セーブ（サーバー）に のこる → べつの 端末でも まつ
 const J1 = await device('jiro@school.ed.jp', { 'motg-sansu-oripa-v1': JSON.stringify({ v: 8, oripa: 1, open: 1, pts: 500, gp: 0, cards: {}, decks: [], beat: {}, learn: { units: {} } }) }, 21);
 await closeNote(J1.page);
@@ -168,7 +187,7 @@ await J2.page.click('.oripa-doors [data-go=trial]'); await J2.page.locator('.pop
 const j2 = { dis: await J2.page.locator('[data-buy=trial]').isDisabled(), w: (await J2.page.locator('#pack-wait').count()) ? (await J2.page.locator('#pack-wait').innerText()).replace(/\s+/g, ' ') : '' };
 check('⑫ パックを あけた 時刻は サーバーに のこり、おなじ アカウントの べつの 端末でも 3じかん まつ（あける ボタンが おせない・のこりが 出る）', sentAt && j2.dis && /あと/.test(j2.w), JSON.stringify({ sentAt, j2 }));
 // ⑨ あそびかたは かわらない：GAS の 上でも サーバーの きのう（リアルタイムたいせん など）は 出さない
-check('⑨ GAS の 上でも あそびかたは ファイル版と おなじ（サーバーは セーブ・先生か どうか・先生画面 だけ。リアルタイムたいせん など ほかの サーバーの よびだしは しない）', rpc.every((f) => /^mtgOripa(Load|Save|Import|Class)$|^mtgConfig$/.test(f)), [...new Set(rpc)].join(','));
+check('⑨ GAS の 上でも あそびかたは ファイル版と おなじ（サーバーは セーブ・先生か どうか・先生画面 だけ。リアルタイムたいせん など ほかの サーバーの よびだしは しない）', rpc.every((f) => /^mtgOripa(Load|Save|Import|Class)$|^mtgConfig$|^mtgAdminUpdate$/.test(f)), [...new Set(rpc)].join(','));
 check('エラーが 出ない', errors.length === 0, errors.slice(0, 3).join(' ｜ '));
 await browser.close(); server.close();
 console.log(fails.length ? `FAILED: ${fails.length}\n${fails.join('\n')}` : 'ALL OK');

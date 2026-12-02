@@ -260,7 +260,14 @@ const OG = (u, o = {}) => makeGas0(u, o); // gas/Code.gs
   throws(() => O.mtgOripaSave('こわれた'), 'オリパ：こわれた セーブは うけとらない');
   m.setUser(''); throws(() => O.mtgOripaLoad(), 'オリパ：ログイン していないと つかえない');
   // さんすうオリパを 最新に する：oripa.html だけ とる
-  m.setUser('taro@school.ed.jp'); throws(() => O.mtgAdminUpdate(), '子どもは 最新に できない');
+  // 第32弾：ゲームの 中の「ゲームを 最新に する」ボタンが よぶ mtgAdminUpdate は、サーバーでも 先生か どうかを しらべる（先生で ない ときは 何も 書きかえない）
+  const snap = () => JSON.stringify({ meta: m.props.ORIPA_META ?? null, game: m.book.sheets['ゲーム本体']?.sh.cells ?? null, raw: m.fetched.filter((u) => u.includes('raw.githubusercontent.com')).length });
+  const s0 = snap();
+  for (const u of ['taro@school.ed.jp', '', 'nise@other.example.com']) { m.setUser(u); throws(() => O.mtgAdminUpdate(), `第32弾：先生で ない アカウント（${u || 'ログイン なし'}）が 直接 よんでも 最新に できない`); }
+  ok(snap() === s0, '第32弾：先生で ない ときは GitHub から とらず・シートも スクリプト プロパティも 書きかえない');
+  { m.setUser(OWNER); O.mtgOripaClass(); m.book.sheets['かんりしゃ'].sh.cells[1] = ['kyoto@school.ed.jp', '3組'];
+    const t = OG('kyoto@school.ed.jp', { share: m }); const r = t.G.mtgAdminUpdate();
+    ok(r && r.from === 'github' && !!m.props.ORIPA_META, '第32弾：「かんりしゃ」シートに 書いた 先生は 最新に できる'); delete m.props.ORIPA_META; m.book.sheets['かんりしゃ'].sh.cells[1] = ['', '']; }
   m.setUser(OWNER);
   const bumpO = (n, t) => (n === 'oripa.html' ? t.replace(/<!--oripa-built:(\d+)/, (_, b) => `<!--oripa-built:${+b + 1000}`) : t);
   m.setWeb(bumpO);
