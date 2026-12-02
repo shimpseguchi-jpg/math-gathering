@@ -8,7 +8,7 @@ import { oripaSync, syncNote } from './oripa-gas.js';
   await oripaSync(); // GAS で ない ときは すぐ おわる
   const [{ pbMenu }, L, K, { sheet }] = await Promise.all([import('./packbattle.js'), import('./learn.js'), import('./kakikae.js'), import('./view.js')]);
   // どうさかくにん用：URL に #dbg を つけた とき だけ、いまの もんだいを そとから 見られる（tools/e2e_oripa.mjs が つかう）
-  if (/dbg/.test(location.hash)) window.__oripaTest = { peek: L.learnPeek, poke: L.learnPoke, ups: L.learnUps, kaki: K.kakiPeek, kakiWrite: K.kakiWrite, kakiModel: K.kakiModel, kakiPads: K.kakiPads };
+  if (/dbg/.test(location.hash)) window.__oripaTest = { peek: L.learnPeek, poke: L.learnPoke, ups: L.learnUps, kaki: K.kakiPeek, kakiWrite: K.kakiWrite, kakiModel: K.kakiModel, kakiPads: K.kakiPads, memo: L.memoPeek };
   // GAS 版で サーバーに のこせて いて、まだ 出席番号が ない：がくしゅうを はじめる まえに 1回 だけ えらぶ（第19弾）
   const G = await import('./oripa-gas.js');
   if (G.gasOn() && !G.classNo() && !G.STATE.admin) { // 先生の アカウントには きかない

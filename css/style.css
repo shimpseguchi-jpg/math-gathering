@@ -2646,3 +2646,40 @@ main.qrb h2 small { font-size: 0.6em; margin-left: 6px; }
 .bp-empty { margin-top: 4px !important; font-weight: 700; font-size: 14px; }
 /* 第28弾：5つの かずの 式（3つ いじょうの けいさん T8）は もう すこし 小さく */
 .lq-eq.t3.t5 { font-size: clamp(20px, 6.6vw, 46px); } :root.oripa .lq-eq.t3.t5 { font-size: 48px; }
+
+/* ==== 第29弾：けいさんの メモ欄（js/ui/memo.js）==== */
+/* 「メモ」は 数字の ボタンの すぐ 上。メモ欄は 式の 下（スマホ たて：式・メモ・数字の じゅん／iPad よこ：左に 式と メモ・右に 数字） */
+.lq-memo-b { display: block; width: 100%; min-height: 44px; margin: 0 0 10px; font-size: 16px; }
+.lq-memo-b.on { background: #e9e1ff; color: #4b3fb0; }
+.lq-memo { margin-top: 10px; display: flex; flex-direction: column; gap: 6px; padding: 8px; background: #fff; border: 3px dashed #a9b8ff; border-radius: 18px; box-sizing: border-box; }
+.lq-memo-h { display: flex; align-items: center; gap: 8px; color: #4b3fb0; }
+.lq-memo-h b { font-size: 18px; } .lq-memo-h small { flex: 1; min-width: 0; font-size: 12px; color: #7d7596; }
+.lq-memo-h .btn { width: auto; min-height: 40px; padding: 4px 12px; font-size: 14px; flex: none; }
+.lq-memo-c { display: block; width: 100%; height: clamp(230px, 38vh, 380px); touch-action: none; border-radius: 12px; cursor: crosshair;
+  background-color: #fffef8; background-image: linear-gradient(#e6ecff 1px, transparent 1px), linear-gradient(90deg, #e6ecff 1px, transparent 1px); background-size: 28px 28px; }
+main.lq.memo-on .lq-board { min-height: 0; padding-bottom: 10px; }
+@media (max-width: 899px), (orientation: portrait) {
+  main.lq.memo-on .lq-side .lq-pad { gap: 6px; } main.lq.memo-on .lq-side .lq-key { min-height: 50px; }
+}
+@media (orientation: landscape) and (min-width: 900px) {
+  :root.oripa main.pb.lq.memo-on { grid-template-rows: auto auto auto minmax(0, 1fr); }
+  :root.oripa .lq.memo-on > .lq-side { grid-row: 3 / span 2; }
+  :root.oripa .lq.memo-on > .lq-memo { grid-column: 1; grid-row: 4; margin: 0; min-height: 0; }
+  :root.oripa .lq.memo-on .lq-memo-c { flex: 1; height: auto; min-height: 220px; }
+  :root.oripa .lq.memo-on > .lq-board { padding: 32px 16px 10px; gap: 8px; }
+  :root.oripa .lq.memo-on .lq-board .lq-eq { font-size: 58px; } :root.oripa .lq.memo-on .lq-board .lq-eq.t3 { font-size: 48px; }
+  :root.oripa .lq-memo-b { min-height: 52px; font-size: 19px; flex: none; }
+}
+@media (max-width: 899px), (orientation: portrait) {
+  .lq-memo-b { min-height: 40px; margin-bottom: 8px; }
+  .lq-memo-h small { display: none; } /* せまい 画面：せつめいは 出さない（かく ところを ひろく） */
+  main.lq.memo-on .lq-side .lq-key { min-height: 46px; font-size: 24px; }
+}
+@media (max-width: 899px), (orientation: portrait) {
+  main.lq.memo-on .lq-memo-b { display: none; } /* ひらいて いる ときは メモ欄の「とじる」で とじる（ボタンを 2つ ならべない） */
+  .lq-memo-h b + small + .btn { margin-left: auto; }
+  main.lq.memo-on .lq-memo { margin-top: 8px; padding: 6px; } main.lq.memo-on .lq-side { margin-top: 8px; }
+}
+@media (max-width: 899px), (orientation: portrait) {
+  main.lq.memo-on .lq-board { padding-top: 24px; } main.lq.memo-on .lq-board .lq-eq { zoom: 0.72; } /* メモを ひらいて いる ときは 式を すこし 小さく（かく ところを ひろく） */
+}
