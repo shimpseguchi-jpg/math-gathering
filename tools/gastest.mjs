@@ -289,7 +289,7 @@ throws(() => G.mtgAdminUpdate(), '子どもは 最新に できない');
   ok(t.units.add.dan === 4 && t.units.add.ok === 31 && t.units.add.clear === 1 && t.units.sub.dan === 1 && t.units.sub.ok === 3 && t.units.sub.clear === 0 && t.units.word.clear === 1 && t.units.mix.ok === 0 && t.units.mul.dan === 1 && t.kaki.ok === 11 && t.kaki.clear === 1 && t.pts === 410 && t.gp === 9 && t.at > 0,
     `先生画面：セーブから 単元ごとの だん・せいかい数・初クリア、かきかえの 合格数、コイン・GP を ぬきだす ${JSON.stringify(t)}`);
   ok(Object.keys(t).sort().join() === 'at,gp,kaki,no,pts,units' && !JSON.stringify(cl).includes('W10') && !JSON.stringify(cl).includes('decks'), '先生画面：カード・デッキは かえさない（がくしゅうの すすみ だけ）');
-  ok(Object.keys(t.units).join() === 'add,sub,mix,word,mul' && rs[2].units.add.dan === 1 && rs[2].units.add.ok === 0, '先生画面：単元は 5つ（まだ ない 単元は 1だん・0もん）');
+  ok(Object.keys(t.units).join() === 'add,sub,chain,mix,word,mul' && rs[2].units.chain.dan === 1 && rs[2].units.chain.ok === 0 && rs[2].units.add.dan === 1 && rs[2].units.add.ok === 0, '先生画面：単元は 6つ（第28弾の 3つ いじょうの けいさん も。まだ ない 単元は 1だん・0もん）');
   m.setUser('ume@school.ed.jp'); O.mtgOripaSave('{"motg-sansu-oripa-v1":"こわれた"}');
   m.setUser(OWNER); ok(O.mtgOripaClass().rows.length === 3, '先生画面：こわれた セーブは とばす（ほかの 子は 出る）');
   O.mtgAdminSave({ admins: [['tanaka@school.ed.jp', '2組']] }); m.setUser('tanaka@school.ed.jp');

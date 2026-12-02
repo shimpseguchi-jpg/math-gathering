@@ -1,6 +1,6 @@
 // がくしゅう（合体版「さんすうオリパ」）の もんだいづくりの テスト：node tools/learntest.mjs
 // たくさん つくって、きまり（docs/SANSU_ORIPA.md 2章 ＝ けいさんオリパと おなじ）を まもって いるか しらべる
-import { newQ, mult, SF_COMBO, SF_RATE, SF_MULT, UNITS, LEARN_GP, CLEAR_OK, LEARN_COIN, DAN, DAN_MAX, DAN_UP, DAN_DOWN, BLANK_RATE, danGen, evalTerms, carries, borrows, wordGen, WORD_DAN, exprOk, danCoin, qCoin, DAN_GATE, danCap } from '../js/data/learn.js';
+import { newQ, mult, SF_COMBO,  SF_RATE, SF_MULT, UNITS, LEARN_GP, CLEAR_OK, LEARN_COIN, DAN, DAN_MAX, DAN_UP, DAN_DOWN, BLANK_RATE, danGen, evalTerms, carries, borrows, wordGen, WORD_DAN, exprOk, danCoin, qCoin, DAN_GATE, danCap } from '../js/data/learn.js';
 import { PB, PB_TREE, PB_TREE_LEARN, learnUnitOpen, migrateLearnTree, packsFor, ORIPA_NAME, TRIAL_LEGENDS, TRIAL, trialPick, trialPack, TRIAL_FROM, packOpen } from '../js/data/packbattle.js';
 import { BY_ID } from '../js/data/cards.js';
 import { BP, bpState, bpUse, bpDots } from '../js/ui/bp.js';
@@ -154,13 +154,13 @@ for (const u of ['add', 'sub', 'mix', 'mul']) {
 }
 // ---- たんげんと せいちょう ----
 {
-  check('たんげんは 5つ：たしざん・ひきざん・まぜまぜ・ぶんしょうもんだい・かけざん', UNITS.map((u) => u.id).join() === 'add,sub,mix,word,mul');
+  check('たんげんは 6つ：たしざん・ひきざん・3つ いじょうの けいさん（第28弾。ひきざんの すぐ 下）・まぜまぜ・ぶんしょうもんだい・かけざん', UNITS.map((u) => u.id).join() === 'add,sub,chain,mix,word,mul' && UNITS[2].name === '3つ いじょうの けいさん');
   // 第22弾：まぜまぜ・ぶんしょうもんだいは はじめから。かけざんは たんげんごと。たし・ひき・まぜ・ぶんしょうは だんの とちゅうに さかいめ
   check('第22弾：まぜまぜ・ぶんしょうもんだいは はじめから えらべる（せいちょう なし）。かけざんは せいちょうで ひらく（5ポイント）', ['add', 'sub', 'mix', 'word'].every((u) => learnUnitOpen({}, u)) && !learnUnitOpen({}, 'mul') && learnUnitOpen({ mul: 1 }, 'mul') && PB_TREE_LEARN.nodes.find((n) => n.unit === 'mul')?.cost === 5);
   check('第22弾：さかいめ（じどうで すすめる さいごの だん）：たしざん A3・ひきざん S3・まぜまぜ Z4・ぶんしょうもんだい B5。かけざんには ない', DAN_GATE.add === 3 && DAN_GATE.sub === 3 && DAN_GATE.mix === 4 && DAN_GATE.word === 5 && DAN_GATE.mul == null
     && danCap('add', {}) === 3 && danCap('add', { add: 1 }) === 10 && danCap('sub', {}) === 3 && danCap('mix', {}) === 4 && danCap('word', {}) === 5 && danCap('word', { word: 1 }) === 10 && danCap('mul', {}) === 5);
   check('第22弾：がくしゅうの 枝：さかいめを ひらく 4つ（たし 3・ひき 3・まぜ 4・ぶんしょう 4）＋ かけざん（5）。どれからでも とれる。まぜまぜ・ぶんしょうもんだいの たんげんを ひらく ノードは ない',
-    PB_TREE_LEARN.free && PB_TREE_LEARN.nodes.map((n) => `${n.gate}${n.cost}`).join() === 'add3,sub3,mix4,word4,mul5' && !PB_TREE_LEARN.nodes.some((n) => n.unit === 'mix' || n.unit === 'word'));
+    PB_TREE_LEARN.free && PB_TREE_LEARN.nodes.map((n) => `${n.gate}${n.cost}`).join() === 'add3,sub3,chain4,mix4,word4,mul5' && !PB_TREE_LEARN.nodes.some((n) => n.unit === 'mix' || n.unit === 'word'));
   {
     const m0 = migrateLearnTree(0, { add: { dan: 3 } }), m1 = migrateLearnTree(1, {}), m2 = migrateLearnTree(2, { word: { dan: 6 }, mix: { dan: 4 } }), m3 = migrateLearnTree(3, { add: { dan: 7 }, sub: { dan: 4 } });
     check('第22弾 セーブの ひきつぎ：まぜまぜ（3）・ぶんしょうもんだい（5）に つかった ポイントを かえす。かけざんは ひらいた まま。さかいめより 先の だんに いる たんげんは ひらいた ことに',
@@ -231,6 +231,40 @@ for (const u of ['add', 'sub', 'mix', 'mul']) {
   const others = Object.values(BY_ID).filter((d) => !CARD_ART[d.id]), changed = others.filter((d) => { const h = fullCard(d); return /has-img|<img/.test(h) || !/<div class="fc-art">/.test(h); });
   check('イラストの ない カード（のこり ぜんぶ）は 今までどおり 色の マーク', changed.length === 0 && others.length > 100, `${others.length}まい・かわった：${changed.map((d) => d.id).join(' ') || 'なし'}`);
 }
+// ---- 第28弾：3つ いじょうの けいさん（T1〜T10）----
+{
+  const N = 2000, gen = (d, f) => Array.from({ length: N }, () => danGen('chain', d, f));
+  const ev = (g) => { let v = g.terms[0]; const st = []; for (let i = 0; i < g.ops.length; i++) { const x = g.terms[i + 1], o = g.ops[i]; st.push({ v, o, x }); v = o === '+' ? v + x : v - x; } return st; };
+  const crosses = (g) => ev(g).some(({ v, o, x }) => (o === '+' ? carries(v, x) : borrows(v, x)) > 0);
+  const okAll = [];
+  for (let d = 1; d <= 10; d++) {
+    const gs = gen(d);
+    const neg = gs.filter((g) => g.mids.some((m) => m < 0) || g.r < 0).length, fmt = gs.filter((g) => g.terms.length !== g.ops.length + 1 || g.ops.some((o) => o !== '+' && o !== '-')).length;
+    const bl = gs.filter((g) => g.blank >= 0).length / N;
+    okAll.push({ d, neg, fmt, bl: +bl.toFixed(2) });
+  }
+  check('第28弾 T1〜T10：どの だんも とちゅうの こたえ・こたえが 0より 下に ならない（2000もん ずつ）・＋と − だけ', okAll.every((x) => !x.neg && !x.fmt), JSON.stringify(okAll.filter((x) => x.neg || x.fmt)));
+  check('第28弾 T1〜T10：あなうめは どの だんも やく 3わり（0.25〜0.35）', okAll.every((x) => x.bl >= 0.25 && x.bl <= 0.35), JSON.stringify(okAll.map((x) => `T${x.d}:${x.bl}`)));
+  const t = (d) => gen(d, 'plain');
+  const T1 = t(1), T2 = t(2), T3 = t(3), T4 = t(4), T5 = t(5), T6 = t(6), T7 = t(7), T8 = t(8), T9 = t(9), T10 = t(10);
+  const one = (x) => x >= 1 && x <= 9, two = (x) => x >= 10 && x <= 99;
+  check('第28弾 T1：10だい（11〜19）から はじまる 3つの かず・1けた 2つ・どの ステップも くりあがり・くりさがり なし（たす・ひく が まざる）', T1.every((g) => g.terms.length === 3 && g.terms[0] >= 11 && g.terms[0] <= 19 && g.terms.slice(1).every(one) && !crosses(g)) && T1.some((g) => g.ops.includes('-')) && T1.some((g) => g.ops.includes('+')));
+  const bc = (g) => ev(g).filter(({ v, o, x }) => o === '-' && borrows(v, x) > 0).length;
+  check('第28弾 T2：1けた 3つの たしざん（くりあがり あり）か、くりさがりが 1かい だけの ひきざんを ふくむ 形（13−5＋4）', T2.every((g) => g.terms.length === 3 && (g.ops.join() === '+,+' ? g.terms.every(one) && g.r >= 10 : g.ops[0] === '-' && g.terms[0] >= 11 && g.terms[0] <= 18 && bc(g) === 1)) && T2.some((g) => g.ops.join() === '+,+') && T2.some((g) => g.ops[0] === '-'));
+  check('第28弾 T3：1けた 3つ・たす と ひく（ひくが ある）', T3.every((g) => g.terms.length === 3 && g.terms.every(one) && g.ops.includes('-')) && T3.some((g) => g.ops.includes('+')));
+  check('第28弾 T4：1けた 4つの たしざん', T4.every((g) => g.terms.length === 4 && g.terms.every(one) && g.ops.every((o) => o === '+')));
+  check('第28弾 T5：1けた 4つ・たす と ひく が まざる', T5.every((g) => g.terms.length === 4 && g.terms.every(one) && g.ops.includes('+') && g.ops.includes('-')));
+  check('第28弾 T6：なんじゅう 3つ（たす・ひく）か なんじゅう と 1けた（20＋5＋30）。100 まで', T6.every((g) => g.terms.length === 3 && g.mids.every((m) => m <= 100) && (g.terms.every((x) => x % 10 === 0 && x >= 10 && x <= 90) || (g.terms.filter(one).length === 1 && g.terms.filter((x) => x % 10 === 0 && x >= 10).length === 2 && g.ops.every((o) => o === '+')))) && T6.some((g) => g.terms.some(one)) && T6.some((g) => g.terms.every((x) => x % 10 === 0)));
+  check('第28弾 T7：2けた ＋ 1けた ＋ 1けた・くりあがり／くりさがりが ある（とちゅう 10〜99）', T7.every((g) => g.terms.length === 3 && two(g.terms[0]) && one(g.terms[1]) && one(g.terms[2]) && crosses(g) && g.mids.every((m) => m >= 10 && m <= 99)));
+  check('第28弾 T8：1けた 5つ・たす と ひく が まざる', T8.every((g) => g.terms.length === 5 && g.terms.every(one) && g.ops.includes('+') && g.ops.includes('-')));
+  check('第28弾 T9：2けた 2つ と 1けた（とちゅう 1〜99）', T9.every((g) => g.terms.length === 3 && two(g.terms[0]) && two(g.terms[1]) && one(g.terms[2]) && g.mids.every((m) => m >= 1 && m <= 99)));
+  const adv = gen(10).filter((g) => g.blank === 0 && g.terms.length === 3 && g.ops.join() === '+,+' && g.terms.every(two));
+  check('第28弾 T10：100 が でる（100−30−25）・3けたが まざる（120＋30＋4）・まとめ（T2〜T9 の 形）。むずかしい あなうめ（□＋24＋18＝70）も 出る', T10.some((g) => g.terms[0] === 100 && g.ops.join() === '-,-') && T10.some((g) => g.terms.some((x) => x >= 100 && x !== 100)) && T10.some((g) => g.terms.length >= 4) && adv.length > N * 0.08, `むずかしい あなうめ ${adv.length}/${N}`);
+  check('第28弾：段コインは 10＋（だん−1）×5（T1 10・T10 55）・さかいめ T6（T7〜 は せいちょう）・がくしゅうの 枝に 4ポイント', danCoin(1) === 10 && danCoin(10) === 55 && DAN_GATE.chain === 6 && danCap('chain', {}) === 6 && danCap('chain', { chain: 1 }) === 10 && PB_TREE_LEARN.nodes.find((n) => n.gate === 'chain')?.cost === 4 && DAN.chain.length === 10);
+  const sf = (dan, cap) => { const ds = new Set(); for (let i = 0; i < 1500; i++) { const st = { mode: 'chain', dan, cap, hell: true, combo: SF_COMBO + 1, qSeen: 9, okSeen: 9, prev: null }; ds.add(newQ(st).dan); } return [...ds].sort((a, b) => a - b).join(); };
+  check('第28弾：スーパーフィーバーの はんいの そとは ひらいて いない さかいめ（T6）を こえない・ひらいた あとは 2〜3だん 上', sf(5, 6) === '5,6' && sf(6, 6) === '6' && sf(6, 10) === '6,8,9', `${sf(5, 6)}｜${sf(6, 6)}｜${sf(6, 10)}`);
+}
+
 // ---- バトルポイント（第27弾）----
 {
   const H = 30 * 60 * 1000, T = 1e12;

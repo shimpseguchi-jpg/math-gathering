@@ -179,7 +179,7 @@ function danEq() {
   const is = '<span class="lq-is">＝</span>', parts = [];
   Q.terms.forEach((t, i) => { parts.push(i === Q.blank ? ansBox() : `<span class="lq-n">${t}</span>`); if (Q.ops[i]) parts.push(os(Q.ops[i])); });
   const all = [...parts, is, Q.blank < 0 ? ansBox() : `<span class="lq-n">${Q.r}</span>`];
-  const d3 = Math.max(...Q.terms, Q.r) >= 100, cls = Q.terms.length >= 3 ? `t3${d3 ? ' d3' : ''}${Q.terms.length >= 4 ? ' t4' : ''}` : `tq d${d3 ? 3 : 2}`;
+  const d3 = Math.max(...Q.terms, Q.r) >= 100, cls = Q.terms.length >= 3 ? `t3${d3 ? ' d3' : ''}${Q.terms.length >= 4 ? ' t4' : ''}${Q.terms.length >= 5 ? ' t5' : ''}` : `tq d${d3 ? 3 : 2}`;
   if (Q.pm === 'tin') return `<div class="lq-eq ${cls} dq-n" id="lq-eq">${all.map((x, i) => `<span${Q.spin ? ` class="tin3" style="animation-delay:${i * 150}ms"` : ''}>${x}</span>`).join('')}</div>`;
   return `<div class="lq-eq ${cls} dq-n ${Q.spin ? 'hin' : ''}" id="lq-eq">${all.join('')}</div>`;
 }

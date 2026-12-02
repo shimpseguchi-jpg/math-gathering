@@ -2644,3 +2644,5 @@ main.qrb h2 small { font-size: 0.6em; margin-left: 6px; }
 .bp-dots { letter-spacing: 0.12em; color: #f4a300; }
 .bp-line.empty { background: #fff3e0; color: #5a3d00; }
 .bp-empty { margin-top: 4px !important; font-weight: 700; font-size: 14px; }
+/* 第28弾：5つの かずの 式（3つ いじょうの けいさん T8）は もう すこし 小さく */
+.lq-eq.t3.t5 { font-size: clamp(20px, 6.6vw, 46px); } :root.oripa .lq-eq.t3.t5 { font-size: 48px; }
