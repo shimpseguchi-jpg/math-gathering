@@ -476,6 +476,7 @@ export const PB_TREE_LEARN = { id: 'learn', mark: '＋', name: 'がくしゅう'
   nodes: [
     { cost: 3, gate: 'add', text: 'たしざんの 4だんから 上（2けたの くりあがり など）' },
     { cost: 3, gate: 'sub', text: 'ひきざんの 4だんから 上（2けたの くりさがり など）' },
+    { cost: 4, gate: 'chain', text: '3つ いじょうの けいさんの 7だんから 上（2けたの くりあがり・3けた など）' }, // 第28弾
     { cost: 4, gate: 'mix', text: 'まぜまぜの 5だんから 上（2けたの くりあがり・くりさがり など）' },
     { cost: 4, gate: 'word', text: 'ぶんしょうもんだいの 6だんから 上（2けた どうし など）' },
     { cost: 5, gate: 'mul', unit: 'mul', text: 'がくしゅうに「かけざん」' },

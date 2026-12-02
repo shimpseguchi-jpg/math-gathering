@@ -10,6 +10,7 @@ export const pick = (a) => a[rnd(0, a.length - 1)];
 export const UNITS = [
   { id: 'add', name: 'たしざん', sub: 'くりあがり から 3けた まで', mark: '＋' },
   { id: 'sub', name: 'ひきざん', sub: 'くりさがり から 3けた まで', mark: '−' },
+  { id: 'chain', name: '3つ いじょうの けいさん', sub: '3つ・4つ・5つの かずを じゅんに', mark: '＋＋' }, // 第28弾
   { id: 'mix', name: 'まぜまぜ', sub: 'たしざんと ひきざん', mark: '＋−' },
   { id: 'word', name: 'ぶんしょうもんだい', sub: 'ことば → たす？ ひく？ → けいさん', mark: '文' },
   { id: 'mul', name: 'かけざん', sub: 'くく・2けた×1けた', mark: '×' },
@@ -157,14 +158,21 @@ export const DAN = {
     ['ぜんぶ − そのうち', 'ぜんぶで 14こ そのうち 6こ'], ['なんこか ふえた・へった', '9こ → 16こ'], ['1〜5だんの かたち（2けた どうし）', '38＋24'],
     ['はじめは なんこ？', 'なんこか → 13こ'], ['3つの かず', '5＋4−3'], ['かけざん・おかいもの', '3こずつ 4さら'], ['いろいろ（つかわない かずも ある）', 'まとめ'],
   ],
+  // 第28弾：3つ いじょうの けいさん（T1〜T10）
+  chain: [
+    ['10だいの かずから 3つ（くりあがり・くりさがり なし）', '13＋6−4'], ['1けた 3つ（くりあがり）・くりさがり 1かい', '8＋5＋3・14−6−2'], ['1けた 3つ（たす と ひく）', '9−4＋3'],
+    ['1けた 4つ（たしざん）', '3＋4＋2＋5'], ['1けた 4つ（たす と ひく）', '8−3＋6−2'], ['なんじゅう 3つ・なんじゅう と 1けた', '20＋30＋40・20＋5＋30'],
+    ['2けた と 1けた 2つ（くりあがり・くりさがり）', '24＋5＋3・36−8＋4'], ['1けた 5つ（たす と ひく）', '7＋5−3＋4−6'], ['2けた 2つ と 1けた', '24＋35＋6・58−24＋7'],
+    ['100・3けたが まざる・まとめ', '100−30−25・□＋24＋18＝70'],
+  ],
   mul: [['2・5・3の だん', '5×4'], ['4・6・7の だん', '6×7'], ['8・9の だん と ぜんぶの だん', '8×6'], ['あなうめ', '□×4＝24'], ['2けた × 1けた', '12×3']],
 };
 export const DAN_MAX = Object.fromEntries(Object.entries(DAN).map(([k, v]) => [k, v.length]));
-export const DAN_KEY = { add: 'A', sub: 'S', mix: 'Z', mul: 'M', word: 'B' };
+export const DAN_KEY = { add: 'A', sub: 'S', chain: 'T', mix: 'Z', mul: 'M', word: 'B' };
 // 2026-12-01（第22弾）：せいちょうで ひらく さかいめ。1年生を 大きく こえる ところ（本格的な 2けたの くりあがり・くりさがり）から 先は、
 // せいちょう（TCGモードの「がくしゅう」の 枝）で ひらくまで すすめない。ここに かいた だん までは 成績で じどうに 上がり下がり（だんを えらぶ でも ここまで）。
 // かけざんは たんげんごと（さかいめ なし）
-export const DAN_GATE = { add: 3, sub: 3, mix: 4, word: 5 };
+export const DAN_GATE = { add: 3, sub: 3, chain: 6, mix: 4, word: 5 }; // chain（第28弾）：T7〜T10 は せいちょうで ひらく
 // いま すすめる いちばん 上の だん。lgate：ひらいた さかいめ（セーブの lgate）
 export const danCap = (unit, lgate = {}) => (DAN_GATE[unit] && !lgate[unit] ? DAN_GATE[unit] : DAN_MAX[unit]);
 export const BLANK_RATE = 0.3; // あなうめの わりあい（あなうめ だけの だん いがい）
@@ -227,6 +235,37 @@ const GEN = {
     () => (rnd(0, 2) ? tri(() => [rnd(2, 9), rnd(2, 9), rnd(1, 30)], () => ['×', pick(['+', '-'])], (mids) => mids[1] >= 1)
       : tri(() => [rnd(11, 25), rnd(2, 3), rnd(1, 20)], () => ['×', pick(['+', '-'])], (mids) => mids[1] >= 1)),
   ],
+  // 第28弾：3つ いじょうの けいさん。どの だんも とちゅうの こたえは 0より 下に ならない（multi が たしかめる）
+  chain: [
+    // T1：10だい（11〜19）から 1けた 2つ を たす・ひく。どの ステップも くりあがり・くりさがり なし（十のくらいが かわらない）
+    () => multi(() => [rnd(11, 19), rnd(1, 8), rnd(1, 8)], () => [pick(['+', '-']), pick(['+', '-'])], (mids, t, o) => noCross(t, o)),
+    // T2：1けた 3つの たしざん（くりあがり あり）か、10だいから くりさがりが 1かい だけ（13−5＋4・14−6−2）
+    () => (rnd(0, 1) ? multi(() => [rnd(2, 9), rnd(2, 9), rnd(2, 9)], () => ['+', '+'], (mids) => mids[1] >= 10 && mids[1] <= 18)
+      : multi(() => [rnd(11, 18), rnd(2, 9), rnd(1, 9)], () => ['-', pick(['+', '-'])], (mids, t, o) => borrowCount(t, o) === 1 && mids[0] >= 1)),
+    // T3：1けた 3つ・たす と ひく（ひく が 1つ いじょう）
+    () => multi(() => [rnd(2, 9), rnd(2, 9), rnd(2, 9)], () => mixed(2), () => true),
+    // T4：1けた 4つの たしざん
+    () => multi(() => [rnd(2, 9), rnd(2, 9), rnd(2, 9), rnd(2, 9)], () => ['+', '+', '+'], () => true),
+    // T5：1けた 4つ・たす と ひく
+    () => multi(() => [rnd(2, 9), rnd(2, 9), rnd(2, 9), rnd(2, 9)], () => mixed(3), () => true),
+    // T6：なんじゅう 3つ（20＋30＋40・90−30−20）か、なんじゅう と 1けた（20＋5＋30。一のくらいは 1けたの かず だけ）。100 まで
+    () => (rnd(0, 1) ? multi(() => [tens(1, 9), tens(1, 9), tens(1, 9)], () => [pick(['+', '-']), pick(['+', '-'])], (mids) => mids.every((x) => x <= 100))
+      : multi(() => { const d = rnd(1, 9), a = tens(1, 9), b = tens(1, 9); return rnd(0, 1) ? [a, d, b] : [a, b, d]; }, () => ['+', '+'], (mids, t) => mids.every((x) => x <= 99) && t.filter((x) => x < 10).length === 1)),
+    // T7：2けた ＋ 1けた ＋ 1けた（くりあがり・くりさがりが ある）。とちゅうは 10〜99
+    () => multi(() => [rnd(11, 89), rnd(2, 9), rnd(2, 9)], () => [pick(['+', '-']), pick(['+', '-'])], (mids, t, o) => ones1(t[0]) && !noCross(t, o) && mids.every((x) => x >= 10 && x <= 99)),
+    // T8：1けた 5つ・たす と ひく
+    () => multi(() => [rnd(2, 9), rnd(2, 9), rnd(2, 9), rnd(2, 9), rnd(2, 9)], () => mixed(4), () => true),
+    // T9：2けた 2つ と 1けた（24＋35＋6・58−24＋7）。とちゅうは 1〜99
+    () => multi(() => [rnd(11, 89), rnd(11, 89), rnd(2, 9)], () => [pick(['+', '-']), pick(['+', '-'])], (mids, t) => ones1(t[0]) && ones1(t[1]) && mids.every((x) => x >= 1 && x <= 99)),
+    // T10：100 が でて くる・3けたが まざる・まとめ（T2〜T9 から）。あなうめの むずかしい 形（□＋24＋18＝70）も ここ
+    () => pick([
+      () => multi(() => [100, rnd(11, 60), rnd(11, 60)], () => ['-', '-'], (mids, t) => ones1(t[2]) && mids[1] >= 1),
+      () => multi(() => [rnd(10, 19) * 10, tens(1, 5), rnd(1, 9)], () => [pick(['+', '-']), '+'], (mids) => mids.every((x) => x >= 1 && x <= 999)),
+      () => multi(() => [rnd(101, 299), rnd(11, 99), rnd(2, 9)], () => [pick(['+', '-']), pick(['+', '-'])], (mids, t) => ones1(t[1]) && mids.every((x) => x >= 1 && x <= 999)),
+      () => GEN.chain[rnd(1, 8)](),
+      () => ({ ...multi(() => [rnd(11, 49), rnd(11, 39), rnd(11, 39)], () => ['+', '+'], (mids, t) => t.every(ones1) && mids[1] <= 99), fb: 0 }), // □＋24＋18＝70（いつも □ が はじめ）
+    ])(),
+  ],
   mul: [
     () => T([pick([2, 5, 3]), rnd(1, 9)], ['×']),
     () => T([pick([4, 6, 7]), rnd(1, 9)], ['×']),
@@ -237,14 +276,25 @@ const GEN = {
 };
 // 3つの かずの 式を つくる（ok：とちゅうの こたえ mids などを みる。t を かきかえて よい）
 function tri(nums, ops, ok) { for (;;) { const t = nums(), o = ops(), m0 = evalTerms(t, o).mids; if (!ok(m0, t, o)) continue; const e = evalTerms(t, o); if (e.mids.every((x) => x >= 0)) return T(t, o); } }
+// 第28弾：いくつの かずでも（3〜5）。とちゅうの こたえが ぜんぶ 0 いじょう で、ok を みたす もの
+function multi(nums, ops, ok) { for (;;) { const t = nums(), o = ops(), e = evalTerms(t, o); if (e.mids.every((x) => x >= 0) && ok(e.mids, t, o)) return T(t, o); } }
+// たす と ひく が まざる n こ の きごう（ひく が 1つ いじょう・たす も 1つ いじょう）
+function mixed(n) { for (;;) { const o = Array.from({ length: n }, () => pick(['+', '-'])); if (o.includes('-') && (n < 3 || o.includes('+'))) return o; } }
+// くりさがりの かず（ひくの ステップ ごと）
+function borrowCount(t, o) { let v = t[0], c = 0; for (let i = 0; i < o.length; i++) { if (o[i] === '-') c += borrows(v, t[i + 1]); v = step(v, o[i], t[i + 1]); } return c; }
 // 2けた と 1けたの たしひき で、一の位が 10を こえない・0より 下に ならない（くりあがり・くりさがり なし）
 function noCross(t, o) { let v = t[0]; for (let i = 0; i < o.length; i++) { const n = step(v, o[i], t[i + 1]); if (Math.floor(n / 10) !== Math.floor(v / 10)) return false; v = n; } return true; }
 // だんの もんだいを 1つ つくる（node で テストできる）。force：'blank'（かならず あなうめ）・'plain'（あなうめ なし）
 export function danGen(unit, dan, force = '') {
-  const g = GEN[unit][dan - 1](), e = evalTerms(g.terms, g.ops);
+  let g = GEN[unit][dan - 1]();
+  // T10 の むずかしい あなうめ（fb：□の ばしょ。5つの 形の 1つ）：その 形が 出た ときの 3/4 だけ のこす（ぜんたいの やく 15%）。ほかは ふつうの 形に つくりなおす
+  if (g.fb != null && (force === 'plain' || (force !== 'blank' && Math.random() >= 0.75))) { do g = GEN[unit][dan - 1](); while (g.fb != null); }
+  const e = evalTerms(g.terms, g.ops);
   const only = ONLY_BLANK[unit]?.includes(dan), never = NO_BLANK[unit]?.includes(dan);
-  const blank = force === 'plain' || (never && !only) ? -1 : only || force === 'blank' || Math.random() < BLANK_RATE ? rnd(0, g.terms.length - 1) : -1;
-  return { ...g, r: e.r, mids: e.mids, blank, ans: blank < 0 ? e.r : g.terms[blank], dan, unit };
+  const rate = unit === 'chain' && dan === 10 ? 0.15 / 0.85 : BLANK_RATE; // T10：むずかしい あなうめ（やく 15%）と あわせて ぜんぶで やく 3わり
+  const blank = g.fb != null ? g.fb : force === 'plain' || (never && !only) ? -1 : only || force === 'blank' || Math.random() < rate ? rnd(0, g.terms.length - 1) : -1;
+  const { fb, ...gg } = g; // eslint-disable-line no-unused-vars
+  return { ...gg, r: e.r, mids: e.mids, blank, ans: blank < 0 ? e.r : g.terms[blank], dan, unit };
 }
 // だんの ある たんげんの つぎの もんだい。st.dan：いまの だん
 function danQ(st) {
@@ -261,7 +311,7 @@ function danQ(st) {
   Q.zoro = !jump && g.terms.length === 2 && g.blank < 0 && Q.op === '+' && Q.a === Q.b; // ゾロめ（7＋7 など）なら ボーナス
   Q.lucky = !jump && (Q.zoro || Math.random() < LUCKY_RATE);
   st.qSeen++;
-  Q.open3 = m === 'mix'; // まぜまぜは はじめから 3つの かず
+  Q.open3 = m === 'mix' || m === 'chain'; // まぜまぜ・3つ いじょうの けいさん は はじめから 3つの かず
   st.prev = Q;
   return Q;
 }

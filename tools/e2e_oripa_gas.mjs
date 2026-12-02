@@ -78,7 +78,7 @@ const coins = (page) => page.locator('#pb-pts').innerText();
 const waitSent = async (page, pred, ms = 8000) => { for (let t = 0; t < ms; t += 250) { await page.waitForTimeout(250); if (pred()) return true; } return false; };
 
 // ① はじめて GAS 版を ひらく 端末（まえから この 端末に セーブが ある）→ サーバーへ 1回 だけ とりこむ
-const local = { 'motg-sansu-oripa-v1': JSON.stringify({ v: 8, oripa: 1, open: 1, pts: 777, gp: 5, cards: { W10: 2, W02: 2, W03: 1, G01: 2, G11: 1, C18: 1, W31: 1, W101: 1, G09: 1 }, decks: [], beat: {}, tcg: 1, learn: { units: {}, kaki: { ok: 4, clear: 0 }, combo: 0 } }) };
+const local = { 'motg-sansu-oripa-v1': JSON.stringify({ v: 8, oripa: 1, open: 1, pts: 777, gp: 5, cards: { W10: 2, W02: 2, W03: 1, G01: 2, G11: 1, C18: 1, W31: 1, W101: 1, G09: 1 }, decks: [], beat: {}, tcg: 1, learn: { units: { chain: { dan: 7, ok: 12, clear: 1, up: 0, dn: 0 } }, kaki: { ok: 4, clear: 0 }, combo: 0 } }) };
 const A = await device('taro@school.ed.jp', local, 12);
 const nA = await note(A.page);
 await A.page.screenshot({ path: `${out}/oripa_gas_1_import.png` });
@@ -146,8 +146,10 @@ await T.page.screenshot({ path: `${out}/oripa_gas_3_teacher.png` });
 await tapLook(T.page, '先生画面'); await navLook(T.page, '先生画面');
 const tv = await T.page.evaluate(() => [...document.querySelectorAll('#tv-table tbody tr')].map((tr) => [...tr.children].map((c) => c.innerText.replace(/\s+/g, ' ').trim())));
 const taro = tv.find((r) => r[0] === '7'), hana = tv.find((r) => r[0] === '3');
+const thd = await T.page.evaluate(() => [...document.querySelectorAll('#tv-table thead th')].map((c) => c.innerText.replace(/\s+/g, '')).join());
+check('第28弾 先生画面：ひきざんの つぎに「3つ いじょう」の 列（いまの だん・せいかい数・初クリア）', /^ばんごう,たしざん,ひきざん,3ついじょう,まぜまぜ,/.test(thd) && /7だん 12もん/.test(taro?.[3] || '') && /クリア/.test(taro?.[3] || ''), JSON.stringify({ thd, chain: taro?.[3] }));
 check('⑪ 先生の アカウント：出席番号は きかない・ホームに「先生用」の 入口', T.picked === null && tHome.teacher === 1, JSON.stringify({ picked: T.picked, tHome }));
-check('⑪ 先生画面：出席番号を 登録すると 一覧に 出る（出席番号の じゅん・単元ごとの だんと せいかい数・かきかえ・コイン）。よむ だけ', !!taro && !!hana && tv.indexOf(hana) < tv.indexOf(taro) && /1だん 1もん/.test(taro[1]) && /4/.test(taro[6]) && taro[7] === String(ptsA) && (await T.page.locator('#tv-table input, #tv-table button').count()) === 0, JSON.stringify(tv));
+check('⑪ 先生画面：出席番号を 登録すると 一覧に 出る（出席番号の じゅん・単元ごとの だんと せいかい数・かきかえ・コイン）。よむ だけ', !!taro && !!hana && tv.indexOf(hana) < tv.indexOf(taro) && /1だん 1もん/.test(taro[1]) && /4/.test(taro[7]) && taro[8] === String(ptsA) && (await T.page.locator('#tv-table input, #tv-table button').count()) === 0, JSON.stringify(tv));
 await T.page.click('.tv [data-back]'); await T.page.locator('.oripa-doors').waitFor();
 check('タップの かさなり（GAS 版）：しゅっせき ばんごう・ホーム（ばんごうを かえる・先生用）・先生画面で、タップできる ものどうしが かさならず 4px いじょう はなれて いる', tapBad.length === 0, tapBad.slice(0, 6).join(' ｜ '));
 check('第23弾「もどる」の おき場所（GAS 版）：しゅっせき ばんごうの えらびなおし・先生画面も「◀ いく さき」が 左上に 1つ だけ', navBad.length === 0, navBad.join(' ｜ '));

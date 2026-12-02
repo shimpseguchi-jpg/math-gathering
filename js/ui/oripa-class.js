@@ -28,7 +28,7 @@ export function numberPick(app, done, first = false) {
 }
 
 // ---- 先生画面（よむ だけ）----
-const UNITS = [['add', 'たしざん'], ['sub', 'ひきざん'], ['mix', 'まぜまぜ'], ['word', 'ぶんしょう'], ['mul', 'かけざん']];
+const UNITS = [['add', 'たしざん'], ['sub', 'ひきざん'], ['chain', '3つ いじょう'], ['mix', 'まぜまぜ'], ['word', 'ぶんしょう'], ['mul', 'かけざん']];
 const when = (ms) => { if (!ms) return '—'; const d = new Date(ms); return `${d.getMonth() + 1}/${d.getDate()} ${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; };
 export async function teacherView(app, back) {
   app().innerHTML = `<main class="zukan construct pb oripa pop tv"><div class="oripa-head"><div><p class="pop-mode">先生用</p><h2 class="oripa-title">がくしゅうの すすみ</h2></div></div><p class="pb-guide" id="tv-msg">よみこみちゅう…</p></main>`;
