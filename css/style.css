@@ -2735,3 +2735,21 @@ main.lq.memo-on .lq-board { min-height: 0; padding-bottom: 10px; }
 .bulk-row.c-W .dot { background: #f4e7b0; border: 1px solid #b9a76a; } .bulk-row.c-U .dot { background: #3e8ae0; } .bulk-row.c-K .dot { background: #4b3f5c; } .bulk-row.c-R .dot { background: #e2493b; } .bulk-row.c-G .dot { background: #3aa858; }
 .bulk-row.r-L { border: 2px solid #b27cff; background: #faf3ff; } .bulk-row.r-R { border-color: #e7c35a; }
 .bulk-row .new, .bulk-leg-chip .new { position: static; display: inline-block; flex: none; transform: none; }
+
+/* ==== 第34弾：先生画面（がくしゅうの すすみ）を 画面の はば いっぱいに ==== */
+/* がくしゅうモードの せまい はば（#app 760px）と、よこ画面の 2れつ（左に ようす・右に 入口）を 先生画面 だけ はずす */
+#app:has(> main.tv), :root.oripa #app:has(> main.pb.tv) { max-width: none; }
+main.tv, :root.oripa main.pb.oripa.tv { display: block; max-width: none; width: 100%; }
+:root.oripa main.pb.oripa.tv > * { margin: 0 0 12px; }
+:root.oripa main.pb.oripa.tv > .nav-row { margin-bottom: 4px; }
+main.tv .pb-guide { max-width: none; }
+.tv-table { min-width: 1120px; font-size: 15px; }
+.tv-table th, .tv-table td { padding: 10px 12px; line-height: 1.35; }
+.tv-table thead th { font-size: 14px; padding-block: 8px; }
+.tv-u b { font-size: 16px; } .tv-u small { font-size: 13px; } .tv-ok { font-size: 12px; }
+.tv-n { font-size: 16px; } .tv-at { font-size: 13px; }
+.tv-table .tv-no { min-width: 52px; font-size: 20px; box-shadow: 2px 0 0 #ece8f7; } /* ばんごう：よこに スクロールしても 左に のこる（sticky） */
+.tv-table tbody tr:nth-child(even) td, .tv-table tbody tr:nth-child(even) .tv-no { background-color: #faf8ff; }
+.tv-table tbody tr:nth-child(even) .tv-u.clr { background-color: #e2f4e9; }
+@media (max-width: 520px) { .tv-table { min-width: 1040px; font-size: 14px; } .tv-table th, .tv-table td { padding: 8px 10px; } .tv-table .tv-no { min-width: 44px; font-size: 18px; } }
+@media (max-width: 520px) { main.tv .pb-guide { font-size: 14px; } }
