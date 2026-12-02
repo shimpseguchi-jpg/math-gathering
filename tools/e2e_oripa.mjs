@@ -1337,6 +1337,66 @@ check('はじめから やりなおす：コイン 200・せいちょうポイ�
   check('第28弾：ホームの「たんげん ○／○」は 3つ いじょうの けいさん も かぞえる（ぜんぶで 6）', /\/6$/.test(cnt), cnt);
 }
 
+// ---- 第29弾：けいさんの メモ欄（ゆびで ひっさん・とちゅうの けいさん。はんてい しない・セーブ しない）----
+{
+  const { tapOverlaps, navCheck } = await import(pathToFileURL(join(ROOT, 'tools/tapcheck.mjs')).href);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const memo = () => page.evaluate(() => window.__oripaTest.memo());
+  const draw = async (k = 0) => { const b = (await memo()).box; await page.mouse.move(b.x + 30, b.y + 30 + k * 40); await page.mouse.down(); for (let i = 1; i <= 12; i++) await page.mouse.move(b.x + 30 + i * 12, b.y + 30 + k * 40 + (i % 3) * 8); await page.mouse.up(); await page.waitForTimeout(50); };
+  const tapsOk = async () => { const r = await tapOverlaps(page); const n = await navCheck(page); return { pairs: r.pairs.map((x) => `${x.a}×${x.b}`), near: r.near.map((x) => `${x.a}×${x.b}`), nav: n.ok ? '' : n.why }; };
+  await toHome(); await go('learn'); await page.click('[data-unit=add]');
+  await poke({ combo: 6 }); q = await ready();
+  const b0 = { btn: await page.locator('.lq-side [data-memo]').count(), memo: await page.locator('#lq-memo').count() };
+  await page.click('[data-memo]'); await page.waitForTimeout(150);
+  const m0 = await memo(); await draw(0); const m1 = await memo();
+  const tp = await tapsOk(); await shot('29_memo_phone');
+  const pad = await page.evaluate(() => { const r = document.querySelector('[data-ent]').getBoundingClientRect(); return Math.round(r.bottom) <= innerHeight; });
+  check('第29弾 メモ：数字の ボタンの 上に「メモ」。おすと 式の 下に メモ欄（スマホ たて：かく ところ はば 300px・高さ 200px いじょう、数字の ボタンも 画面の 中）。ゆびで かくと 線が のこる',
+    b0.btn === 1 && b0.memo === 0 && m0.open && m0.shown && m0.n === 0 && m0.ink === 0 && m0.box.w >= 300 && m0.box.h >= 200 && pad && m1.n === 1 && m1.ink > 50, JSON.stringify({ b0, m0: m0.box, n: m1.n, ink: m1.ink, pad }));
+  check('第29弾 メモ：タップの かさなり なし・「もどる」は 左上に 1つ（メモの「とじる」は もどるでは ない）', !tp.pairs.length && !tp.near.length && !tp.nav, JSON.stringify(tp));
+  // まちがえて 画面が かきなおされても、おなじ もんだいの あいだは のこる。メモを ひらいた まま こたえを 入れられる
+  const before = await state();
+  await keys(q.ans + 1 > 99 ? q.ans - 1 : q.ans + 1); await page.waitForTimeout(250);
+  const m2 = await memo(), q2 = await peek();
+  await draw(1); const m3 = await memo();
+  await page.click('[data-memoclr]'); await page.waitForTimeout(80); const m4 = await memo();
+  check('第29弾 メモ：まちがえて 画面が かわっても おなじ もんだいの あいだは のこる（ひらいた まま 入力 できる）・「ぜんぶ けす」で ぜんぶ きえる', q2.qSeen === q.qSeen && m2.shown && m2.n === 1 && m2.ink > 50 && m3.n === 2 && m4.n === 0 && m4.ink === 0 && m4.shown, JSON.stringify({ m2: [m2.n, m2.ink], m3: m3.n, m4: [m4.n, m4.ink] }));
+  // こたえを 入れて つぎの もんだい → メモは まっさら（ひらいた まま）
+  await draw(0); await keys(q.ans); await page.waitForTimeout(200);
+  q = await ready(); const m5 = await memo();
+  check('第29弾 メモ：つぎの もんだいでは まっさら（メモ欄は ひらいた まま）。かいた ものは こたえ・コインに かんけい しない', q.qSeen === q2.qSeen + 1 && m5.open && m5.shown && m5.n === 0 && m5.ink === 0, JSON.stringify({ q: [q2.qSeen, q.qSeen], m5: [m5.n, m5.ink] }));
+  // とじても こたえを つづけて 入れられる
+  await draw(0); await page.click('[data-memox]'); await page.waitForTimeout(80);
+  const m6 = await memo(), b6 = await page.locator('#lq-memo').count();
+  const seen = q.qSeen; await keys(q.ans); q = await ready();
+  const sv = JSON.stringify(await state());
+  check('第29弾 メモ：「とじる」で とじる。とじても こたえを つづけて 入れられる。セーブには のこらない', !m6.open && !m6.shown && b6 === 0 && q.qSeen === seen + 1 && !/memo|strokes/i.test(sv) && sv.length < JSON.stringify(before).length + 400, JSON.stringify({ m6: m6.open, b6, seen: [seen, q.qSeen] }));
+  // iPad よこ：左に 式と メモ・右に 数字の ボタン
+  await page.setViewportSize({ width: 1180, height: 820 }); await page.waitForTimeout(200);
+  await page.click('[data-memo]'); await page.waitForTimeout(200);
+  const mi = await memo(), lay = await page.evaluate(() => { const r = (s) => document.querySelector(s).getBoundingClientRect(); const c = r('#lq-memo-c'), p = r('.lq-pad'), e = r('[data-ent]'), bd = r('#lq-board'); return { right: c.right <= p.left, below: c.top >= bd.bottom, fit: e.bottom <= innerHeight && c.bottom <= innerHeight, sh: document.scrollingElement.scrollHeight <= innerHeight + 1 }; });
+  await draw(0); const mi2 = await memo(); const tpi = await tapsOk(); await shot('29_memo_ipad');
+  check('第29弾 メモ：iPad よこ：左に 式と メモ欄（はば 500px・高さ 400px いじょう）・右に 数字の ボタン。スクロール なしで ぜんぶ 見える。タップの かさなり なし',
+    mi.box.w >= 500 && mi.box.h >= 400 && Object.values(lay).every(Boolean) && mi2.n === 1 && mi2.ink > 50 && !tpi.pairs.length && !tpi.near.length && !tpi.nav, JSON.stringify({ box: mi.box, lay, tpi }));
+  await page.click('[data-memox]'); await page.setViewportSize({ width: 390, height: 844 }); await page.waitForTimeout(150);
+  // ぶんしょうもんだい：① ② には ない・③ けいさん で つかえる
+  await page.click('[data-menu]'); await page.click('[data-unit=word]');
+  q = await ready(); const w0 = await page.locator('[data-memo]').count();
+  await page.click(`[data-tok="${q.kw[0]}"]`); await page.waitForTimeout(150); const w1 = await page.locator('[data-memo]').count();
+  await build(q); await page.waitForTimeout(150); const w2 = await page.locator('[data-memo]').count();
+  await page.click('[data-memo]'); await page.waitForTimeout(100); await draw(0); const wm = await memo();
+  await keys(q.ans); q = await ready(); const wm2 = await memo(), w3 = await page.locator('[data-memo]').count();
+  check('第29弾 メモ：ぶんしょうもんだいは ③ けいさん だけ（① ことば・② しきを つくる には 出ない）。つぎの もんだいの ① では メモ欄も 出ない', w0 === 0 && w1 === 0 && w2 === 1 && wm.n === 1 && wm.ink > 50 && !wm2.shown && w3 === 0, JSON.stringify({ w0, w1, w2, wm: wm.n, wm2: wm2.shown, w3 }));
+  // かきかえ には メモは ない
+  await page.click('[data-menu]'); await page.click('[data-kaki]'); await page.waitForTimeout(300);
+  const kk = await page.locator('[data-memo], #lq-memo').count();
+  check('第29弾 メモ：かきかえ（もともと 手書き）には メモは ない', kk === 0 && await page.locator('canvas.kk-pad').count() > 0, String(kk));
+  await page.click('[data-menu]'); await page.locator('.lq-menu').waitFor();
+  await page.click('[data-unit=add]'); q = await ready(); const ka = await memo();
+  check('第29弾 メモ：ひらいて いたら、べつの たんげんに うつっても ひらいた まま（まっさら）', ka.open && ka.shown && ka.n === 0, JSON.stringify(ka));
+  await page.click('[data-memox]'); await page.click('[data-menu]'); await page.click('[data-back]'); await page.locator('.oripa-doors').waitFor();
+}
+
 // ---- 第27弾：バトルポイント（かんたんバトル 3点・TCG 5点。30分で 1点 かいふく）----
 {
   const H = 30 * 60 * 1000;

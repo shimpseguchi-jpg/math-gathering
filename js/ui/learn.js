@@ -31,6 +31,7 @@ let O = null; // { app, get：セーブ, save, back, unitOpen(id), unitCost(id),
 let st = null, Q = null, busy = false, sfAsked = false, lockUntil = 0, lastPres = '';
 // もんだいの 出しかた（けいさんオリパと おなじ 4つ）：まいかい ランダム。同じ 出しかたは つづけない
 const PRES = ['slot', 'gacha', 'card', 'dice'];
+import { memoFor, memoOpen, memoBtn, memoHTML, memoMount, memoClick, memoPeek } from './memo.js'; // 第29弾：けいさんの メモ欄
 const FP = (/p(slot|gacha|card|dice)/.exec(location.hash) || [])[1] || ''; // どうさかくにん用：#pslot など で こてい
 const S = () => O.get(), L = () => S().learn;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -322,6 +323,7 @@ function buildTap(d) {
 }
 const padHTML = () => `<div class="lq-pad">${[7, 8, 9, 4, 5, 6, 1, 2, 3, 0].map((n) => `<button type="button" class="lq-key" data-key="${n}">${n}</button>`).join('')}<button type="button" class="lq-key del" data-del="1">けす</button><button type="button" class="lq-key go" data-ent="1">こたえる</button></div>`;
 function render() {
+  memoFor(Q); // つぎの もんだいでは メモは まっさら
   const c = st.combo, sf = st.hell, m = mult(Q, c);
   const cb = c >= 2 ? `<span class="lq-combo ${c >= 10 ? 'c10' : c >= 5 ? 'c5' : ''}" id="lq-combo">${c >= 5 && !Q.tier ? `フィーバー×${c >= 10 ? 3 : 2}　` : ''}${c}れんぞく！</span>` : '<span class="lq-combo" id="lq-combo"></span>';
   let h = `<main class="zukan construct pb lq pop ${sf || Q.tier ? 'hell' : ''} ${c >= 10 ? 'fv10' : c >= 5 ? 'fv' : ''}" data-unit="${st.mode}">
@@ -333,7 +335,7 @@ function render() {
   let side;
   if (!Q.word) {
     h += eqHTML() + (Q.miss ? `<div class="lq-hint" id="lq-hint">${Q.dan ? danHint() : Q.tier ? tierHint() : hintHTML()}</div>` : '') + ((Q.tier || Q.dan) && Q.miss >= 2 ? '<button type="button" class="btn lq-skip" data-skip="1">パスして つぎの もんだいへ</button>' : '');
-    side = padHTML();
+    side = memoBtn() + padHTML();
   } else {
     const s = Q.step;
     h += `<div class="lq-steps"><span class="${s === 0 ? 'on' : 'done'}">① ことばを みつける</span><span class="${s === 1 ? 'on' : s > 1 ? 'done' : ''}">② しきを つくる</span><span class="${s === 2 ? 'on' : ''}">③ けいさん</span></div>`;
@@ -353,18 +355,22 @@ function render() {
     else if (s === 1) side = `<p class="lq-guide">ぶんの 中の <b>かず</b>を タップして<br>とくための <b>しき</b>を つくろう！${Q.extra.length ? '<br><small>つかわない かずも あるよ</small>' : ''}</p>
       <div class="lq-ops">${Q.opsAvail.map((o) => `<button type="button" class="lq-opb ${o === '+' ? 'add' : o === '-' ? 'sub' : 'mul'}" data-bop="${o}"><span>${opCh(o)}</span>${o === '+' ? 'たす' : o === '-' ? 'ひく' : 'かける'}</button>`).join('')}</div>
       <div class="lq-bact"><button type="button" class="btn ghost" data-breset="1">やりなおす</button><button type="button" class="btn primary" data-bok="1" ${Q.build.every((x) => x) ? '' : 'disabled'}>できた！</button></div>`;
-    else side = padHTML();
+    else side = memoBtn() + padHTML(); // ③ けいさん
   }
   const flames = sf || Q.tier ? `<div class="lq-flames" aria-hidden="true">${Array.from({ length: 14 }, (_, i) => `<i style="animation-delay:-${(i * 137) % 500}ms"></i>`).join('')}</div>` : '';
-  app().innerHTML = `${h}</div><div class="lq-side">${side}</div>${flames}</main>`;
+  const memo = memoOpen() && side.includes('data-memo='); // メモは 数字の ボタンが ある 画面だけ
+  app().innerHTML = `${h}</div>${memo ? memoHTML() : ''}<div class="lq-side">${side}</div>${flames}</main>`;
+  if (memo) app().querySelector('main').classList.add('memo-on');
+  memoMount(app());
   app().onclick = click;
   if (Q.spin && !Q.spinning) { Q.spinning = true; if (Q.tier || Q.pm === 'hin') hellIn(Q); else if (Q.tri || Q.pm === 'tin') triIn(Q); else presentQ(Q); }
 }
 const setAns = () => { const e = document.getElementById('lq-ans'); if (e) e.textContent = Q.input || '？'; };
 function click(e) {
   const b = e.target.closest('button'); if (!b || b.disabled) return;
-  if (busy) return;
   const d = b.dataset;
+  if ((d.memo || d.memox || d.memoclr) && memoClick(d, app().querySelector('main.lq'))) return sfx.tap(); // メモは いつでも（えんしゅつの とちゅうでも）
+  if (busy) return;
   if (d.menu) { sfx.tap(); return learnMenu(); }
   if (Date.now() < lockUntil) return;
   if (d.key != null) { if (Q.done || Q.spin) return; if (Q.input.length < (Q.tier || Q.dan ? 3 : 2)) Q.input = String(+(Q.input + d.key)); sfx.tap(); return setAns(); }
@@ -511,3 +517,4 @@ async function enterHell() {
 export const learnPeek = () => (Q ? { type: Q.type || '', text: Q.text || '', cur: st.dan, dan: Q.dan || 0, blank: Q.blank ?? -1, terms: Q.terms || null, ops: Q.ops || null, r: Q.r, jump: Q.jump || 0, pm: Q.pm || '', mode: st.mode, a: Q.a, b: Q.b, c: Q.c, op: Q.op, o1: Q.o1, o2: Q.o2, ans: Q.ans, tri: !!Q.tri, tier: Q.tier || 0, lucky: !!Q.lucky, word: !!Q.word, step: Q.step, spin: !!Q.spin, pres: Q.pres || '', kw: Q.toks ? Q.toks.map((t, i) => (t.k ? i : -1)).filter((i) => i >= 0) : [], sol: Q.sol || null, numToks: Q.toks ? Q.toks.map((t, i) => (t.n != null ? [i, t.n] : null)).filter(Boolean) : [], extra: Q.extra || [], bad: Q.bad || 0, combo: st.combo, hell: st.hell, qSeen: st.qSeen, okSeen: st.okSeen, busy } : null);
 export const learnPoke = (o) => { if (st) Object.assign(st, o); }; // テスト用：れんぞく などを きめる
 export const learnUps = () => upCount; // テスト用：じどうで だんが あがった 回数
+export { memoPeek }; // テスト用：メモ欄（第29弾）
