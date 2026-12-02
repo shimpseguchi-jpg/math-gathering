@@ -42,7 +42,8 @@ js/ui/packbattle.js パック＆バトル（もんだい → ショップ → �
 js/ui/kihon.js      みならいの しけん（はじめの 限定ルール・パック・3階だての とう・課題と 証）
 js/ui/collection.js こうちくモードの もちもの（パックけん・カード・デッキ・ぜんぶ 開放・ルールごとの つかえる カード）
 js/ui/gacha.js      パック開封の 演出（冒険と ショップ）
-gas/                GAS 版（Code.gs：スプレッドシートを つかう サーバー、index.html：1ファイル版、cards.json）
+gas/                さんすうオリパ専用の GAS 版（職場で 貼る Code.gs・oripa.html。gas/README.md）
+gas-main/           本編の GAS 版（Code.gs：スプレッドシートを つかう サーバー、index.html：1ファイル版、cards.json）
 js/ui/view.js       カードの見た目・ルビ・シート（対象・割り振り・数）
 js/ui/sfx.js        効果音（WebAudio で合成）
 js/ui/glossary.js   ことばの せつめい（キーワード能力・用語 約65）
@@ -56,7 +57,7 @@ tools/              sim.mjs（バランス）・e2e.mjs（ブラウザの通し�
 
 ## GAS（Google Apps Script）版と 対人戦（リアルタイムたいせん・ゴーストたいせん）
 
-学校の iPad などで github.io が開けないときは、GAS のウェブアプリとして公開できる。手順は [`gas/README.md`](gas/README.md)。
+学校の iPad などで github.io が開けないときは、GAS のウェブアプリとして公開できる。手順は [`gas-main/README.md`](gas-main/README.md)（本編）。さんすうオリパは オリパ専用の GAS：[`gas/README.md`](gas/README.md)。
 GAS 版では 2つの 対人戦が 遊べる：
 
 - **リアルタイムたいせん**（タイトルの いちばん上）：あいことば（4けたの 数字）の へやで、ともだちと その場で かわりばんこに たたかう。保管デッキか スターターデッキで。通信は 2秒ごとの ポーリングで 操作ログだけを 送る。しくみ・制限・デプロイの 注意は [`docs/REALTIME_PVP.md`](docs/REALTIME_PVP.md)
@@ -66,7 +67,7 @@ GitHub Pages 版（サーバーなし）では、リアルタイムたいせん�
 手元で 2画面を ためす とき：`node tools/build_gas.mjs && node tools/rt_server.mjs`（→ <http://localhost:8125/> を 2つの ウィンドウで）、通しテストは `node tools/rt_e2e.mjs`。
 
 ```sh
-node tools/build_gas.mjs   # gas/ の 1ファイル版を つくりなおす
+node tools/build_gas.mjs   # gas/（オリパ専用）と gas-main/（本編）の 1ファイル版を つくりなおす
 ```
 
 ## 漢字

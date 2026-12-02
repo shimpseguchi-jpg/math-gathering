@@ -121,9 +121,9 @@ const E = await device('taro@school.ed.jp', { 'motg-sansu-oripa-v1': JSON.string
 const nE = await note(E.page);
 down = false;
 check('⑦ サーバーに つながらない ときは、この 端末の セーブで あそぶ（おしらせ）。サーバーの セーブは かわらない', nE.t === 'サーバーに つながらない' && (await coins(E.page)) === '33' && mainOf(serverSave('taro@school.ed.jp')).pts === ptsA, JSON.stringify(nE));
-// ⑧ 本編の ひきつぎとは べつ・シートに メールアドレスは 書かない
+// ⑧ オリパ専用（本編の ひきつぎは ない）・シートに メールアドレスは 書かない
 setUser('taro@school.ed.jp');
-check('⑧ オリパの セーブは 本編の ひきつぎ（mtgSaveDownload）とは べつ。シートに メールアドレスは 書かない', G.mtgSaveDownload() === null && !JSON.stringify(book.sheets['ひきつぎ'].sh.cells).includes('taro') && book.sheets['ひきつぎ'].sh.cells.length >= 2);
+check('⑧ オリパ専用の サーバー（第31弾）：本編の ひきつぎ（mtgSaveDownload）は ない・セーブの 行は「読めない 番号:oripa」。シートに メールアドレスは 書かない', typeof G.mtgSaveDownload !== 'function' && book.sheets['ひきつぎ'].sh.cells.slice(1).filter((r) => r && r[0]).every((r) => /^[0-9a-f]{24}:oripa$/.test(r[0])) && !JSON.stringify(book.sheets['ひきつぎ'].sh.cells).includes('taro') && book.sheets['ひきつぎ'].sh.cells.length >= 2);
 // ⑩ べつの 端末（おなじ アカウント）では もう きかない。「ばんごうを かえる」で なおせる
 check('⑩ おなじ アカウントの べつの 端末では 出席番号を もう きかない（サーバーの セーブに ある）', B.picked === null && /12ばん/.test(await B.page.locator('[data-cno]').innerText()), JSON.stringify(B.picked));
 await B.page.click('[data-cno]'); await B.page.locator('.cn-pick').waitFor();

@@ -38,7 +38,7 @@
 
 ### 3.1 前提
 
-- サーバーは 既存の GAS（`gas/Code.gs`。元は `tools/gas_Code.gs`）だけ。Firebase などの 外部サービス・アカウント登録・課金は 使わない。
+- サーバーは 既存の GAS（`gas-main/Code.gs`。元は `tools/gas_main_Code.gs`）だけ。Firebase などの 外部サービス・アカウント登録・課金は 使わない。
 - GAS には WebSocket が ないので、画面が `google.script.run`（`js/ui/server.js` の `call`）で **短い間隔の ポーリング** を する。
 
 | 場面 | 間隔 | 関数 |
@@ -95,7 +95,7 @@
 - `pagehide` の こうさんは、ブラウザが 通信を 送り出す 前に ページを 捨てる ことが あり、**届く 保証は ない**。
 - 相手が つながったまま 何も しない（長考・放置）ときは 自動では 終わらない。まちじかんを 見て、こうさんで ぬけるしか ない（こうさんした側が まけに なる）。ターンの 制限時間は 付けて いない。
 
-## 4. サーバー側（`tools/gas_Code.gs` → `gas/Code.gs`）
+## 4. サーバー側（`tools/gas_main_Code.gs` → `gas-main/Code.gs`）
 
 ### 4.1 追加した 関数
 
@@ -156,10 +156,10 @@
 
 ## 7. 確認（2026-11-27）
 
-実 GAS へは デプロイして いない。かわりに、`gas/Code.gs` を「にせものの Google」（`tools/gasmock.mjs`）で 動かす サーバーを 立て、2つの ブラウザ コンテキストで 確かめた。
+実 GAS へは デプロイして いない。かわりに、`gas-main/Code.gs` を「にせものの Google」（`tools/gasmock.mjs`）で 動かす サーバーを 立て、2つの ブラウザ コンテキストで 確かめた。
 
 ```sh
-node tools/build_gas.mjs        # gas/Code.gs を つくる
+node tools/build_gas.mjs        # gas-main/Code.gs を つくる
 node tools/gastest.mjs          # サーバーの 関数の テスト（リアルタイムたいせんの 項目を 追加）
 node tools/rt_server.mjs &      # http://localhost:8125/ ：ゲーム ＋ にせものの GAS（/rpc）
 node tools/rt_e2e.mjs           # 2画面の 通しテスト（ロボットが さいごまで たたかう）
@@ -178,7 +178,7 @@ STORED=1 ONLY=full GAMES=3 node tools/rt_e2e.mjs   # いろいろな 弾の カ�
 | いろいろな 弾の カードの ランダムデッキ（`STORED=1`）で さいごまで | 修正後 6戦 つづけて そろった（修正前は「攻撃したとき 占術」などで ずれた。3.3 の「まどの 順番の きまり」） |
 | 自分の番で ないとき 操作できない／相手の 手札は 枚数だけ | OK |
 | こうさん／5回 連続失敗で 終了／相手が 消えて 45秒で かち／10分で へやが 消える／ずれたら しょうぶなし | OK |
-| 1ファイル版（`gas/index.html`。<http://localhost:8125/gas/index.html>）でも へや・操作・こうさんが うごく | OK |
+| 1ファイル版（`gas-main/index.html`。<http://localhost:8125/gas-main/index.html>）でも へや・操作・こうさんが うごく | OK |
 | これまでの モード：タイトル →「あたらしい ぼうけん」、タイトル →「ゴーストたいせん」→ さいごまで | OK（`tools/e2e.mjs` と 手元の スクリプト） |
 
 にせものの GAS と 本物の ちがい：通信の 遅さ（本物は 1回 0.5〜2秒）、同時実行の 上限、キャッシュが 早く 消える こと、は 再現して いない。
@@ -205,17 +205,17 @@ STORED=1 ONLY=full GAMES=3 node tools/rt_e2e.mjs   # いろいろな 弾の カ�
 
 ### 8.1 じっさいに オンラインで あそぶ ために いる こと（GAS の デプロイ）
 
-サーバーは 1〜7章と 同じ `gas/Code.gs`（`mtgRtCreate`・`mtgRtJoin`・`mtgRtSync`・`mtgRtEnd`）。**パック＆バトル用の 追加の 関数は ない。**
+サーバーは 1〜7章と 同じ `gas-main/Code.gs`（`mtgRtCreate`・`mtgRtJoin`・`mtgRtSync`・`mtgRtEnd`）。**パック＆バトル用の 追加の 関数は ない。**
 
 **A. いつもの GAS ばん（ゲーム ぜんぶ）で あそぶ** ← ふつうは こちら
 
-1. この 変更が `main` に 入った あと、`gas/README.md` の「たまに（サーバーの しくみ＝Code.gs が かわった とき）」の とおりに **`Code.gs` を 貼りかえて「新バージョン」で デプロイ** する（`mtgRt…` が 入った Code.gs に する。URL は かわらない）
+1. この 変更が `main` に 入った あと、`gas-main/README.md` の「たまに（サーバーの しくみ＝Code.gs が かわった とき）」の とおりに **`Code.gs` を 貼りかえて「新バージョン」で デプロイ** する（`mtgRt…` が 入った Code.gs に する。URL は かわらない）
 2. 先生の アカウントで ゲームを ひらき、「開発モード（先生）」→「ゲームを最新にする」（ゲーム本体と `cards.json` が あたらしく なる。「魔法使いの夜」など あたらしい カードID を サーバーが 知る ために いる）
 3. 子どもは タイトル →「パック＆バトル」→「リアルタイムたいせん」。ひとりが へやを つくり、もうひとりが あいことばを 入れる
 
 **B. パック＆バトル だけの ページ（1ファイル版）で あそぶ**
 
-1. `gas/README.md` の「はじめの準備（clasp）」の やりかたで、`index.html` の かわりに **`packbattle-standalone.html` の 中身を `index.html` として** 上げる（`Code.gs`・`cards.json`・`appsscript.json` は `gas/` の ものを そのまま）。「Code.gs だけを 貼る」やりかたは、サーバーが GitHub から `gas/index.html`（ゲーム ぜんぶ）を とって くるので、この 形には ならない
+1. `gas-main/README.md` の「はじめの準備（clasp）」の やりかたで、`index.html` の かわりに **`packbattle-standalone.html` の 中身を `index.html` として** 上げる（`Code.gs`・`cards.json`・`appsscript.json` は `gas-main/` の ものを そのまま）。「Code.gs だけを 貼る」やりかたは、サーバーが GitHub から `gas-main/index.html`（ゲーム ぜんぶ）を とって くるので、この 形には ならない
 2. デプロイした URL を ひらくと、すぐ パック＆バトルの ホーム。「リアルタイムたいせん」が つながる
 - ふたりは **同じ ページ（同じ 版）** を ひらく こと。カードの 中身が ちがうと、相手の デッキに 知らない カードが あって はじめられないか、とちゅうで 画面が ずれて「しょうぶなし」に なる
 - A の ページ（ゲーム ぜんぶ）と B の ページ（パック＆バトル だけ）を **同じ Code.gs（同じ デプロイ）で くばれば、たがいに たいせん できる** はず だが、ためして いない。たしかめたのは 同じ ページ どうし だけ
