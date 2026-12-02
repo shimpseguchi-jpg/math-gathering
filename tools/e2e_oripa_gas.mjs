@@ -145,6 +145,21 @@ await tapLook(T.page, '先生の ホーム');
 await T.page.click('[data-teacher]'); await T.page.locator('#tv-table').waitFor();
 await T.page.screenshot({ path: `${out}/oripa_gas_3_teacher.png` });
 await tapLook(T.page, '先生画面'); await navLook(T.page, '先生画面');
+// 第34弾：先生画面は 画面の はば いっぱい（スマホ たて・よこ・iPad・PC）。ばんごうの 列は よこに スクロールしても 左に のこる
+const tvWide = [];
+for (const [w, h] of [[390, 844], [844, 390], [1180, 820], [1600, 900]]) {
+  await T.page.setViewportSize({ width: w, height: h }); await T.page.waitForTimeout(150);
+  tvWide.push(await T.page.evaluate(() => {
+    const r = (s) => document.querySelector(s).getBoundingClientRect(), app = getComputedStyle(document.getElementById('app'));
+    const inner = innerWidth - parseFloat(app.paddingLeft) - parseFloat(app.paddingRight), wrap = document.querySelector('.tv-wrap');
+    const no0 = r('#tv-table tbody .tv-no').left, cell0 = r('#tv-table tbody td').left;
+    wrap.scrollLeft = 400; const no1 = r('#tv-table tbody .tv-no').left, cell1 = r('#tv-table tbody td').left, hd1 = r('#tv-table thead .tv-no').left; wrap.scrollLeft = 0;
+    return { w: innerWidth, main: Math.round(r('main.tv').width), msg: Math.round(r('#tv-msg').width), wrap: Math.round(r('.tv-wrap').width), inner: Math.round(inner), stick: Math.round(no1 - no0) === 0 && Math.round(hd1 - no0) === 0, moved: Math.round(cell0 - cell1), scrollable: wrap.scrollWidth > wrap.clientWidth, maxScroll: Math.min(400, wrap.scrollWidth - wrap.clientWidth), font: parseFloat(getComputedStyle(document.querySelector('#tv-table td')).fontSize) };
+  }));
+}
+await T.page.setViewportSize({ width: 390, height: 844 }); await T.page.waitForTimeout(150);
+check('第34弾 先生画面：どの はばでも 画面の はば いっぱい（説明の 囲み・表の わくも おなじ はば）。字は 14px いじょう', tvWide.every((x) => Math.abs(x.main - x.inner) <= 2 && x.msg === x.main && x.wrap === x.main && x.font >= 14), JSON.stringify(tvWide));
+check('第34弾 先生画面：ばんごうの 列は よこに スクロールしても 左に のこる（sticky。ほかの 列は うごく）', tvWide.filter((x) => x.scrollable).every((x) => x.stick && x.moved > 0 && Math.abs(x.moved - x.maxScroll) <= 1) && tvWide.filter((x) => x.scrollable).length >= 3, JSON.stringify(tvWide.map((x) => [x.w, x.scrollable, x.stick, x.moved])));
 const tv = await T.page.evaluate(() => [...document.querySelectorAll('#tv-table tbody tr')].map((tr) => [...tr.children].map((c) => c.innerText.replace(/\s+/g, ' ').trim())));
 const taro = tv.find((r) => r[0] === '7'), hana = tv.find((r) => r[0] === '3');
 const thd = await T.page.evaluate(() => [...document.querySelectorAll('#tv-table thead th')].map((c) => c.innerText.replace(/\s+/g, '')).join());
