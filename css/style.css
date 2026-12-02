@@ -2734,3 +2734,4 @@ main.lq.memo-on .lq-board { min-height: 0; padding-bottom: 10px; }
 .bulk-row .dot { flex: none; width: 12px; height: 12px; border-radius: 50%; background: #bbb; }
 .bulk-row.c-W .dot { background: #f4e7b0; border: 1px solid #b9a76a; } .bulk-row.c-U .dot { background: #3e8ae0; } .bulk-row.c-K .dot { background: #4b3f5c; } .bulk-row.c-R .dot { background: #e2493b; } .bulk-row.c-G .dot { background: #3aa858; }
 .bulk-row.r-L { border: 2px solid #b27cff; background: #faf3ff; } .bulk-row.r-R { border-color: #e7c35a; }
+.bulk-row .new, .bulk-leg-chip .new { position: static; display: inline-block; flex: none; transform: none; }
