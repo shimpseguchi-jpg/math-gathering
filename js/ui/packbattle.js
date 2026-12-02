@@ -908,6 +908,8 @@ function bulkResult(p, packs, before, back) {
     if (!seen.has(d.id)) { seen.add(d.id); fresh.add(d.id); g.isNew = true; }
   }
   const legends = byRar.L || 0, big = packs.length >= BIG_BULK;
+  // 第35弾：がくしゅうモード（おためし）は レアリティを 出さない（第15弾の きまり）。上は「レジェンド ○まい・あたらしい ○しゅるい」だけ。TCG は いままで どおり レアリティべつも
+  const learnSide = back === trial;
   const legList = [...byId.values()].filter((g) => g.d.rar === 'L');
   const rarHTML = BULK_RAR.filter((r) => byRar[r]).map((r) => `<li class="br-${r}" data-rar="${r}"><span>${RAR[r]}</span><b>${byRar[r]}</b></li>`).join('');
   const legHTML = legList.length ? `<div class="bulk-legs" id="bulk-legs"><p>出た レジェンド（${legends}まい・${legList.length}しゅるい）</p><ul>${legList.map((g) => `<li><button type="button" class="bulk-leg-chip" data-card="${esc(g.d.id)}">${ruby(g.d.name)}${g.n > 1 ? `<small>×${g.n}</small>` : ''}${g.isNew ? '<i class="new">NEW</i>' : ''}</button></li>`).join('')}</ul></div>` : '';
@@ -928,9 +930,10 @@ function bulkResult(p, packs, before, back) {
     ${navTop(back === trial ? 'パック（おためし）へ' : 'パック（TCG）へ')}
     ${c(`<p class="eyebrow">${NAME}</p>
     <h2>${ruby(p.name)} × ${packs.length}</h2>
-    <p class="bulk-sum" id="bulk-sum">ぜんぶで <b>${total}</b>まい の うち レジェンド <b class="lg">${legends}</b>まい・あたらしい カード <b>${fresh.size}</b>しゅるい</p>
+    ${learnSide ? `<p class="bulk-sum" id="bulk-sum">レジェンド <b class="lg">${legends}</b>まい・あたらしい <b>${fresh.size}</b>しゅるい</p>`
+    : `<p class="bulk-sum" id="bulk-sum">ぜんぶで <b>${total}</b>まい の うち レジェンド <b class="lg">${legends}</b>まい・あたらしい カード <b>${fresh.size}</b>しゅるい</p>`}
     <p class="zk-total">のこり <b>${S.pts}</b>P</p>`)}
-    <ul class="bulk-rar" id="bulk-rar" aria-label="レアリティべつ の まい数">${rarHTML}</ul>
+    ${learnSide ? '' : `<ul class="bulk-rar" id="bulk-rar" aria-label="レアリティべつ の まい数">${rarHTML}</ul>`}
     ${legHTML}
     ${body}
   </main>`;

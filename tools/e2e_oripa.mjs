@@ -855,7 +855,7 @@ await page.click('[data-quit]'); await sheetClick('やめる');
   check('まとめ開封（おためし）：とくべつ枠と はずれ ほしょうは 1パックごと（2れんぞく はずれの つぎは かならず レジェンド・かぞえは パックごとに すすむ）', tr1.n === tr0.n + 10 && okPity && miss === tr1.miss && t5.r.per.every((p) => !p.sp || p.spL), JSON.stringify({ tr0: [tr0.n, tr0.miss], tr1: [tr1.n, tr1.miss], per: t5.r.per.map((p) => (p.sp ? 'L' : '-')).join('') }));
   const seenB = new Set(Object.keys(t5.s0.cards).filter((id) => t5.s0.cards[id] > 0)), expNew = [];
   for (const id of t5.r.ids) if (!seenB.has(id)) { seenB.add(id); expNew.push(id); }
-  check('まとめ開封の 結果：ぜんぶを グリッドで 1まいずつ の えんしゅつ なし。レジェンドは にじいろに 光る。はじめての しゅるいに NEW。上に あわせた かず（何まい中 レジェンド 何まい・あたらしい カード 何しゅるい）', await page.locator('.gacha').count() === 0 && t5.r.legendGlow && t5.r.news === expNew.length && t5.r.newIds.join() === expNew.join() && t5.r.sum === `ぜんぶで ${t5.r.cards}まい の うち レジェンド ${t5.r.legends}まい・あたらしい カード ${expNew.length}しゅるい`, t5.r.sum);
+  check('まとめ開封の 結果：ぜんぶを グリッドで 1まいずつ の えんしゅつ なし。レジェンドは にじいろに 光る。はじめての しゅるいに NEW。上に あわせた かず（何まい中 レジェンド 何まい・あたらしい カード 何しゅるい）', await page.locator('.gacha').count() === 0 && t5.r.legendGlow && t5.r.news === expNew.length && t5.r.newIds.join() === expNew.join() && t5.r.sum === `レジェンド ${t5.r.legends}まい・あたらしい ${expNew.length}しゅるい`, t5.r.sum);
   const bulkPlain = await plainOf('.bulk-card .card');
   await page.locator('.bulk-card').first().click(); await page.waitForTimeout(250); const bigB = await page.locator('#sheet:not([hidden]) .fcard').count(); const bigBP = await plainOf('#sheet:not([hidden]) .fcard'); await sheetClick('もどる');
   check('まとめ開封（おためし・がくしゅうモード）：結果の ならびも 大きい 表示も 名前・色・イラスト・コスト・P/T だけ', isPlainOk(bulkPlain) && isPlainOk(bigBP), JSON.stringify({ bulkPlain, bigBP }));
@@ -883,8 +883,10 @@ await page.click('[data-quit]'); await sheetClick('やめる');
   const resInfo = () => page.evaluate(() => {
     const rows = [...document.querySelectorAll('.bulk-row')].map((r) => ({ id: r.dataset.card, n: +r.dataset.n, isNew: !!r.querySelector('.new') }));
     const rar = Object.fromEntries([...document.querySelectorAll('#bulk-rar li')].map((li) => [li.dataset.rar, +li.querySelector('b').textContent]));
+    const head = [...document.querySelectorAll('.bulk-res > :not(.bulk-sumlist):not(.bulk-legs):not(.bulk-list)')].map((e) => e.innerText).join(' ').replace(/\s+/g, ' '); // カードの なまえ いがいの ことば
+    const rarEl = !!document.getElementById('bulk-rar');
     const sum = document.getElementById('bulk-sum').innerText.replace(/\s+/g, '');
-    return { big: document.querySelector('.bulk-res').classList.contains('big'), packs: +document.querySelector('.bulk-res').dataset.packs, rows, rar, sum, cards: document.querySelectorAll('.bulk-card').length, legChips: [...document.querySelectorAll('.bulk-leg-chip')].map((b) => b.dataset.card), dom: document.querySelectorAll('#app *').length };
+    return { head, rarEl, big: document.querySelector('.bulk-res').classList.contains('big'), packs: +document.querySelector('.bulk-res').dataset.packs, rows, rar, sum, cards: document.querySelectorAll('.bulk-card').length, legChips: [...document.querySelectorAll('.bulk-leg-chip')].map((b) => b.dataset.card), dom: document.querySelectorAll('#app *').length };
   });
   // まだ そろって いない パック（みならいは ここまでで ほぼ そろって いて とちゅうで コンプリートに なる）
   const p20 = await page.evaluate(() => [...document.querySelectorAll('[data-buyn][data-n="20"]:not([disabled])')].map((b) => b.dataset.buyn).find((id) => id !== 'p1' && id !== 'trial'));
@@ -893,6 +895,7 @@ await page.click('[data-quit]'); await sheetClick('やめる');
   check('第33弾 パック（TCG）×20：20パック・2000コイン・クールダウンは 1回（packAt 1つ）。結果は カードごとに まとめた ならび（合計・レアリティべつ・あたらしい しゅるい が あう）',
     sh20.s1.pts === sh20.s0.pts - 2000 && sh20.s1.opened === sh20.s0.opened + 20 && r20.big && r20.packs === 20 && r20.cards === 0 && tot20 === count(sh20.s1) - count(sh20.s0) && Object.values(r20.rar).reduce((t, x) => t + x, 0) === tot20 && new RegExp(`ぜんぶで${tot20}まい`).test(r20.sum) && r20.rows.filter((x) => x.isNew).length === +(/カード(\d+)しゅるい/.exec(r20.sum) || [])[1],
     JSON.stringify({ p20, pts: [sh20.s0.pts, sh20.s1.pts], tot20, rar: r20.rar, sum: r20.sum }));
+  check('第35弾 パック（TCG）の 結果は いままで どおり：「ぜんぶで ○まい」と レアリティべつの まい数（コモン・アンコモン・レア・レジェンド）を 出す', r20.rarEl && Object.keys(r20.rar).length >= 2 && /コモン/.test(r20.head) && /ぜんぶで/.test(r20.sum), JSON.stringify({ rar: r20.rar, sum: r20.sum }));
   await page.click('.bulk-res [data-back]'); await page.waitForTimeout(200);
   // おためし ×50（最大 400まい）：レジェンドの えんしゅつは「まとめて みる」で とばして 結果へ
   await setPts(6000); await go('trial'); await page.locator('.pop-trial').waitFor();
@@ -904,15 +907,18 @@ await page.click('[data-quit]'); await sheetClick('やめる');
   await page.locator('.bulk-res').waitFor(); const tRes = Date.now() - t50;
   const s50 = await state(), r50 = await resInfo(), tot50 = r50.rows.reduce((t, x) => t + x.n, 0);
   await shot('33_bulk_trial50');
-  const legN = r50.rar.L || 0, legKinds = new Set(r50.rows.filter((x) => BY_ID[x.id]?.rar === 'L').map((x) => x.id));
+  const legN = r50.rows.filter((x) => BY_ID[x.id]?.rar === 'L').reduce((t, x) => t + x.n, 0), legKinds = new Set(r50.rows.filter((x) => BY_ID[x.id]?.rar === 'L').map((x) => x.id));
   check('第33弾 おためし ×50：50パック・400まい・5000コイン。「まとめて みる」で のこりの レジェンドの えんしゅつを とばして すぐ 結果へ（えんしゅつは 1まいめ だけ）',
     s50.pts === s50a.pts - 5000 && s50.opened === s50a.opened + 50 && tot50 === 400 && count(s50) === count(s50a) + 400 && legFirst.all === 1 && legFirst.i === '0' && !(await page.locator('#bulk-leg').count()) && r50.big && r50.packs === 50,
     JSON.stringify({ pts: [s50a.pts, s50.pts], tot50, legFirst, tRes }));
   check('第33弾 おためし ×50：レジェンド枠は 1パックごと（50パック ぶん かぞえが すすむ・2れんぞく はずれの つぎは かならず → 50パックで 16まい いじょう。はずれの かぞえは 2 まで）',
     s50.trial.n === s50a.trial.n + 50 && s50.trial.miss <= 2 && legN >= 16 && Object.values(s50.trial.got).reduce((t, x) => t + x, 0) - Object.values(s50a.trial.got).reduce((t, x) => t + x, 0) === 400,
     JSON.stringify({ n: [s50a.trial.n, s50.trial.n], miss: s50.trial.miss, legN }));
-  check('第33弾 結果一覧（×50）：合計 400まい・レアリティべつの まい数・あたらしい しゅるい・出た レジェンドの いちらん（しゅるいが あう）。カードの 絵は ならべず かるい（DOM 2000 いか）',
-    new RegExp(`ぜんぶで400まい`).test(r50.sum) && Object.values(r50.rar).reduce((t, x) => t + x, 0) === 400 && r50.legChips.length === legKinds.size && r50.legChips.every((id) => legKinds.has(id)) && r50.cards === 0 && r50.dom < 2000,
+  const new50 = r50.rows.filter((x) => x.isNew).length;
+  check('第35弾 がくしゅうモード（おためし）の 結果：上は「レジェンド ○まい・あたらしい ○しゅるい」の 2つ だけ。レアリティべつの まい数（コモン・アンコモン・レア）は 出さない',
+    r50.sum === `レジェンド${legN}まい・あたらしい${new50}しゅるい` && !r50.rarEl && !Object.keys(r50.rar).length && !/コモン|アンコモン|レア(?!ジェンド)|レアリティ/.test(r50.head) && !/ぜんぶで/.test(r50.head), JSON.stringify({ sum: r50.sum, rarEl: r50.rarEl, head: r50.head.slice(0, 200) }));
+  check('第33弾 結果一覧（×50）：合計 400まい・あたらしい しゅるい・出た レジェンドの いちらん（しゅるいが あう）。カードの 絵は ならべず かるい（DOM 2000 いか）',
+    tot50 === 400 && r50.legChips.length === legKinds.size && r50.legChips.every((id) => legKinds.has(id)) && r50.cards === 0 && r50.dom < 2000,
     JSON.stringify({ rar: r50.rar, legChips: r50.legChips.length, legKinds: legKinds.size, dom: r50.dom }));
   await page.locator('.bulk-leg-chip').first().click(); await page.waitForTimeout(250);
   const legBig = await page.locator('#sheet:not([hidden]) .fcard').count(); await sheetClick('もどる');
