@@ -1,8 +1,10 @@
 // Google Apps Script（GAS）で くばる ための「1ファイル版」を つくる
-// つかいかた：node tools/build_gas.mjs   → gas/ に Code.gs・index.html・appsscript.json が できる
+// つかいかた：node tools/build_gas.mjs
+//   → gas/      ＝ さんすうオリパ専用（職場の GAS に はる もの）：Code.gs（tools/gas_Code.gs）・oripa.html・appsscript.json（2026-12-02 第31弾）
+//   → gas-main/ ＝ 本編（マスマティック・ザ・ギャザリング）の GAS：Code.gs（tools/gas_main_Code.gs）・index.html・cards.json・appsscript.json
 // しくみは リポジトリの tools/build_gas.mjs（アルカナンバー）と おなじ
 import { execFileSync } from 'child_process';
-import { readFileSync, writeFileSync, mkdirSync } from 'fs';
+import { readFileSync, writeFileSync, mkdirSync, unlinkSync } from 'fs';
 import { createHash } from 'crypto';
 import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
@@ -32,10 +34,14 @@ const LOADER = `(function () {
 })();
 `;
 
-mkdirSync(OUT, { recursive: true });
+const OUT_MAIN = join(ROOT, 'gas-main');
+mkdirSync(OUT, { recursive: true }); mkdirSync(OUT_MAIN, { recursive: true });
 const BUILT = Date.now();
-const TEMPLATE = readFileSync(join(ROOT, 'tools/gas_Code.gs'), 'utf8');
-const SERVER = createHash('sha256').update(TEMPLATE).digest('hex').slice(0, 12); // サーバーの しくみの 版
+const ver = (t) => createHash('sha256').update(t).digest('hex').slice(0, 12); // サーバーの しくみの 版
+const TEMPLATE = readFileSync(join(ROOT, 'tools/gas_main_Code.gs'), 'utf8'); // 本編
+const SERVER = ver(TEMPLATE);
+const O_TEMPLATE = readFileSync(join(ROOT, 'tools/gas_Code.gs'), 'utf8'); // さんすうオリパ専用
+const O_SERVER = ver(O_TEMPLATE);
 // JS：モジュールを 1つに まとめる（ふるい iPad でも うごくように safari14 むけ）
 const js = esbuild(['js/ui/app.js', '--bundle', '--format=iife', '--minify', '--target=safari14', '--charset=utf8', '--legal-comments=none']);
 // 絵（img/）は GAS に ファイルを おけないので、CSS の 中に data URL で うめこむ
@@ -53,9 +59,9 @@ let html = readFileSync(join(ROOT, 'index.html'), 'utf8')
   .replace(/^(<!doctype html>\n)/i, `$1<!--mtg-built:${BUILT} server:${SERVER}-->\n`); // 「ゲームを 最新に する」で どちらが 新しいか・サーバーと あうかを 見る
 if (!html.includes('<!--mtg-built:')) throw new Error('版の しるしが ない');
 if (html.includes('src="js/') || html.includes('href="css/')) throw new Error('のこった ファイル よみこみが ある');
-writeFileSync(join(OUT, 'index.html'), html);
+writeFileSync(join(OUT_MAIN, 'index.html'), html);
 
-// さんすうオリパ（合体版。2026-12-01）：おなじ GAS の プロジェクトで くばる（URL の おしりに ?app=oripa）。docs/SANSU_ORIPA.md 18章
+// さんすうオリパ（合体版）：オリパ専用の GAS の プロジェクトで くばる（第31弾。docs/SANSU_ORIPA.md 18章・31章）
 //   sansu-oripa.html（build_oripa.mjs）を もとに、本編と おなじ ように CSS と JS を base64 に して LOADER で うごかす
 execFileSync('node', ['tools/build_oripa.mjs'], { cwd: ROOT, stdio: 'ignore' });
 const ORIPA_SRC = readFileSync(join(ROOT, 'sansu-oripa.html'), 'utf8');
@@ -70,7 +76,7 @@ const oripaHtml = (() => {
   for (const m of styles.slice(1)) h = h.replace(m[0], '');
   h = h.replace(/ *<meta name="viewport"[^>]*>\n?/, '') // GAS では Code.gs の addMetaTag で つける
     .replace('<head>', '<head>\n<base target="_top">')
-    .replace(/^(<!doctype html>\n)/i, `$1<!--oripa-built:${BUILT} server:${SERVER}-->\n`);
+    .replace(/^(<!doctype html>\n)/i, `$1<!--oripa-built:${BUILT} server:${O_SERVER}-->\n`);
   if (!h.includes('<!--oripa-built:') || /<style>[^<]{20000}/.test(h)) throw new Error('oripa.html の 版の しるし／CSS が おかしい');
   return h;
 })();
@@ -89,11 +95,18 @@ const sets = { // 弾：先生が せってい シートで えらべる もの
 const code = TEMPLATE.replace('/*CARDS*/{}', JSON.stringify(cards))
   .replace('/*BUILT*/0', String(BUILT)).replace("/*SERVER*/''", `'${SERVER}'`).replace('/*ORIPA_BUILT*/0', String(BUILT))
   .replace(/\/\*SETS\*\/\{[^}]*\}/, JSON.stringify(sets));
-writeFileSync(join(OUT, 'Code.gs'), code);
+writeFileSync(join(OUT_MAIN, 'Code.gs'), code);
 // 「ゲームを 最新に する」で サーバーが とる カードの 一覧（新しい カードを サーバーの デッキ チェックが しって いるように）
-writeFileSync(join(OUT, 'cards.json'), JSON.stringify({ server: SERVER, built: BUILT, cards, sets }));
-writeFileSync(join(OUT, 'appsscript.json'), JSON.stringify({
+writeFileSync(join(OUT_MAIN, 'cards.json'), JSON.stringify({ server: SERVER, built: BUILT, cards, sets }));
+// さんすうオリパ専用の Code.gs：リアルタイムたいせんの デッキ チェック用に カードの 点数と 色だけ 書きこむ
+const ocode = O_TEMPLATE.replace('/*CARDS*/{}', JSON.stringify(cards)).replace("/*SERVER*/''", `'${O_SERVER}'`).replace('/*ORIPA_BUILT*/0', String(BUILT));
+if (/\/\*(CARDS|SERVER|ORIPA_BUILT)\*\//.test(ocode)) throw new Error('オリパの Code.gs に うめこみ わすれ');
+writeFileSync(join(OUT, 'Code.gs'), ocode);
+const manifest = JSON.stringify({
   timeZone: 'Asia/Tokyo', exceptionLogging: 'STACKDRIVER', runtimeVersion: 'V8',
   webapp: { executeAs: 'USER_DEPLOYING', access: 'DOMAIN' }, // 学内（ドメイン内）だけ。ひらいた 人の 学校アカウントが わかる
-}, null, 2) + '\n');
-console.log(`gas/ に できた：index.html ${(Buffer.byteLength(html) / 1024).toFixed(0)}KB、oripa.html ${(Buffer.byteLength(oripaHtml) / 1024).toFixed(0)}KB、Code.gs（カード ${Object.keys(cards).length}種）`);
+}, null, 2) + '\n';
+writeFileSync(join(OUT, 'appsscript.json'), manifest); writeFileSync(join(OUT_MAIN, 'appsscript.json'), manifest);
+// まえの 版で gas/ に あった 本編の ファイルは gas-main/ へ（gas/ は オリパ専用）
+for (const f of ['index.html', 'cards.json']) { try { unlinkSync(join(OUT, f)); } catch { /* もう ない */ } }
+console.log(`gas/（オリパ専用）に できた：oripa.html ${(Buffer.byteLength(oripaHtml) / 1024).toFixed(0)}KB、Code.gs ${(Buffer.byteLength(ocode) / 1024).toFixed(0)}KB（SERVER_VER ${O_SERVER}）／ gas-main/（本編）：index.html ${(Buffer.byteLength(html) / 1024).toFixed(0)}KB、Code.gs（カード ${Object.keys(cards).length}種・SERVER_VER ${SERVER}）`);

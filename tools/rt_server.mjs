@@ -1,6 +1,6 @@
-// リアルタイムたいせんを 手元で ためす ための サーバー：ゲームの ファイルを くばり、gas/Code.gs を「にせものの Google」（tools/gasmock.mjs）で うごかす
+// リアルタイムたいせんを 手元で ためす ための サーバー：ゲームの ファイルを くばり、gas-main/Code.gs（本編の GAS。第31弾〜）を「にせものの Google」（tools/gasmock.mjs）で うごかす
 // つかいかた：node tools/build_gas.mjs && node tools/rt_server.mjs   → http://localhost:8125/ を 2つの タブ（べつの ブラウザ・シークレット ウィンドウ）で ひらく
-// ・1ファイル版（GAS に 上げる もの）で ためす ときは http://localhost:8125/gas/index.html
+// ・1ファイル版（GAS に 上げる もの）で ためす ときは http://localhost:8125/gas-main/index.html
 // ・ページには google.script.run の かわり（/rpc に POST する）を さしこむ。Code.gs は 1つ なので、2つの タブが おなじ へやを 見る
 // ・/ctl に POST：{ down: true|false }（サーバーが おちた ふり）、{ skew: ミリ秒 }（サーバーの 時計を すすめる）
 import http from 'http';
@@ -12,7 +12,7 @@ import { makeGas } from './gasmock.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const PORT = Number(process.env.PORT || 8125);
-const { G, setUser } = makeGas('');
+const { G, setUser } = makeGas('', { file: 'gas-main/Code.gs' });
 const GDate = vm.runInContext('Date', G), realNow = GDate.now;
 let down = false, skew = 0, calls = 0;
 GDate.now = () => realNow() + skew;

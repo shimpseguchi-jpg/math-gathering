@@ -1,6 +1,7 @@
-// gas/Code.gs を Google の かわりの「にせもの」で うごかす（tools/gastest.mjs と ブラウザの テストで つかう）
+// gas/Code.gs（さんすうオリパ専用）・gas-main/Code.gs（本編）を Google の かわりの「にせもの」で うごかす（tools/gastest.mjs と ブラウザの テストで つかう）
+// makeGas(さいしょの ユーザー, { file: 'gas/Code.gs'（きまり）| 'gas-main/Code.gs', share: べつの makeGas の けっか（おなじ スプレッドシート・スクリプト プロパティ・キャッシュを つかう。第31弾：まえの 版との セーブ互換を しらべる） })
 import { readFileSync } from 'fs';
-import { dirname, join } from 'path';
+import { dirname, join, isAbsolute } from 'path';
 import { fileURLToPath } from 'url';
 import { createHash, randomUUID } from 'crypto';
 import vm from 'vm';
@@ -8,8 +9,8 @@ import vm from 'vm';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 export const OWNER = 'sensei@school.ed.jp';
 // → { G: Code.gs の 関数, book: シート, setUser(メール) }
-export function makeGas(first = 'taro@school.ed.jp') {
-const code = readFileSync(join(ROOT, 'gas/Code.gs'), 'utf8');
+export function makeGas(first = 'taro@school.ed.jp', opt = {}) {
+const code = readFileSync(isAbsolute(opt.file || '') ? opt.file : join(ROOT, opt.file || 'gas/Code.gs'), 'utf8');
 // ---- にせの スプレッドシート ----
 function makeSheet(name) {
   const sh = { name, cells: [], maxRows: 1000, maxCols: 26, frozen: 0 };
@@ -36,24 +37,26 @@ function makeSheet(name) {
     deleteRow: (r) => { sh.cells.splice(r - 1, 1); }, setFrozenRows: (n) => { sh.frozen = n; }, getName: () => name, hideSheet: () => { sh.hidden = true; },
   };
 }
-const book = { sheets: {} };
+const book = opt.share ? opt.share.book : { sheets: {} };
 const ss = {
   getSheetByName: (n) => book.sheets[n] || null,
   insertSheet: (n) => (book.sheets[n] = makeSheet(n)),
   getUrl: () => 'https://docs.google.com/spreadsheets/d/xxx',
 };
-const props = {};
-const cache = {};
+const props = opt.share ? opt.share.props : {};
+const cache = opt.share ? opt.share.cache : {};
 let user = first;
 let noFile = false;
 const fetched = [];
 // にせの GitHub：ファイルの なかみを かえて ためせる（web.edit(name, text) → text）
 let edit = (name, text) => text;
+let missing = () => null;
 const web = (url) => {
   if (url.startsWith('https://api.github.com/')) return JSON.stringify({ sha: 'abc1234def' });
-  const m = /raw\.githubusercontent\.com\/[^/]+\/[^/]+\/[^/]+\/gas\/(.+)$/.exec(url);
+  const m = /raw\.githubusercontent\.com\/[^/]+\/[^/]+\/[^/]+\/(gas|gas-main)\/(.+)$/.exec(url);
   if (!m) return null;
-  try { return edit(m[1], readFileSync(join(ROOT, 'gas', m[1]), 'utf8')); } catch { return null; }
+  let t = null; try { t = readFileSync(join(ROOT, m[1], m[2]), 'utf8'); } catch { t = missing(m[2], m[1]); } // ない ファイルは missing で きめられる（第31弾：まえの 版の GitHub を まねる）
+  return t == null ? null : edit(m[2], t, m[1]);
 };
 const page = (content) => { const o = { content, setTitle: () => o, setXFrameOptionsMode: () => o, addMetaTag: () => o }; return o; };
 const ctx = {
@@ -79,5 +82,5 @@ const ctx = {
 vm.createContext(ctx);
 vm.runInContext(code, ctx);
 const G = ctx;
-return { G, book, setUser: (u) => { user = u; }, fetched, setWeb: (f) => { edit = f; }, setNoFile: (v) => { noFile = v; }, cache, props };
+return { G, book, setUser: (u) => { user = u; }, fetched, setWeb: (f) => { edit = f; }, setMissing: (f) => { missing = f; }, setNoFile: (v) => { noFile = v; }, cache, props };
 }

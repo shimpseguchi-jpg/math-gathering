@@ -570,3 +570,17 @@ TCGモードが ひらく まえの ホーム・がくしゅうメニュー・�
 - 先生画面：「コイン いま・GP いま」の つぎに「コイン きょう・こんしゅう・こんげつ・ぜんぶ」「GP ぜんぶ」の 列。サーバー（`oripaProgress_`）は `tot` と さいきん 45日 の `days` を わたし、きかんは **先生の 端末の 日づけ** で けいさん する。`tot` が ない セーブ（まだ 新しい ゲームで ひらいて いない）は いまの コイン・GP を ぜんぶ と して 出す
 - **Code.gs が かわる**（`oripaProgress_`）→ SERVER_VER が かわる・**GAS の 再デプロイが いる**
 - テスト用：`#dbg` の とき `window.__oripaTest.now(ミリ秒)`（あつめた きろくの「いま」を きめる。null で もとに もどす）
+
+## 31. GAS を さんすうオリパ専用に（2026-12-02）
+
+- 職場の GAS は **オリパ専用**：`tools/gas_Code.gs` → `gas/Code.gs`（`gas/oripa.html`・`gas/appsscript.json`）。本編の サーバーの きのうは 入れない
+  - のこす：オリパの セーブ（`mtgOripaLoad`・`mtgOripaSave`・`mtgOripaImport`）・先生画面（`mtgOripaClass`）・`mtgConfig`（先生か どうか だけ）・QR たいせんの ゆうびんうけ（`mtgQr…`）・リアルタイムたいせん（`mtgRt…`。本編の「デッキの点」は つけない）・`mtgAdminUpdate`（`gas/oripa.html` だけ とる）
+  - のぞく：本編の ひきつぎ・ゴースト・デッキの点・ランキング・レイド・きょうの ぼうけん・本編の あいことば・開発モード（`mtgAdminGet`・`mtgAdminSave`）・ひっこし・本編 index.html の 配信・cards.json
+  - `doGet` は いつも オリパ（`/exec` でも `?app=oripa` でも）
+- **セーブ互換**：`who_`（スクリプト プロパティ `SALT` ＋ メール の SHA-256 の 24けた）・「ひきつぎ」シートの 行（ひと ＝ 読めない 番号 ＋「:oripa」・日時・大きさ・45000字ずつ）・`saveTo_`・`saveOf_` は まえの 版と 1文字も かえない。**いまの プロジェクトの Code.gs を はりかえる**（プロジェクト・シートを つくりなおすと SALT と シートが かわって セーブが よめなく なる。gas/README.md の ⚠️）
+  - gastest の「セーブ互換」：まえの 版（本編 いっしょ。きまりは gas-main/Code.gs、`OLD_GAS=ファイル` で ほんとうの まえの gas/Code.gs も）で 書いた セーブ・SALT・シートを、おなじ スプレッドシート・プロパティの まま オリパ専用が よめる／書いた ものを まえの 版も よめる／先生画面も 出る／まえの 版の「最新に する」で とった オリパも 出せる
+  - 「ゲーム本体」シートの 3れつめ（オリパ）・`ORIPA_META` は まえの 版と おなじ（はりかえた だけで、まえに とった オリパが そのまま 出る）。`GAME_META`（本編）は「最新に する」で けす
+- 本編は のこす：`tools/gas_main_Code.gs` → `gas-main/`（Code.gs・index.html・cards.json）。GitHub Pages・単体版・本編の テストは そのまま
+- オリパの 画面には いま リアルタイムたいせん（あいことばの へや）への 入口は ない（本編・単体版の メニュー だけ）。サーバーの きのうは のこして ある
+- `oripaGame_` は「とった オリパの 版 ≧ Code.gs の 版」なら とった ほうを 出す（まえは「＞」。まえの 版で 上げた ふるい `oripa` ファイルが のこって いても つかわない ため）
+- テスト用：`tools/gasmock.mjs` の `makeGas(ユーザー, { file, share })`（`share`：おなじ スプレッドシート・プロパティ・キャッシュ）・`setMissing`（ない ファイルを まねる）

@@ -1,9 +1,13 @@
-// gas/Code.gs を Google の かわりの 「にせもの」で うごかして しらべる（スプレッドシート・キャッシュ・ロック・ログイン）
+// gas-main/Code.gs（本編）と gas/Code.gs（さんすうオリパ専用。第31弾）を Google の かわりの 「にせもの」で うごかして しらべる（スプレッドシート・キャッシュ・ロック・ログイン）
 // つかいかた：node tools/build_gas.mjs && node tools/gastest.mjs
 import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
 import vm from 'vm';
-import { makeGas, OWNER } from './gasmock.mjs';
+import { readFileSync } from 'fs';
+import { makeGas as makeGas0, OWNER } from './gasmock.mjs';
+// 本編の GAS（gas-main/Code.gs）。さんすうオリパ専用（gas/Code.gs）の テストは うしろの 方（第31弾〜）
+const MAIN_FILE = 'gas-main/Code.gs';
+const makeGas = (u, o = {}) => makeGas0(u, { file: MAIN_FILE, ...o });
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const { G, book, setUser, fetched, setWeb, cache, props } = makeGas();
@@ -191,7 +195,7 @@ ok(rows('デッキの点').length > 1100, `デッキの点が 1000行を こえ�
 setUser(OWNER);
 ok(G.doGet().content === 'FILE:index', 'はじめは clasp で 上げた index を 出す');
 let info = G.mtgAdminUpdate();
-ok(info.from === 'file' && fetched.some((u) => u.includes('/abc1234def/gas/index.html')), 'おなじ 版なら ファイルの まま（コミットの sha で とる）');
+ok(info.from === 'file' && fetched.some((u) => u.includes('/abc1234def/gas-main/index.html')), 'おなじ 版なら ファイルの まま（コミットの sha で とる）');
 const bump = (n, s) => (n === 'index.html' ? s.replace(/<!--mtg-built:(\d+)/, (_, b) => `<!--mtg-built:${+b + 1000}`) : s.replace(/"cards":\{/, '"cards":{"NEW1":[2,"R"],'));
 setWeb(bump);
 info = G.mtgAdminUpdate();
@@ -227,59 +231,103 @@ throws(() => G.mtgAdminUpdate(), '子どもは 最新に できない');
   m.G.mtgAdminUpdate();
   ok(m.G.doGet().content.includes('pack-js'), 'mtgAdminUpdate の あとは とって きた ゲームを 出す（おなじ 版でも）'); }
 
-// ---- さんすうオリパ（?app=oripa。2026-12-01 第18弾）：おなじ デプロイで くばる・セーブは「ひきつぎ」シートの べつの 行 ----
-{ const m = makeGas('taro@school.ed.jp'), O = m.G, oRows = () => (m.book.sheets['ひきつぎ']?.sh.cells || []).slice(1).filter((r) => r && r.some((x) => x !== ''));
-  ok(O.doGet({ parameter: { app: 'oripa' } }).content === 'FILE:oripa' && O.doGet({ parameter: {} }).content === 'FILE:index' && O.doGet().content === 'FILE:index', 'オリパ：?app=oripa で oripa.html、ふだんは 本編の index.html');
+// ---- さんすうオリパ専用の Code.gs（gas/Code.gs。2026-12-02 第31弾）：本編の きのうは ない・いつも オリパ ----
+const OG = (u, o = {}) => makeGas0(u, o); // gas/Code.gs
+{ const m = OG('taro@school.ed.jp'), O = m.G;
+  const keepFns = ['doGet', 'mtgConfig', 'mtgOripaLoad', 'mtgOripaSave', 'mtgOripaImport', 'mtgOripaClass', 'mtgQrHost', 'mtgQrGet', 'mtgQrAnswer', 'mtgQrPoll', 'mtgQrEnd', 'mtgRtCreate', 'mtgRtJoin', 'mtgRtSync', 'mtgRtEnd', 'mtgAdminUpdate'];
+  const goneFns = ['mtgSaveUpload', 'mtgSaveDownload', 'mtgSubmitGhost', 'mtgRandomGhost', 'mtgReport', 'mtgResult', 'mtgRanking', 'mtgMyGhosts', 'mtgRaidAdd', 'mtgRaidState', 'mtgRaidDefend', 'mtgRaidSubmit', 'mtgRaidGhost', 'mtgDailySubmit', 'mtgDailyBoard', 'mtgRedeem', 'mtgAdminGet', 'mtgAdminSave', 'mtgMigrate'];
+  const pub = Object.keys(O).filter((k) => /^(mtg|doGet)/.test(k) && typeof O[k] === 'function');
+  ok(keepFns.every((f) => typeof O[f] === 'function') && goneFns.every((f) => typeof O[f] !== 'function') && pub.sort().join() === keepFns.slice().sort().join(),
+    `オリパ専用：のこす きのう（オリパの セーブ・先生画面・QR の ゆうびんうけ・リアルタイムたいせん・最新に する）だけ。本編の きのう（ひきつぎ・ゴースト・ランキング・レイド・きょうの ぼうけん・あいことば・開発モード・ひっこし）は ない（${pub.join(',')}）`);
+  ok(O.doGet().content === 'FILE:oripa' && O.doGet({ parameter: {} }).content === 'FILE:oripa' && O.doGet({ parameter: { app: 'oripa' } }).content === 'FILE:oripa' && O.doGet({ parameter: { app: 'main' } }).content === 'FILE:oripa', 'オリパ専用：doGet は いつも オリパ（/exec でも ?app=oripa でも）');
+  const cf = O.mtgConfig();
+  ok(cf.login === true && cf.admin === false && Object.keys(cf).sort().join() === 'admin,login', 'オリパ専用：mtgConfig は 先生か どうか だけ');
+  ok(!/index\.html|mtgSubmitGhost|mtgRaid|ランキング|ゴースト/.test(readFileSync(join(ROOT, 'gas/Code.gs'), 'utf8').replace(/\/\/.*$/gm, '')), 'オリパ専用：Code.gs に 本編の しくみ（index.html・ゴースト・レイド・ランキング）が ない');
   ok(O.mtgOripaLoad() === null, 'オリパ：はじめは サーバーに セーブが ない');
   const dev = JSON.stringify({ 'motg-sansu-oripa-v1': JSON.stringify({ pts: 777, gp: 3, cards: { W10: 2 }, learn: { kaki: { ok: 4, clear: 0 } }, tcg: 1 }), 'motg-sansu-oripa:mtg-sound-v1': '1' });
+  const oRows = () => (m.book.sheets['ひきつぎ']?.sh.cells || []).slice(1).filter((r) => r && r.some((x) => x !== ''));
   const im = O.mtgOripaImport(dev);
   ok(im.imported === true && im.size === dev.length && O.mtgOripaLoad().data === dev, 'オリパ：はじめて ひらいた 端末の セーブを とりこむ');
-  const other = JSON.stringify({ 'motg-sansu-oripa-v1': JSON.stringify({ pts: 5 }) });
-  const im2 = O.mtgOripaImport(other);
-  ok(im2.imported === false && im2.data === dev && O.mtgOripaLoad().data === dev, 'オリパ：サーバーに もう セーブが ある ときは とりこまない（上書き しない。サーバーの セーブを かえす）');
+  const im2 = O.mtgOripaImport(JSON.stringify({ 'motg-sansu-oripa-v1': JSON.stringify({ pts: 5 }) }));
+  ok(im2.imported === false && im2.data === dev && O.mtgOripaLoad().data === dev, 'オリパ：サーバーに もう セーブが ある ときは とりこまない（上書き しない）');
   const later = JSON.stringify({ 'motg-sansu-oripa-v1': JSON.stringify({ pts: 990, gp: 6, cards: { W10: 3, G01: 1 } }) });
   O.mtgOripaSave(later);
-  ok(O.mtgOripaLoad().data === later && oRows().length === 1, 'オリパ：あずけなおすと 上書き（1人 1行）');
+  ok(O.mtgOripaLoad().data === later && oRows().length === 1 && /^[0-9a-f]{24}:oripa$/.test(oRows()[0][0]), 'オリパ：あずけなおすと 上書き（1人 1行・ひと ＝ 読めない 番号 ＋「:oripa」）');
   const big = JSON.stringify({ 'motg-sansu-oripa-v1': 'y'.repeat(130000) });
-  O.mtgOripaSave(big); ok(O.mtgOripaLoad().data === big, 'オリパ：大きな セーブも わけて のこす'); O.mtgOripaSave(later);
-  ok(O.mtgSaveDownload() === null, 'オリパの セーブは 本編の ひきつぎとは べつ（本編の もどすには 出ない）');
-  O.mtgSaveUpload('{"mtg-adventure-v1":"x"}');
-  ok(O.mtgOripaLoad().data === later && O.mtgSaveDownload().data === '{"mtg-adventure-v1":"x"}' && oRows().length === 2, '本編の ひきつぎを あずけても オリパの セーブは かわらない');
+  O.mtgOripaSave(big); ok(O.mtgOripaLoad().data === big && oRows()[0].length >= 6, 'オリパ：大きな セーブも 45000字ずつ わけて のこす'); O.mtgOripaSave(later);
   ok(!JSON.stringify(m.book.sheets['ひきつぎ'].sh.cells).includes('taro'), 'オリパ：シートに メールアドレスが ない');
-  m.setUser('hanako@school.ed.jp');
-  ok(O.mtgOripaLoad() === null, 'オリパ：ほかの 人の セーブは 見えない');
+  m.setUser('hanako@school.ed.jp'); ok(O.mtgOripaLoad() === null, 'オリパ：ほかの 人の セーブは 見えない');
   throws(() => O.mtgOripaSave('こわれた'), 'オリパ：こわれた セーブは うけとらない');
-  m.setUser('');
-  throws(() => O.mtgOripaLoad(), 'オリパ：ログイン していないと つかえない');
-  // ゲームを 最新に する：oripa.html も とる（あたらしい 版なら シートから 出す）
+  m.setUser(''); throws(() => O.mtgOripaLoad(), 'オリパ：ログイン していないと つかえない');
+  // さんすうオリパを 最新に する：oripa.html だけ とる
+  m.setUser('taro@school.ed.jp'); throws(() => O.mtgAdminUpdate(), '子どもは 最新に できない');
   m.setUser(OWNER);
-  const bumpO = (n, t) => (n === 'oripa.html' ? t.replace(/<!--oripa-built:(\d+)/, (_, b) => `<!--oripa-built:${+b + 1000}`) : n === 'index.html' ? t.replace(/<!--mtg-built:(\d+)/, (_, b) => `<!--mtg-built:${+b + 1000}`) : t);
+  const bumpO = (n, t) => (n === 'oripa.html' ? t.replace(/<!--oripa-built:(\d+)/, (_, b) => `<!--oripa-built:${+b + 1000}`) : t);
   m.setWeb(bumpO);
-  const inf = O.mtgAdminUpdate();
-  const oh = O.doGet({ parameter: { app: 'oripa' } }).content;
-  ok(inf.oripa.from === 'github' && m.fetched.some((u) => u.endsWith('/gas/oripa.html')) && oh.includes('<!--oripa-built:') && oh.includes('pack-js') && oh.length > 2000000, `最新に する：oripa.html も とって シートから 出す（${oh.length}字）`);
-  ok(O.doGet().content.includes('<!--mtg-built:') && !O.doGet().content.includes('oripa-built'), '最新に しても 本編は 本編の まま');
+  const inf = O.mtgAdminUpdate(), got = m.fetched.filter((u) => u.includes('raw.githubusercontent.com'));
+  const oh = O.doGet().content;
+  ok(inf.from === 'github' && got.length === 1 && got[0].endsWith('/abc1234def/gas/oripa.html') && oh.includes('<!--oripa-built:') && oh.includes('pack-js') && oh.length > 2000000 && !m.props.GAME_META, `最新に する：oripa.html だけ とって シートから 出す（${got.join(' ')}）`);
   for (const k of Object.keys(m.cache)) if (k.startsWith('oripa:')) delete m.cache[k];
-  ok(O.doGet({ parameter: { app: 'oripa' } }).content === oh, 'オリパ：キャッシュが きえても シートから おなじ もの');
-  m.setWeb((n, t) => (n === 'oripa.html' ? null : bumpO(n, t)));
-  const inf2 = O.mtgAdminUpdate();
-  ok(inf2.from === 'github' && inf2.oripa.from === 'file' && O.doGet({ parameter: { app: 'oripa' } }).content === 'FILE:oripa', 'oripa.html の ない ブランチ：本編だけ 最新に して、オリパは 上げた ファイル');
-  m.setWeb((n, t) => (n === 'oripa.html' ? t.replace(/server:\w+/, 'server:zzzz') : bumpO(n, t)));
-  throws(() => O.mtgAdminUpdate(), 'オリパの サーバーの 版が あわない ときは 最新に しない'); }
-{ const m = makeGas(OWNER); m.setNoFile(true);
-  ok(/mtgAdminUpdate/.test(m.G.doGet({ parameter: { app: 'oripa' } }).content), 'oripa.html が ない ときは あんないを 出す');
+  ok(O.doGet().content === oh, 'オリパ：キャッシュが きえても シートから おなじ もの');
+  m.setWeb((n, t) => (n === 'oripa.html' ? t.replace(/server:\w+/, 'server:zzzz') : t));
+  throws(() => O.mtgAdminUpdate(), 'オリパの サーバーの 版が あわない ときは 最新に しない');
+  m.setWeb((n, t) => (n === 'oripa.html' ? null : t));
+  throws(() => O.mtgAdminUpdate(), 'oripa.html が とれない ときは エラー（シートは そのまま）');
+  ok(O.doGet().content === oh, 'とれなかった ときも まえに とった オリパを 出す');
+  // リアルタイムたいせん：へやを つくって 入れる（デッキの チェックは Code.gs の カード）
+  const basic = Object.values(BY_ID).find((d) => d.basic && d.color === 'R').id, deck = Array(20).fill(basic);
+  m.setUser('taro@school.ed.jp'); const room = O.mtgRtCreate({ d: deck, n: [1, 2] });
+  m.setUser('hanako@school.ed.jp'); const j = O.mtgRtJoin({ c: room.c, d: deck, n: [3, 4] });
+  ok(/^\d{4}$/.test(room.c) && j.st === 'play' && j.foe.d.length === 20, 'オリパ専用：リアルタイムたいせんの へやは つかえる');
+  const e1 = O.mtgRtEnd({ c: room.c, k: room.k, why: 'resign' });
+  ok(e1.st === 'over' && e1.pts === null && !m.book.sheets['デッキの点'], 'オリパ専用：けっかで 本編の「デッキの点」は つけない（シートも つくらない）');
+  throws(() => O.mtgRtCreate({ d: deck.slice(0, 19), n: [0, 0] }), 'オリパ専用：デッキの チェックは そのまま（19まいは だめ）'); }
+{ const m = OG(OWNER); m.setNoFile(true);
+  ok(/mtgAdminUpdate/.test(m.G.doGet().content), 'oripa.html が ない（Code.gs だけ はった）ときは あんないを 出す');
   m.G.mtgAdminUpdate();
-  ok(m.G.doGet({ parameter: { app: 'oripa' } }).content.includes('oripa-built'), 'mtgAdminUpdate の あとは とって きた オリパを 出す'); }
+  ok(m.G.doGet().content.includes('oripa-built'), 'mtgAdminUpdate の あとは とって きた オリパを 出す'); }
+
+// ---- 第31弾：セーブ互換（まえの 統合版 Code.gs → オリパ専用 Code.gs を おなじ プロジェクトに はりかえる）----
+// まえの 版（本編 いっしょ。OLD_GAS で ファイルを えらべる。きまりは gas-main/Code.gs）が 書いた セーブ・SALT・シートを、あたらしい オリパ専用が そのまま よみかきできるか
+{ const OLD = process.env.OLD_GAS || MAIN_FILE;
+  const old = makeGas0('taro@school.ed.jp', { file: OLD });
+  const sv = (pts) => JSON.stringify({ 'motg-sansu-oripa-v1': JSON.stringify({ pts, gp: 4, cards: { W10: 2 }, learn: { units: { add: { ok: 12, clear: 1, dan: 3 } } }, tot: { c: pts, g: 4 }, days: {} }), 'motg-sansu-oripa:no': '7' });
+  const a = sv(1234), b = sv(56), big = JSON.stringify({ 'motg-sansu-oripa-v1': 'z'.repeat(100000) });
+  old.G.mtgOripaSave(a);
+  old.setUser('hanako@school.ed.jp'); old.G.mtgOripaSave(b); old.G.mtgSaveUpload('{"mtg-adventure-v1":"main"}'); // 本編の ひきつぎも ある シート
+  old.setUser('jiro@school.ed.jp'); old.G.mtgOripaSave(big);
+  // まえの 版の「ゲームを 最新に する」：まえの GitHub（gas/ に index.html・cards.json・oripa.html。サーバーの 版は まえの 版の もの）を まねる
+  old.setUser(OWNER);
+  old.setMissing((n) => { try { return readFileSync(join(ROOT, n === 'oripa.html' ? 'gas' : 'gas-main', n), 'utf8'); } catch { return null; } });
+  const OV = old.G.SERVER_VER;
+  old.setWeb((n, t) => (n === 'oripa.html' ? t.replace(/<!--oripa-built:(\d+) server:\w*/, (_, x) => `<!--oripa-built:${+x + 5000} server:${OV}`)
+    : n === 'index.html' ? t.replace(/<!--mtg-built:(\d+) server:\w*/, (_, x) => `<!--mtg-built:${+x + 5000} server:${OV}`) : t.replace(/"server":"\w*"/, `"server":"${OV}"`)));
+  let oldUpd = ''; try { old.G.mtgAdminUpdate(); oldUpd = 'ok'; } catch (e) { oldUpd = e.message; }
+  const salt = old.props.SALT, rows0 = JSON.stringify(old.book.sheets['ひきつぎ'].sh.cells);
+  // おなじ スプレッドシート・スクリプト プロパティ（SALT）で、Code.gs だけ オリパ専用に はりかえる
+  const neu = OG('taro@school.ed.jp', { share: old }); neu.setNoFile(true);
+  const ra = neu.G.mtgOripaLoad(); neu.setUser('hanako@school.ed.jp'); const rb = neu.G.mtgOripaLoad(); neu.setUser('jiro@school.ed.jp'); const rbig = neu.G.mtgOripaLoad();
+  ok(salt && neu.props.SALT === salt && ra?.data === a && rb?.data === b && rbig?.data === big && JSON.stringify(neu.book.sheets['ひきつぎ'].sh.cells) === rows0,
+    `セーブ互換：まえの 版（${OLD}）が 書いた オリパの セーブを、オリパ専用が そのまま よめる（SALT・読めない 番号・45000字ずつの 行 が おなじ。よむ だけでは シートは かわらない）`);
+  neu.setUser('taro@school.ed.jp'); const a2 = sv(2000); neu.G.mtgOripaSave(a2);
+  old.setUser('taro@school.ed.jp');
+  const cells = neu.book.sheets['ひきつぎ'].sh.cells.slice(1).filter((r) => r && r[0]);
+  ok(old.G.mtgOripaLoad().data === a2 && cells.filter((r) => /:oripa$/.test(r[0])).length === 3 && cells.length === 4 && old.G.mtgSaveDownload() === null,
+    'セーブ互換：オリパ専用が 書いた セーブを まえの 版も よめる（もどしても だいじょうぶ）。1人 1行の まま・本編の ひきつぎの 行は さわらない');
+  neu.setUser(OWNER); const cl = neu.G.mtgOripaClass();
+  ok(cl.rows.length === 2 && cl.rows[0].no === 7 && cl.rows[0].units.add.dan === 3, 'セーブ互換：先生画面も まえの 版の セーブから 出る');
+  ok(oldUpd === 'ok' && neu.G.doGet().content.includes('oripa-built'), `セーブ互換：まえの 版の「ゲームを 最新に する」で とって あった オリパを、Code.gs だけ はりかえた あとも 出せる（${oldUpd}）`);
+  neu.setUser(''); throws(() => neu.G.mtgOripaLoad(), 'セーブ互換：ログイン なしでは よめない（まえと おなじ）'); }
 
 // ---- さんすうオリパの 先生画面（第19弾）：先生だけ・がくしゅうの すすみ だけ ----
-{ const m = makeGas('taro@school.ed.jp'), O = m.G;
+{ const m = OG('taro@school.ed.jp'), O = m.G;
   const dk = (ago) => { const d = new Date(Date.now() - ago * 864e5); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
   const DAYS = { [dk(0)]: [40, 2], [dk(3)]: [25, 0], [dk(60)]: [999, 9], 'x-1': [5, 5], [dk(1)]: ['7', -3] }; // 第30弾：あつめた きろく（60日 まえ・へんな キーは わたさない）
   const sv = (no, learn, pts, gp, extra = {}) => JSON.stringify({ 'motg-sansu-oripa-v1': JSON.stringify({ pts, gp, cards: { W10: 3, R26: 1 }, decks: [{ id: 'd0', cards: ['W10'] }], tcg: 1, learn, ...extra }), ...(no ? { 'motg-sansu-oripa:no': String(no) } : {}) });
   O.mtgOripaSave(sv(12, { units: { add: { ok: 31, clear: 1, dan: 4 }, sub: { ok: 3, clear: 0, dan: 1 }, mix: { ok: 0, dan: 1 }, word: { ok: 12, clear: 1, dan: 2 }, mul: { ok: 0 } }, kaki: { ok: 11, clear: 1 } }, 410, 9, { tot: { c: 1234.7, g: 21 }, days: DAYS }));
   m.setUser('hanako@school.ed.jp'); O.mtgOripaSave(sv(3, { units: { add: { ok: 5, dan: 2 } }, kaki: { ok: 2, clear: 0 } }, 120, 0));
   m.setUser('jiro@school.ed.jp'); O.mtgOripaSave(sv(0, { units: {} }, 200, 0));
-  m.setUser('saburo@school.ed.jp'); O.mtgSaveUpload('{"mtg-adventure-v1":"x"}'); // 本編の ひきつぎ（一覧には 出ない）
+  { const mm = makeGas('saburo@school.ed.jp', { share: m }); mm.G.mtgSaveUpload('{"mtg-adventure-v1":"x"}'); } // まえの 版で あずけた 本編の ひきつぎ（一覧には 出ない）
   m.setUser('taro@school.ed.jp');
   throws(() => O.mtgOripaClass(), '先生画面：先生で ない アカウントは よべない');
   m.setUser('');
@@ -297,11 +345,11 @@ throws(() => G.mtgAdminUpdate(), '子どもは 最新に できない');
   ok(Object.keys(t.units).join() === 'add,sub,chain,mix,word,mul' && rs[2].units.chain.dan === 1 && rs[2].units.chain.ok === 0 && rs[2].units.add.dan === 1 && rs[2].units.add.ok === 0, '先生画面：単元は 6つ（第28弾の 3つ いじょうの けいさん も。まだ ない 単元は 1だん・0もん）');
   m.setUser('ume@school.ed.jp'); O.mtgOripaSave('{"motg-sansu-oripa-v1":"こわれた"}');
   m.setUser(OWNER); ok(O.mtgOripaClass().rows.length === 3, '先生画面：こわれた セーブは とばす（ほかの 子は 出る）');
-  O.mtgAdminSave({ admins: [['tanaka@school.ed.jp', '2組']] }); m.setUser('tanaka@school.ed.jp');
+  m.book.sheets['かんりしゃ'].sh.cells[1] = ['Tanaka@school.ed.jp ', '2組']; m.setUser('tanaka@school.ed.jp'); // オリパ専用には 開発モードが ない：先生は シートに じかに 書く
   ok(O.mtgOripaClass().rows.length === 3, '先生画面：かんりしゃ シートに 書いた 先生も よべる'); }
 
-// ---- QR たいせんの 6けた コード（第26弾）：ゆうびんうけ ----
-{
+// ---- QR たいせんの 6けた コード（第26弾）：ゆうびんうけ（オリパ専用の Code.gs で）----
+{ const QG = OG('taro@school.ed.jp'), G = QG.G, cache = QG.cache;
   const OF = 'MTGQR1o|ab12|pwpwpwpwpwpwpwpwpwpwpwpw|' + 'A'.repeat(43) + '|x|192.168.1.5~5000~h', AN = 'MTGQR1a|cd34|qwqwqwqwqwqwqwqwqwqwqwqw|' + 'B'.repeat(43) + '|c|192.168.1.6~5001~h';
   const h = G.mtgQrHost({ p: OF });
   ok(/^\d{4}[A-I]{2}$/.test(h.c) && h.k.length >= 16 && h.left === 5 * 60 * 1000, `QR コード：ホストが よびかけを あずけると 6けた（すうじ 4つ＋A〜I 2つ）の コードと ひみつの 番号・のこり 5分 ${h.c}`);
