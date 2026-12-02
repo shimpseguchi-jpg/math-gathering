@@ -34,23 +34,27 @@ const mk = (id, side) => { const d = BY_ID[id], [p, t] = easyPT(d); return { uid
 // rng：0〜1 を かえす 関数（デッキを まぜる）
 function shuffle(a, rng) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 
-export function easyStart(pick, foe, rng = Math.random) {
+// rules（第36弾 ろうそくの森）：きまりを かえる とき だけ わたす（なければ がくしゅうモードの かんたんバトルの EASY の まま）
+//   { life, hand, maxMana, turns, refill（ターンの はじめに 手札が hand まいに なるまで ひく）, deck（じぶんの デッキの id。ある ときは pick を つかわない） }
+export function easyStart(pick, foe, rng = Math.random, rules = null) {
+  const R = { ...EASY, ...(rules || {}) };
   const side = (ids, life, who) => {
     const deck = shuffle(ids.map((id) => mk(id, who)), rng);
-    return { life, mana: 0, max: 0, deck, hand: deck.splice(0, EASY.hand), bf: [] };
+    return { life, mana: 0, max: 0, deck, hand: deck.splice(0, R.hand), bf: [] };
   };
-  const ids = pick.flatMap((id) => Array(EASY.copies).fill(id));
-  const s = { P: side(ids, EASY.life, 'P'), E: side(foe.deck, foe.life, 'E'), foe, turn: 1, who: 'P', over: null, log: [] };
+  const ids = R.deck ? [...R.deck] : pick.flatMap((id) => Array(R.copies).fill(id));
+  const s = { P: side(ids, R.life, 'P'), E: side(foe.deck, foe.life, 'E'), foe, turn: 1, who: 'P', over: null, log: [], R };
   beginTurn(s, 'P');
   return s;
 }
 
 // ターンの はじめ：最大マナ +1（10まで）・マナ ぜんかい・1まい ひく・じぶんの クリーチャーが おきる（こうげき できる）
 export function beginTurn(s, who) {
-  const me = s[who];
+  const me = s[who], R = s.R || EASY;
   s.who = who;
-  me.max = Math.min(EASY.maxMana, me.max + 1); me.mana = me.max;
-  const c = me.deck.shift(); if (c) me.hand.push(c);
+  me.max = Math.min(R.maxMana, me.max + 1); me.mana = me.max;
+  if (R.refill) { while (me.hand.length < R.hand && me.deck.length) me.hand.push(me.deck.shift()); } // 手札が hand まいに なるまで（ろうそくの森）
+  else { const c = me.deck.shift(); if (c) me.hand.push(c); }
   for (const c2 of me.bf) { c2.tapped = false; c2.fresh = false; c2.blocked = false; }
   for (const c2 of s[who === 'P' ? 'E' : 'P'].bf) c2.blocked = false;
 }
@@ -83,7 +87,7 @@ export function endTurn(s) {
   for (const c of [...s.P.bf, ...s.E.bf]) c.dmg = 0;
   if (s.over) return s.over;
   if (s.who === 'P') { beginTurn(s, 'E'); return null; }
-  if (s.turn >= EASY.turns) { s.over = s.P.life >= s.E.life ? 'win' : 'lose'; s.judged = true; return s.over; }
+  if (s.turn >= (s.R || EASY).turns) { s.over = s.P.life >= s.E.life ? 'win' : 'lose'; s.judged = true; return s.over; }
   s.turn++; beginTurn(s, 'P');
   return null;
 }

@@ -290,6 +290,27 @@ for (const u of ['add', 'sub', 'mix', 'mul']) {
   check('第30弾：trimDays は きょうから 400日 まえ までを のこす', Object.keys(trimDays({ '2025-10-29': [1, 0], '2025-10-28': [1, 0], '2026-12-02': [1, 0] }, at(12, 2))).join() === '2025-10-29,2026-12-02');
 }
 
+// ---- 第36弾：ろうそくの森（かんたんバトルの きまりを モードべつに）----
+{
+  const E = await import('../js/engine/easy.js'), CWm = await import('../js/data/candlewood.js');
+  const foe = { deck: Array(10).fill('G01'), life: 8 };
+  const a = E.easyStart(['G01', 'R76', 'W10', 'U18', 'K02'], foe, Math.random);
+  const h0 = a.P.hand.length; a.P.hand.length = 0; E.endTurn(a); E.endTurn(a);
+  check('第36弾：がくしゅうモードの かんたんバトルは いままで どおり（ライフ 10・手札 3まいで はじめ・ターンの はじめに 1まい ひく ので さいしょの ターンは 4まい・10ターン）', a.P.life === 10 && h0 === 4 && a.P.hand.length === 1 && (a.R.turns === 10) && a.P.deck.length + a.P.hand.length + h0 === 10 && a.P.deck.length === 5, JSON.stringify({ h0, hand: a.P.hand.length }));
+  const deck = [...CWm.startDeck(['R', 'G']), 'R26', 'R12', 'G29', 'R59', 'G01'];
+  const b = E.easyStart([], CWm.cwFoe(0), Math.random, { ...CWm.CW_RULES, deck });
+  const hb = b.P.hand.length, eb = b.E.hand.length; b.P.hand.length = 1; E.endTurn(b); E.endTurn(b);
+  check('第36弾 ろうそくの森：ライフ 6・手札は ターンの はじめに 2まいに なるまで ひく（あいても おなじ）・デッキは わたした 11まい', b.P.life === 6 && hb === 2 && eb === 2 && b.P.hand.length === 2 && b.P.deck.length === 11 - 2 - 1 && b.R.turns === 10, JSON.stringify({ hb, eb, hand: b.P.hand.length, deck: b.P.deck.length }));
+  const sd1 = CWm.startDeck(['R']), sd2 = CWm.startDeck(['W', 'K']);
+  check('第36弾：はじめの カードは 1色なら 3しゅるい×2まいの 6まい・2色なら 3まいずつ（コスト 2 いか の クリーチャー）', sd1.length === 6 && new Set(sd1).size === 3 && sd2.length === 6 && sd2.filter((id) => BY_ID[id].color.includes('W')).length === 3 && [...sd1, ...sd2].every((id) => BY_ID[id].cost <= 2 && BY_ID[id].types.includes('creature')));
+  const off = Array.from({ length: 300 }, () => CWm.offer2(['U', 'K']));
+  check('第36弾：ドラフト・ごほうびの 2まいは えらんだ 色の クリーチャー（ちがう 2しゅるい・レジェンドなし・P/T が 数で きまって いる）', off.every((o) => o.length === 2 && o[0] !== o[1] && o.every((id) => { const d = BY_ID[id]; return d.types.includes('creature') && d.rar !== 'L' && [...d.color].every((c) => 'UK'.includes(c)) && E.easyPT(d)[0] > 0; })));
+  const foes = CWm.CW_FOES.map((_, n) => CWm.cwFoe(n));
+  check('第36弾：あいては 7人・ライフ 4→8（4,5,5,6,7,7,8）・デッキは その 色の クリーチャー 10まい（おなじ カードは 2まいまで）', foes.length === 7 && foes.map((f) => f.life).join() === '4,5,5,6,7,7,8' && foes.every((f) => f.deck.length === 10 && f.deck.every((id) => [...BY_ID[id].color].every((c) => f.cols.includes(c)) && f.deck.filter((x) => x === id).length <= 2)), foes.map((f) => f.deck.length).join());
+  const lib = CWm.libraryOf({ R26: 1, W10: 3, G01: 0, ...Object.fromEntries(Object.values(BY_ID).filter((d) => d.rar === 'L').slice(0, 30).map((d) => [d.id, 1])) });
+  check('第36弾：図書館は もって いる レジェンドの クリーチャー だけ（P/T が 数で きまって いる もの）', lib.length > 0 && lib.every((d) => d.rar === 'L' && d.types.includes('creature') && E.easyPT(d)[0] > 0) && !lib.some((d) => d.id === 'W10'));
+}
+
 // ---- バトルポイント（第27弾）----
 {
   const H = 30 * 60 * 1000, T = 1e12;

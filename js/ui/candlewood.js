@@ -1,0 +1,194 @@
+// ろうそくの森（2026-12-02 第36弾・第1段。TCGモード。docs/SANSU_ORIPA.md 36章）：きまりと データは js/data/candlewood.js、バトルは ui/easybattle.js（easyFight）
+// ながれ：はじめる（バトルポイント 1点）→ 色を えらぶ（1色か 2色）→ 図書館（レジェンドを 1まい かりる）→ 2まいから 1まい × 4回 → 7人と 連戦
+//   勝つと 2まいから 1まい デッキに 入る。まけたら おわり。ランの ようすは セーブの cw.run（1つ）。おわったら けして、ベスト（勝った かず）だけ のこす
+//   バトルの とちゅうで アプリを とじた ときは、その バトルを はじめから（ランは つづく）
+import { BY_ID } from '../data/cards.js';
+import { PB_FACES } from '../data/pbfaces.js';
+import { CW_RULES, CW, CW_COLS, CW_COL_NAME, CW_FOES, cwFoe, startDeck, offer2, libraryOf } from '../data/candlewood.js';
+import { easyPT } from '../engine/easy.js';
+import { easyFight } from './easybattle.js';
+import { sheet, esc, ruby, toast, fullCard, cardFace as face0, byColorCost } from './view.js';
+import { sfx } from './sfx.js';
+
+const cardFace = (d) => face0(d).replace(/ data-term="[^"]*"/g, ''); // キーワードの 札は せつめいを 出さない（効果は つかわない）
+let C = null; // { app, get, save, back, bp, look }
+const S = () => C.get();
+const app = () => C.app();
+const W = () => { const s = S(); s.cw ||= { best: 0, runs: 0, clears: 0, run: null }; return s.cw; };
+const R = () => W().run;
+const save = () => C.save();
+const MAIN = 'zukan construct pb oripa pop cw';
+
+export function cwMenu(ctx) { C = ctx; C.look?.(); return menu(); }
+
+const pt = (id) => easyPT(BY_ID[id]);
+const faceImg = (f) => { const src = PB_FACES[f.id]; return src ? `<img class="pb-face eb-face" src="${src}" alt="" width="96" height="96">` : ''; };
+const nav = (label, attr) => `<div class="nav-row"><button type="button" class="btn ghost nav-back" ${attr}>◀ ${label}</button></div>`;
+const head = (sub, title) => `<div class="oripa-head"><div><p class="pop-mode">${sub}</p><h2 class="oripa-title">${title}</h2></div></div>`;
+const colChips = (cols) => cols.map((c) => `<i class="cw-col c-${c}">${CW_COL_NAME[c]}</i>`).join('');
+// えらぶ カード（大きめ）
+const pickCard = (id, attr) => { const d = BY_ID[id], [p, t] = pt(id); return `<button type="button" class="cw-pick ${d.rar === 'L' ? 'legend' : ''}" ${attr}>${cardFace(d)}<small>コスト ${d.cost}・${p}/${t}</small></button>`; };
+const deckHTML = (ids) => `<div class="cw-deck" id="cw-deck">${[...ids].sort((a, b) => byColorCost(BY_ID[a], BY_ID[b])).map((id) => { const [p, t] = pt(id); return `<button type="button" class="cw-dcard" data-see="${esc(id)}"><b>${BY_ID[id].cost}</b><span>${ruby(BY_ID[id].name)}</span><i>${p}/${t}</i></button>`; }).join('')}</div>`;
+
+// ---- 入口 ----
+function menu() {
+  const w = W(), r = w.run, bpOk = !C.bp || C.bp.ok();
+  app().innerHTML = `<main class="${MAIN} cw-menu">
+    ${nav('TCGモードへ', 'data-back="1"')}
+    ${head('TCGモード', 'ろうそくの森')}
+    <p class="pb-guide">${ruby('手札は いつも 2まい。うすい デッキで 森の 7人と 連戦しよう。勝つたびに カードが 1まい ふえる。まけたら おしまい！（つかうのは コストと パワー／タフネス だけ）')}</p>
+    <ul class="pb-stats cw-stats"><li><span>ベスト</span><b id="cw-best">${w.best}</b><small>人 / 7人</small></li><li><span>ちょうせん</span><b>${w.runs}</b><small>かい</small></li><li><span>森を ぬけた</span><b>${w.clears}</b><small>かい</small></li></ul>
+    ${r ? `<p class="cw-now">ちょうせん中：${colChips(r.cols || [])} ${r.deck ? `${r.wins}人 勝った・デッキ ${r.deck.length}まい` : 'じゅんびの とちゅう'}</p>
+      <div class="row-btns"><button type="button" class="btn primary" data-cont="1">つづきから</button><button type="button" class="btn" data-give="1">あきらめる</button></div>`
+    : `${C.bp ? C.bp.html() : ''}<div class="row-btns"><button type="button" class="btn primary" data-start="1" ${bpOk ? '' : 'disabled'}>はじめる<small>バトルポイント 1</small></button></div>`}
+  </main>`;
+  if (!r) C.bp?.watch(menu, 'main.cw-menu');
+  app().onclick = async (e) => {
+    const b = e.target.closest('button'); if (!b || b.disabled) return;
+    if (b.dataset.back) return C.back();
+    if (b.dataset.start) { if (C.bp && !C.bp.take()) return menu(); W().run = { step: 'color', cols: [], drafts: [], wins: 0 }; W().runs++; save(); sfx.tap?.(); return go(); }
+    if (b.dataset.cont) return go();
+    if (b.dataset.give) { const v = await sheet('<p>この ちょうせんを あきらめる？（ここまでの 勝ちは ベストに のこるよ）</p>', [{ label: 'あきらめる', value: 1, kind: 'primary' }, { label: 'やめる', value: 0 }], { title: 'ろうそくの森' }); if (v) endRun(false); }
+  };
+}
+// いまの ステップの 画面へ
+function go() {
+  const r = R(); if (!r) return menu();
+  const scr = { color: colorScr, lib: libScr, draft: draftScr, map: mapScr, reward: rewardScr }[r.step];
+  return scr ? scr() : menu();
+}
+
+// ---- 1. 色 ----
+function colorScr() {
+  const r = R(); let sel = [...(r.cols || [])];
+  const draw = () => {
+    app().innerHTML = `<main class="${MAIN} cw-color">
+      ${nav('ろうそくの森へ', 'data-menu="1"')}
+      ${head('ろうそくの森　1 / 3', '色を えらぶ')}
+      <p class="pb-guide">${ruby('1色か 2色。えらんだ 色の クリーチャーだけが 出て くるよ。')}</p>
+      <div class="cw-cols">${CW_COLS.map((c) => `<button type="button" class="cw-colbtn c-${c} ${sel.includes(c) ? 'on' : ''}" data-col="${c}" aria-pressed="${sel.includes(c)}">${CW_COL_NAME[c]}</button>`).join('')}</div>
+      <p class="cw-hint" id="cw-colsel">${sel.length ? `${sel.map((c) => CW_COL_NAME[c]).join('と ')}（はじめの カード：${sel.length === 1 ? '3しゅるい × 2まい' : '3まいずつ'}）` : 'まだ えらんで いないよ'}</p>
+      <div class="row-btns"><button type="button" class="btn primary" data-ok="1" ${sel.length ? '' : 'disabled'}>これで けってい</button></div>
+    </main>`;
+  };
+  draw();
+  app().onclick = (e) => {
+    const b = e.target.closest('button'); if (!b || b.disabled) return;
+    if (b.dataset.menu) return menu();
+    if (b.dataset.ok) { r.cols = sel; r.step = 'lib'; save(); return go(); }
+    const c = b.dataset.col; if (!c) return;
+    if (sel.includes(c)) sel = sel.filter((x) => x !== c); else if (sel.length < 2) sel.push(c); else return toast('2色まで だよ。どれかを はずしてね');
+    draw();
+  };
+}
+
+// ---- 2. 図書館 ----
+function libScr() {
+  const r = R(), legs = libraryOf(S().cards);
+  app().innerHTML = `<main class="${MAIN} cw-lib">
+    ${nav('ろうそくの森へ', 'data-menu="1"')}
+    ${head('ろうそくの森　2 / 3', '図書館（としょかん）')}
+    <p class="pb-guide">${ruby('もって いる レジェンドを 1まい かりて デッキに 入れよう（かりても へらないよ。この ちょうせん だけ。色は ちがっても だいじょうぶ）')}</p>
+    ${legs.length ? `<div class="cw-picks cw-libs">${legs.map((d) => pickCard(d.id, `data-leg="${esc(d.id)}"`)).join('')}</div>` : '<p class="cw-none">まだ レジェンドの クリーチャーを もって いないよ。パックで あつめよう！</p>'}
+    <div class="row-btns"><button type="button" class="btn" data-noleg="1">かりないで すすむ</button></div>
+  </main>`;
+  app().onclick = (e) => {
+    const b = e.target.closest('button'); if (!b || b.disabled) return;
+    if (b.dataset.menu) return menu();
+    if (b.dataset.leg || b.dataset.noleg) { r.leg = b.dataset.leg || null; r.step = 'draft'; r.offer = null; save(); return go(); }
+  };
+}
+
+// ---- 3. ドラフト（2まいから 1まい × 4）----
+function draftScr() {
+  const r = R();
+  if (!r.offer) { r.offer = offer2(r.cols); save(); }
+  app().innerHTML = `<main class="${MAIN} cw-draft">
+    ${nav('ろうそくの森へ', 'data-menu="1"')}
+    ${head(`ろうそくの森　3 / 3　ドラフト ${r.drafts.length + 1} / ${CW.draft}`, '1まい えらぶ')}
+    <p class="pb-guide">${ruby('どちらか 1まいを デッキに 入れよう。')}</p>
+    <div class="cw-picks cw-two">${r.offer.map((id) => pickCard(id, `data-take="${esc(id)}"`)).join('')}</div>
+  </main>`;
+  app().onclick = (e) => {
+    const b = e.target.closest('button'); if (!b || b.disabled) return;
+    if (b.dataset.menu) return menu();
+    const id = b.dataset.take; if (!id) return;
+    r.drafts.push(id); r.offer = null; sfx.tap?.();
+    if (r.drafts.length >= CW.draft) { r.deck = [...startDeck(r.cols), ...(r.leg ? [r.leg] : []), ...r.drafts]; r.step = 'map'; }
+    save(); return go();
+  };
+}
+
+// ---- 4. 森の みち（つぎの あいて・デッキ）----
+function mapScr() {
+  const r = R(), f = CW_FOES[r.wins];
+  app().innerHTML = `<main class="${MAIN} cw-map">
+    ${nav('ろうそくの森へ', 'data-menu="1"')}
+    ${head(`ろうそくの森　${colChips(r.cols)}`, `${r.wins + 1}人目 / ${CW.foes}人`)}
+    <ol class="cw-path" id="cw-path">${CW_FOES.map((x, i) => `<li class="${i < r.wins ? 'done' : i === r.wins ? 'now' : ''}" data-i="${i}">${i < r.wins ? '★' : i + 1}</li>`).join('')}</ol>
+    <section class="cw-foe"><b class="cw-fface">${faceImg(f)}</b><div><p class="cw-fname">${ruby(f.who)}${f.boss ? '<i class="cw-boss">さいご</i>' : ''}</p><p class="cw-fsub">${ruby(f.theme)}・${colChips(f.cols.split(''))}・ライフ <b>${f.life}</b></p></div></section>
+    <div class="row-btns"><button type="button" class="btn primary" data-fight="1">たたかう</button></div>
+    <h3 class="cw-dh">じぶんの デッキ（${r.deck.length}まい・ライフ ${CW_RULES.life}・手札 ${CW_RULES.hand}まい）</h3>
+    ${deckHTML(r.deck)}
+  </main>`;
+  app().onclick = async (e) => {
+    const b = e.target.closest('button'); if (!b || b.disabled) return;
+    if (b.dataset.menu) return menu();
+    if (b.dataset.see) return see(b.dataset.see);
+    if (b.dataset.fight) return fight();
+  };
+}
+async function see(id) {
+  const d = BY_ID[id], [p, t] = pt(id);
+  await sheet(`<div class="ante-card ${d.rar === 'L' ? 'legend' : ''}">${fullCard(d)}</div><p class="eb-stat">ろうそくの森では コスト <b>${d.cost}</b>・パワー <b>${p}</b>・タフネス <b>${t}</b>（効果は つかわない）</p>`, [{ label: 'とじる', value: 0, kind: 'primary' }], { title: 'カード' });
+}
+
+// ---- バトル ----
+function fight() {
+  const r = R(), foe = cwFoe(r.wins);
+  easyFight({ app: C.app, get: C.get, save: C.save, bp: null }, foe, {
+    rules: { ...CW_RULES, deck: r.deck }, cls: 'cw-battle',
+    quitText: '<p>バトルを やめると、この ちょうせんは おしまい（まけ）だよ。やめる？</p>',
+    onQuit: () => endRun(false),
+    onEnd: (win, s) => (win ? won(s) : endRun(false, s)),
+  });
+}
+function won(s) {
+  const r = R(); r.wins++;
+  if (r.wins >= CW.foes) return endRun(true, s);
+  r.step = 'reward'; r.offer = offer2(r.cols); save();
+  return rewardScr(s);
+}
+// ---- 5. ごほうび（2まいから 1まい）----
+function rewardScr(s = null) {
+  const r = R();
+  if (!r.offer) { r.offer = offer2(r.cols); save(); }
+  app().innerHTML = `<main class="${MAIN} cw-reward">
+    ${head('ろうそくの森', `${r.wins}人目に 勝った！`)}
+    ${s?.judged ? `<p class="eb-judge">10ターン おわり！ ライフ ${s.P.life} たい ${s.E.life}</p>` : ''}
+    <p class="pb-guide">${ruby('ごほうび：どちらか 1まいを デッキに 入れよう。')}</p>
+    <div class="cw-picks cw-two">${r.offer.map((id) => pickCard(id, `data-take="${esc(id)}"`)).join('')}</div>
+  </main>`;
+  app().onclick = (e) => {
+    const b = e.target.closest('button'); if (!b || b.disabled) return;
+    const id = b.dataset.take; if (!id) return;
+    r.deck.push(id); r.offer = null; r.step = 'map'; save(); sfx.tap?.();
+    return go();
+  };
+}
+// ---- おわり：ランを けして ベストだけ のこす ----
+function endRun(clear, s = null) {
+  const w = W(), r = w.run, wins = r?.wins || 0, best0 = w.best;
+  w.best = Math.max(w.best, wins); if (clear) w.clears++;
+  w.run = null; save();
+  app().innerHTML = `<main class="${MAIN} cw-end ${clear ? 'win' : 'lose'}">
+    ${nav('ろうそくの森へ', 'data-menu="1"')}
+    <h2 class="eb-result" id="cw-result">${clear ? '森を ぬけた！' : 'ここまで…'}</h2>
+    ${s?.judged ? `<p class="eb-judge">10ターン おわり！ ライフ ${s.P.life} たい ${s.E.life}</p>` : ''}
+    <p class="cw-endsum" id="cw-endsum">${wins}人に 勝った（ベスト ${w.best}人${w.best > best0 ? '・きろく こうしん！' : ''}）</p>
+  </main>`;
+  if (clear) sfx.rare?.(); else sfx.tap?.();
+  app().onclick = (e) => { const b = e.target.closest('button'); if (b?.dataset.menu) return menu(); };
+}
+// テスト用
+export const cwPeek = () => ({ cw: JSON.parse(JSON.stringify(W())), screen: document.querySelector('main.cw')?.className || '' });

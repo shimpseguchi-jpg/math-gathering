@@ -32,6 +32,7 @@ import { danCap } from '../data/learn.js';
 import { addEarn, fixTotals, periodSums } from '../data/totals.js'; // 第30弾：あつめた きろく（合体版 だけ）
 import { BP, bpState, bpUse, bpDots } from './bp.js';
 import { easyMenu } from './easybattle.js';
+import { cwMenu } from './candlewood.js'; // 第36弾：ろうそくの森（TCGモード）
 import { gasOn, classNo, STATE as GAS } from './oripa-gas.js';
 import { numberPick, teacherView } from './oripa-class.js';
 import { fullCan, isFull, setFull, homeTip } from './fullscreen.js';
@@ -474,12 +475,12 @@ function tcgMenu() {
       ${big('battle', ICON.battle, 'バトル', `${stageNote()}。あいてを えらんで たたかう`, ok ? bpMark('tcg') : 'デッキが まだ')}
       ${big('shop', ICON.shop, 'パック（TCG）', `ぜんぶの パックが ここで 買える（1つ ${PB.pack}コイン）`, packLeft() ? `あと ${waitText(packLeft())}` : S.pts >= PB.pack ? `${Math.floor(S.pts / PB.pack)}つ あけられる` : `あと ${PB.pack - S.pts}コイン`)}
     </ol>
-    <div class="tcg-small"><button type="button" class="btn" data-go="zukan">${ICON.zukan}コレクション<small>${kinds().length}しゅるい</small></button>${QRB ? `<button type="button" class="btn" data-go="qr">${ICON.battle}QR で たいせん<small>ちかくの あいて</small></button>` : ''}<button type="button" class="btn" data-go="quiz">${ICON.quiz}もんだい（${QUIZ_SECONDS}びょう）<small>1もん ＋${PB.quiz}コイン</small></button></div>
+    <div class="tcg-small"><button type="button" class="btn" data-go="zukan">${ICON.zukan}コレクション<small>${kinds().length}しゅるい</small></button>${QRB ? `<button type="button" class="btn" data-go="qr">${ICON.battle}QR で たいせん<small>ちかくの あいて</small></button>` : ''}<button type="button" class="btn" data-go="quiz">${ICON.quiz}もんだい（${QUIZ_SECONDS}びょう）<small>1もん ＋${PB.quiz}コイン</small></button><button type="button" class="btn cw-go" data-go="cw">${ICON.battle}ろうそくの森<small>手札 2まいの 連戦・ベスト ${S.cw?.best || 0}/7</small></button></div>
   </main>`;
   app().onclick = async (e) => {
     const b = e.target.closest('button'); if (!b || b.disabled) return;
     if (b.dataset.home) return homeOripa();
-    const go = { quiz, shop, deck: deckList, battle: arena, zukan: collection, grow, qr: qrBattle }[b.dataset.go];
+    const go = { quiz, shop, deck: deckList, battle: arena, zukan: collection, grow, qr: qrBattle, cw: () => cwMenu({ app: APP, get: () => S, save, back: tcgMenu, bp: bpCtl('tcg'), look: lookPop }) }[b.dataset.go];
     if (go) return go();
   };
 }

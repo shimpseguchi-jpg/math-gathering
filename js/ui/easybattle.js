@@ -25,6 +25,9 @@ const owned = () => { const r = range(), s = S(); return [...r].filter((id) => B
 const pickOk = () => { const own = new Set(owned().map((d) => d.id)); const p = data().pick; return p.length === EASY.kinds && p.every((id) => own.has(id)); };
 
 export function easyMenu(ctx) { C = ctx; return menu(); }
+// 第36弾：ろうそくの森（TCGモード）から バトル だけ つかう。opts：{ rules（engine/easy.js の きまり。deck も）, onEnd(win, s), onQuit(), quitText, cls, endLabel }
+//   バトルポイント・コインの ごほうび・かんたんバトルの メニューには ふれない（ろうそくの森が じぶんで あつかう）
+export function easyFight(ctx, foe, opts) { C = ctx; battle(foe, opts); }
 
 function face(f) { const src = PB_FACES[f.id]; return src ? `<img class="pb-face eb-face" src="${src}" alt="" width="96" height="96" onerror="this.replaceWith(document.createTextNode('${f.n}'))">` : `${f.n}`; }
 
@@ -106,7 +109,7 @@ function render(msg) {
     const k = `${side}:${c.id}`;
     if (hasArt(BY_ID[c.id]) && !B.cutSeen.has(k)) { B.cutSeen.add(k); cutIn(BY_ID[c.id], side === 'E'); }
   }
-  app().innerHTML = `<main class="pb oripa pop eb eb-battle ${s.who === 'E' ? 'foe-turn' : ''}">
+  app().innerHTML = `<main class="pb oripa pop eb eb-battle ${s.who === 'E' ? 'foe-turn' : ''} ${B.opts?.cls || ''}">
     <div class="nav-row"><button type="button" class="btn ghost nav-back" data-quit="1" ${B.busy ? 'disabled' : ''}>◀ やめる</button></div>
     <div class="eb-side eb-eside"><b class="eb-who">${face({ ...f, n: '' })}<span>${ruby(f.who)}</span></b>
       <span class="eb-life" id="eb-elife">ライフ <b>${s.E.life}</b></span><span class="eb-mana" id="eb-emana">マナ ${s.E.mana}/${s.E.max}</span>
@@ -114,7 +117,7 @@ function render(msg) {
     <div class="eb-field" id="eb-efield">${s.E.bf.map((c) => cardHTML(c, 'ebf')).join('') || '<p class="eb-empty">（クリーチャー なし）</p>'}</div>
     <p class="eb-msg" id="eb-msg" role="status">${B.msg || ''}</p>
     <div class="eb-field" id="eb-pfield">${s.P.bf.map((c) => cardHTML(c, 'pbf')).join('') || '<p class="eb-empty">（クリーチャー なし）</p>'}</div>
-    <div class="eb-side eb-pside"><span class="eb-turn" id="eb-turn">ターン <b>${s.turn}</b> / ${EASY.turns}</span>
+    <div class="eb-side eb-pside"><span class="eb-turn" id="eb-turn">ターン <b>${s.turn}</b> / ${(s.R || EASY).turns}</span>
       <span class="eb-life" id="eb-plife">ライフ <b>${s.P.life}</b></span><span class="eb-mana" id="eb-pmana">マナ <b>${s.P.mana}</b>/${s.P.max}</span>
       <span class="eb-small">やまふだ ${s.P.deck.length}</span></div>
     <div class="eb-hand" id="eb-hand">${s.P.hand.map((c) => cardHTML(c, 'hand')).join('') || '<p class="eb-empty">（てふだ なし）</p>'}</div>
@@ -124,9 +127,9 @@ function render(msg) {
 const findC = (uid) => [...B.s.P.hand, ...B.s.P.bf, ...B.s.E.bf].find((c) => c.uid === +uid);
 const nm = (c) => info(BY_ID[c.id]).name;
 
-function battle(foe) {
-  if (C.bp && !C.bp.take()) return menu(); // 第27弾：はじめる ときに バトルポイントを 1点（ボタンは おせない ので ふつうは ここに こない）
-  B = { foe, s: easyStart(data().pick, foe), msg: '', busy: false, hl: null, cutSeen: new Set() };
+function battle(foe, opts = null) {
+  if (!opts && C.bp && !C.bp.take()) return menu(); // 第27弾：はじめる ときに バトルポイントを 1点（ボタンは おせない ので ふつうは ここに こない）
+  B = { foe, s: opts ? easyStart([], foe, Math.random, opts.rules) : easyStart(data().pick, foe), msg: '', busy: false, hl: null, cutSeen: new Set(), opts };
   cutClear();
   B.render = () => render();
   globalThis.__eb = B; // テスト用（e2e_oripa が ようすを 見る）
@@ -143,6 +146,7 @@ async function tap(e) {
   const b = e.target.closest('button'); if (!b || b.disabled) return;
   const s = B.s;
   if (b.dataset.info) { const c = findC(b.dataset.info); if (c) await detail(c); return; }
+  if (b.dataset.quit && B.opts) { const o = B.opts, v = await sheet(o.quitText || '<p>バトルを やめる？</p>', [{ label: 'やめる', value: 1, kind: 'primary' }, { label: 'つづける', value: 0 }], { title: 'バトル' }); if (v) { B = null; cutClear(); return o.onQuit(); } return; }
   if (b.dataset.quit) { const v = await sheet('<p>バトルを やめる？（コインは もらえないよ）</p>', [{ label: 'やめる', value: 1, kind: 'primary' }, { label: 'つづける', value: 0 }], { title: 'かんたんバトル' }); if (v) { B = null; cutClear(); return menu(); } return; }
   if (B.busy || s.over) return;
   if (b.dataset.end) return enemyTurn();
@@ -201,6 +205,7 @@ async function enemyTurn() {
 async function finish() {
   const s = B.s, f = B.foe, win = s.over === 'win';
   B.busy = true; render();
+  if (B.opts) { const o = B.opts; await nap(WAIT()); B = null; cutClear(); return o.onEnd(win, s); } // 第36弾：ろうそくの森が けっかの 画面を 出す
   let coins = 0;
   if (win) { coins = f.coins; const st = S(); st.pts += coins; addEarn(st, coins); data().wins[f.id] = (data().wins[f.id] || 0) + 1; C.save(); }
   const why = s.judged ? `<p class="eb-judge">10ターン おわり！ ライフ ${s.P.life} たい ${s.E.life}${s.P.life === s.E.life ? '（おなじ なので クリア）' : ''}</p>` : '';

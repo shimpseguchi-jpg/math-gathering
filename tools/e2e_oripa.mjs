@@ -598,7 +598,7 @@ check('④b ホーム：「？？？」が「TCGモード」の パネルに か
 await page.reload(); await page.locator('.oripa-doors').waitFor();
 check('④b ひらいた ことは セーブに のこる（よみこみなおしても TCGモード）', (await gos()) === 'learn,trial,binder,easy,tcg' && (await state()).tcg === 1);
 await page.click('.oripa-doors [data-go=tcg]'); await page.locator('main.tcg-menu').waitFor(); await shot('07d_tcg');
-check('④b TCGの メニュー：せいちょう・デッキ・バトル・パック（TCG）の 4つ ＋ 小さい 入口（コレクション・QR で たいせん（第24弾）・もんだい）。みためは ドット。「ホームへ もどる」が ある', (await page.locator('.tcg-grid [data-go]').evaluateAll((xs) => xs.map((x) => x.dataset.go).join())) === 'grow,deck,battle,shop' && (await page.locator('.tcg-small [data-go]').evaluateAll((xs) => xs.map((x) => x.dataset.go).join())) === 'zukan,qr,quiz' && /パック（TCG）/.test(await text('[data-go=shop]')) && (await page.evaluate(() => document.documentElement.dataset.theme)) === 'gba' && await page.locator('main.tcg-menu [data-home]').count() === 1);
+check('④b TCGの メニュー：せいちょう・デッキ・バトル・パック（TCG）の 4つ ＋ 小さい 入口（コレクション・QR で たいせん（第24弾）・もんだい・ろうそくの森（第36弾））。みためは ドット。「ホームへ もどる」が ある', (await page.locator('.tcg-grid [data-go]').evaluateAll((xs) => xs.map((x) => x.dataset.go).join())) === 'grow,deck,battle,shop' && (await page.locator('.tcg-small [data-go]').evaluateAll((xs) => xs.map((x) => x.dataset.go).join())) === 'zukan,qr,quiz,cw' && /パック（TCG）/.test(await text('[data-go=shop]')) && (await page.evaluate(() => document.documentElement.dataset.theme)) === 'gba' && await page.locator('main.tcg-menu [data-home]').count() === 1);
 // ---- コレクション ＝ カードバインダー（ひょうし → 3×3 の ページ。セット じゅん・ID じゅん）----
 await go('zukan'); await page.locator('.binder').waitFor(); await shot('07e_binder_cover');
 const stZ = await state();
@@ -1497,6 +1497,73 @@ check('はじめから やりなおす：コイン 200・せいちょうポイ�
   const tr = await page.evaluate(() => Object.fromEntries([...document.querySelectorAll('main.tcg-menu [data-rec]')].map((e) => [e.dataset.rec, +e.textContent])));
   check('第30弾：TCGモードの メニューにも おなじ「あつめた きろく」', tr['c-all'] === r5['c-all'] && tr['c-month'] === r5['c-month'] && tr['g-all'] === r5['g-all'], JSON.stringify(tr));
   await setNow(null); await toHome();
+}
+
+// ---- 第36弾：ろうそくの森（TCGモード。かんたんバトル ＋ 手札 2まいの 連戦）----
+{
+  const { navCheck } = await import(pathToFileURL(join(ROOT, 'tools/tapcheck.mjs')).href);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const LEG = Object.values(BY_ID).find((d) => d.rar === 'L' && d.types.includes('creature') && typeof d.pow === 'number' && typeof d.tou === 'number' && d.pow > 0).id;
+  const seed = (f) => page.evaluate(([k, src]) => { const v = JSON.parse(localStorage.getItem(k)); new Function('v', src)(v); localStorage.setItem(k, JSON.stringify(v)); }, [KEY, f]);
+  await seed(`v.tcg = 1; v.cards['${LEG}'] = 1; delete v.cw; v.bp = {};`);
+  await page.reload(); await page.locator('.oripa-doors').waitFor();
+  await page.click('.oripa-doors [data-go=tcg]'); await page.locator('main.tcg-menu').waitFor();
+  const entry = (await page.locator('main.tcg-menu [data-go=cw]').innerText()).replace(/\s+/g, ' ');
+  await page.click('main.tcg-menu [data-go=cw]'); await page.locator('main.cw-menu').waitFor();
+  const navOk = (await navCheck(page)).ok;
+  // はじめる：バトルポイントを 1点（TCG の プール）
+  await page.evaluate(() => { window.__pbNoBp = false; });
+  const bp0 = (await state()).bp?.tcg; await page.click('[data-start]'); await page.locator('main.cw-color').waitFor();
+  const bp1 = (await state()).bp?.tcg; await page.evaluate(() => { window.__pbNoBp = true; });
+  check('第36弾：TCGモードの メニューに「ろうそくの森」の 入口（ベスト 0/7）。はじめると バトルポイント（TCG）を 1点 つかう', /ろうそくの森/.test(entry) && /ベスト 0\/7/.test(entry) && navOk && !bp0 && bp1?.n === 4, JSON.stringify({ entry, bp0, bp1 }));
+  // 1. 色（2色まで）
+  await page.click('[data-col=R]'); await page.click('[data-col=G]'); await page.click('[data-col=U]'); await page.waitForTimeout(150);
+  const col = { on: await page.locator('.cw-colbtn.on').evaluateAll((xs) => xs.map((x) => x.dataset.col).join()), ok: !(await page.locator('[data-ok]').isDisabled()) };
+  await page.click('[data-ok]'); await page.locator('main.cw-lib').waitFor();
+  // 2. 図書館
+  const libN = await page.locator('[data-leg]').count(), libHas = await page.locator(`[data-leg="${LEG}"]`).count();
+  await page.click(`[data-leg="${LEG}"]`);
+  // 3. ドラフト × 4
+  const drafts = [];
+  for (let i = 0; i < 4; i++) {
+    await page.locator('main.cw-draft').waitFor();
+    const o = { head: (await page.locator('.cw-draft .pop-mode').innerText()).replace(/\s+/g, ' '), ids: await page.locator('[data-take]').evaluateAll((xs) => xs.map((x) => x.dataset.take)) };
+    drafts.push(o); await page.click(`[data-take="${o.ids[1]}"]`);
+  }
+  await page.locator('main.cw-map').waitFor(); await shot('36_cw_map');
+  const s1 = await state(), run = s1.cw.run;
+  const offerOk = drafts.every((o, i) => o.ids.length === 2 && o.head.includes(`ドラフト ${i + 1} / 4`) && o.ids.every((id) => BY_ID[id].types.includes('creature') && [...BY_ID[id].color].every((c) => 'RG'.includes(c))));
+  check('第36弾：色を えらぶ（2色まで。3つめは えらべない）→ 図書館（もって いる レジェンドを かりる）→ 2まいから 1まい × 4（えらんだ 色の クリーチャー）→ デッキ 11まい（はじめの 6・レジェンド 1・ドラフト 4）',
+    col.on === 'R,G' && col.ok && libN >= 1 && libHas === 1 && offerOk && run.cols.join() === 'R,G' && run.leg === LEG && run.deck.length === 11 && run.deck.includes(LEG) && drafts.every((o) => run.deck.includes(o.ids[1])) && s1.cards[LEG] === 1 && run.step === 'map' && run.wins === 0,
+    JSON.stringify({ col, libN, deck: run.deck.length, drafts: drafts.map((o) => o.head) }));
+  // 4. バトル：手札 2まい・ライフ 6
+  await page.click('[data-fight]'); await page.locator('main.eb-battle').waitFor();
+  const b0 = await page.evaluate(() => { const s = globalThis.__eb.s; return { hand: s.P.hand.length, life: s.P.life, elife: s.E.life, turns: s.R.turns, deck: s.P.deck.length + s.P.hand.length, turnTxt: document.getElementById('eb-turn').innerText.replace(/\s+/g, '') }; });
+  await shot('36_cw_battle');
+  check('第36弾：バトルは 手札 2まい・じぶんの ライフ 6・あいて 1人目は ライフ 4・10ターン（ターン 1/10）', b0.hand === 2 && b0.life === 6 && b0.elife === 4 && b0.turns === 10 && b0.deck === 11 && b0.turnTxt === 'ターン1/10', JSON.stringify(b0));
+  // 勝つ → 2まいから 1まい
+  // 勝ちを きめる：10ターン目の おわりの はんてい（ライフの 多い ほうの 勝ち）
+  await page.evaluate(() => { const s = globalThis.__eb.s; s.turn = 10; s.P.life = 99; s.E.life = 1; }); await page.click('[data-end]');
+  await page.locator('main.cw-reward').waitFor();
+  const rw = await page.locator('[data-take]').evaluateAll((xs) => xs.map((x) => x.dataset.take)); await shot('36_cw_reward');
+  await page.click(`[data-take="${rw[0]}"]`); await page.locator('main.cw-map').waitFor();
+  const s2 = await state();
+  check('第36弾：勝つと ごほうび（2まいから 1まい・えらんだ 色の クリーチャー）→ デッキに 入って つぎの あいて（2人目）', rw.length === 2 && rw.every((id) => [...BY_ID[id].color].every((c) => 'RG'.includes(c))) && s2.cw.run.deck.length === 12 && s2.cw.run.deck.includes(rw[0]) && s2.cw.run.wins === 1 && /2人目/.test(await text('main.cw-map h2')), JSON.stringify({ rw, deck: s2.cw.run.deck.length }));
+  // よみこみなおしても つづきから
+  await page.reload(); await page.locator('.oripa-doors').waitFor(); await page.click('.oripa-doors [data-go=tcg]'); await page.locator('main.tcg-menu').waitFor(); await page.click('[data-go=cw]'); await page.locator('main.cw-menu').waitFor();
+  const cont = await page.locator('[data-cont]').count(); await page.click('[data-cont]'); await page.locator('main.cw-map').waitFor();
+  // まける → おわり・ベスト 1
+  await page.click('[data-fight]'); await page.locator('main.eb-battle').waitFor();
+  const e2 = await page.evaluate(() => globalThis.__eb.s.E.life);
+  await page.evaluate(() => { const s = globalThis.__eb.s; s.turn = 10; s.P.life = 1; s.E.life = 99; }); await page.click('[data-end]');
+  await page.locator('main.cw-end').waitFor(); const endT = await text('#cw-endsum'); await shot('36_cw_end');
+  const s3 = await state();
+  check('第36弾：よみこみなおしても「つづきから」。2人目は ライフ 5。まけると ランは おわり（セーブから きえる）・ベスト（勝った かず 1）が のこる', cont === 1 && e2 === 5 && s3.cw.run === null && s3.cw.best === 1 && s3.cw.runs === 1 && /1人に 勝った/.test(endT) && /ベスト 1人/.test(endT), JSON.stringify({ e2, cw: s3.cw, endT }));
+  await page.click('[data-menu]'); await page.locator('main.cw-menu').waitFor();
+  const best = await text('#cw-best'); const startOk = await page.locator('[data-start]').count();
+  await page.click('[data-back]'); await page.locator('main.tcg-menu').waitFor();
+  check('第36弾：ろうそくの森の 入口に ベストが のこり、また はじめられる。TCGモードの メニューに もどれる', best === '1' && startOk === 1 && /ベスト 1\/7/.test(await text('main.tcg-menu [data-go=cw]')));
+  await page.click('main.tcg-menu .nav-back'); await page.locator('.oripa-doors').waitFor();
 }
 
 // ---- 第27弾：バトルポイント（かんたんバトル 3点・TCG 5点。30分で 1点 かいふく）----
