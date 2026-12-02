@@ -795,7 +795,13 @@ function oripaProgress_(data) {
   var no = Math.floor(num_(o[ORIPA_NO]));
   var units = {};
   ORIPA_UNITS.forEach(function (id) { var x = u[id] || {}; units[id] = { dan: Math.max(1, Math.floor(num_(x.dan)) || 1), ok: Math.max(0, Math.floor(num_(x.ok))), clear: x.clear ? 1 : 0 }; });
-  return { no: no >= 1 && no <= 99 ? no : '未登録', units: units, kaki: { ok: Math.max(0, Math.floor(num_(k.ok))), clear: k.clear ? 1 : 0 }, pts: Math.floor(num_(m.pts)), gp: Math.floor(num_(m.gp)) };
+  // あつめた きろく（第30弾）：tot（ぜんぶ）と、さいきん 45日分の days（日づけ → [コイン, GP]）。きょう・こんしゅう・こんげつ は 先生の 端末で けいさん する（日づけは 端末の ローカル）
+  //   tot が ない（まだ 新しい ゲームで ひらいて いない）セーブは、いま もって いる 数を ぜんぶ と する（ゲームの ひきつぎと おなじ きまり）
+  var pos = function (x) { return Math.max(0, Math.floor(num_(x))); };
+  var tt = m.tot && typeof m.tot === 'object' ? m.tot : { c: m.pts, g: m.gp }, days = {}, d0 = new Date(Date.now() - 45 * 864e5);
+  var from = d0.getFullYear() + '-' + ('0' + (d0.getMonth() + 1)).slice(-2) + '-' + ('0' + d0.getDate()).slice(-2);
+  if (m.days && typeof m.days === 'object') Object.keys(m.days).forEach(function (key) { var v = m.days[key]; if (/^\d{4}-\d\d-\d\d$/.test(key) && key >= from && Array.isArray(v)) days[key] = [pos(v[0]), pos(v[1])]; });
+  return { no: no >= 1 && no <= 99 ? no : '未登録', units: units, kaki: { ok: Math.max(0, Math.floor(num_(k.ok))), clear: k.clear ? 1 : 0 }, pts: Math.floor(num_(m.pts)), gp: Math.floor(num_(m.gp)), tot: { c: pos(tt.c), g: pos(tt.g) }, days: days };
 }
 // → { rows: [{ no（数 か「未登録」）, at（さいごに あずけた 時刻 ミリ秒）, units, kaki, pts, gp }]（出席番号の じゅん・未登録は さいご）, at }
 function mtgOripaClass() {

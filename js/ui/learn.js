@@ -4,6 +4,7 @@
 // えんしゅつ（#lfx）は いつも いちばん 手前。まちがえた ときは 小さく やさしい 表示 だけ（大きい 字・ゆれ・かみふぶきは 出さない）
 import { UNITS, UNIT_NAME, newQ, mult, cnt, opCh, SF_COMBO, LEARN_COIN, LEARN_GP, CLEAR_OK, rnd, pick, DAN, DAN_MAX, DAN_UP, DAN_DOWN, carries, borrows, exprOk, evalTerms, danCoin, qCoin } from '../data/learn.js';
 import { gxConfettiHTML } from './gacha.js';
+import { addEarn } from '../data/totals.js'; // 第30弾：あつめた コイン・せいちょうポイントの きろく
 import { sfx, beep } from './sfx.js';
 import { esc } from './view.js';
 import { kakiStart } from './kakikae.js';
@@ -83,7 +84,7 @@ function cheer(c) {
 const oops = () => pop('<span>おしい！ もういちど かんがえよう</span>', 'mini', 1000); // まちがい：小さく やさしく
 
 // ---- せいちょうポイントの ごほうび（それぞれ 1回 だけ）----
-function gp(n, why) { S().gp += n; O.save(); pop(`<span>せいちょうポイント ＋${n}<small>${esc(why)}</small></span>`, 'gp', 2200); sfx.unlock(); }
+function gp(n, why) { S().gp += n; addEarn(S(), 0, n); O.save(); pop(`<span>せいちょうポイント ＋${n}<small>${esc(why)}</small></span>`, 'gp', 2200); sfx.unlock(); }
 function reward() {
   const l = L(), u = l.units[st.mode];
   if (!u.clear && u.ok >= CLEAR_OK) { u.clear = 1; gp(LEARN_GP.clear, `${UNIT_NAME[st.mode]}を ${CLEAR_OK}もん せいかい`); }
@@ -454,10 +455,10 @@ const starsUp = () => { const e = document.getElementById('lq-dstars'); if (e &&
 function keep() { L().combo = st.combo; O.save(); }
 const coinUp = () => { const c = document.getElementById('lq-coin'); if (c) c.textContent = S().pts; };
 // 文しょう題の とちゅうの ステップ：いつも 10コイン（ばいりつは かけない）。小さく 出す
-function gainSmall(label) { S().pts += LEARN_COIN; S().earned = (S().earned || 0) + LEARN_COIN; O.save(); pop(`<span>${label}<small>コイン ＋${LEARN_COIN}</small></span>`, 'p0', 900); coinUp(); }
+function gainSmall(label) { S().pts += LEARN_COIN; S().earned = (S().earned || 0) + LEARN_COIN; addEarn(S(), LEARN_COIN); O.save(); pop(`<span>${label}<small>コイン ＋${LEARN_COIN}</small></span>`, 'p0', 900); coinUp(); }
 function gain() {
   const m = mult(Q, st.combo), g = qCoin(Q, st.combo); // だんべつの きほんの コイン × ばいりつ
-  S().pts += g; S().earned = (S().earned || 0) + g;
+  S().pts += g; S().earned = (S().earned || 0) + g; addEarn(S(), g);
   const ch = cheer(st.combo);
   const body = `${ch[1]}<small>コイン ＋${g}${m > 1 ? `（${m}ばい！）` : ''}</small>`;
   pop(ch[0] ? body : `<span>${body}</span>`, `p${ch[0]}`, [900, 850, 950, 1000][ch[0]]);
@@ -502,7 +503,7 @@ function askHell() {
 // 「はいる」の すぐ あと：あんてん → まんなかから ひかりの すじ → とくだいの 字（やく 1.5びょう）
 async function enterHell() {
   st.hell = true;
-  const l = L(), first = !l.sf; if (first) { l.sf = 1; S().gp += LEARN_GP.sf; O.save(); }
+  const l = L(), first = !l.sf; if (first) { l.sf = 1; S().gp += LEARN_GP.sf; addEarn(S(), 0, LEARN_GP.sf); O.save(); }
   const dark = layer('.lfx-dark');
   dark.style.opacity = 1; await sleep(300); dark.style.opacity = 0;
   dark.animate([{ opacity: 0.85 }, { opacity: 0.6, offset: 0.6 }, { opacity: 0 }], { duration: 1500 });

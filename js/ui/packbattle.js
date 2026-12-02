@@ -29,6 +29,7 @@ import { applyTheme } from './settings.js';
 import { isSolo, isOripa } from './solo.js';
 import { learnMenu, freshLearn, fixLearn } from './learn.js';
 import { danCap } from '../data/learn.js';
+import { addEarn, fixTotals, periodSums } from '../data/totals.js'; // 第30弾：あつめた きろく（合体版 だけ）
 import { BP, bpState, bpUse, bpDots } from './bp.js';
 import { easyMenu } from './easybattle.js';
 import { gasOn, classNo, STATE as GAS } from './oripa-gas.js';
@@ -57,7 +58,7 @@ const FILTER_KEY = SOLO ? 'mtg-build-filter-pb-solo' : 'mtg-build-filter-pb'; //
 //   gp：せいちょうポイント, tree：{ 枝の id: とった 数 } }
 const count = (ids) => ids.reduce((m, id) => { m[id] = (m[id] || 0) + 1; return m; }, {});
 const starterDeck = () => ({ id: 'd0', name: PB_STARTER.name, cards: [...PB_STARTER.cards] });
-const fresh = () => ({ v: 8, beat: {}, stage: 0, endless: 0, gp: 0, tree: {}, packs: {}, pts: PB.start, cards: count(PB_STARTER.cards), decks: [starterDeck()], active: 'd0', wins: 0, seed: Math.floor(Math.random() * 1e9), quiz: { n: 0, ok: 0, sessions: 0 }, cats: null, opened: 0, earned: 0, lost: 0, starter: 1, fresh: 0, open: ORIPA ? 1 : 0, ...(ORIPA ? { oripa: 1, learn: freshLearn(), tcg: 0, lgate: {} } : {}), ...(SOLO ? { solo: 1 } : {}) });
+const fresh = () => ({ v: 8, beat: {}, stage: 0, endless: 0, gp: 0, tree: {}, packs: {}, pts: PB.start, cards: count(PB_STARTER.cards), decks: [starterDeck()], active: 'd0', wins: 0, seed: Math.floor(Math.random() * 1e9), quiz: { n: 0, ok: 0, sessions: 0 }, cats: null, opened: 0, earned: 0, lost: 0, starter: 1, fresh: 0, open: ORIPA ? 1 : 0, ...(ORIPA ? { oripa: 1, learn: freshLearn(), tcg: 0, lgate: {}, tot: { c: PB.start, g: 0 }, days: {} } : {}), ...(SOLO ? { solo: 1 } : {}) });
 function load() {
   try {
     const v = JSON.parse(localStorage.getItem(KEY) || 'null');
@@ -118,6 +119,9 @@ function load() {
         //   あそんで いた ＝ パックを あけた・てきに かった・きそデッキより 多く カードを もって いる
         if (v.tcg == null) { const st = count(PB_STARTER.cards); s.tcg = v.opened > 0 || v.wins > 0 || Object.values(v.beat || {}).some((n) => n > 0) || Object.entries(v.cards).some(([id, n]) => n > (st[id] || 0)) ? 1 : 0; }
         else s.tcg = v.tcg ? 1 : 0;
+        // あつめた きろく（第30弾）：tot が ない セーブは いま もって いる 数から、days が ない セーブは きょうから かぞえる
+        if (!v.tot) delete s.tot; if (!v.days) delete s.days; // fresh() の ぶんは つかわない
+        fixTotals(s);
       }
       return s;
     }
@@ -125,6 +129,7 @@ function load() {
   return fresh();
 }
 let S = load();
+const earn = (c, g) => { if (ORIPA) addEarn(S, c, g); }; // 第30弾：あつめた コイン・せいちょうポイント（合体版 だけ。つかう ときは よばない）
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { /* 保存できなくても あそべる */ } };
 
 let APP = null, BACK = null;
@@ -309,6 +314,15 @@ function homeGuide() {
   if (S.pts < PB.pack) return `「がくしゅう」で コインを ためよう。${PB.pack}コインで おためしパックが 1つ あけられるよ。`;
   return S.tcg ? '「TCGモード」で デッキを くんで、てきと たたかえるよ。' : 'がくしゅうで コインを ためて、おためしパックで カードを あつめよう。';
 }
+// あつめた きろく（第30弾）：きょう・こんしゅう（げつようび から）・こんげつ・ぜんぶ の コインと せいちょうポイント。ホームと TCGモードの メニューに おなじ もの
+function recordHTML() {
+  const r = periodSums(S.days, S.tot), P = ['today', 'week', 'month', 'all'];
+  const row = (name, i, id) => `<tr><th scope="row">${name}</th>${P.map((p) => `<td data-rec="${id}-${p}">${r[p][i]}</td>`).join('')}</tr>`;
+  return `<section class="pb-rec" id="pb-rec" aria-label="あつめた きろく"><h3>あつめた きろく<small>つかっても へらない かず</small></h3>
+    <table><thead><tr><th></th><th scope="col">きょう</th><th scope="col">こんしゅう</th><th scope="col">こんげつ</th><th scope="col">ぜんぶ</th></tr></thead>
+    <tbody>${row('コイン', 0, 'c')}${row('せいちょう<wbr>ポイント', 1, 'g')}</tbody></table>
+    <p class="pb-rec-note">「こんしゅう」は げつようび から かぞえるよ。</p></section>`;
+}
 function homeOripa() {
   HUB = 'home';
   lookPop(); document.title = ORIPA_NAME;
@@ -323,6 +337,7 @@ function homeOripa() {
       <li><span>せいかい</span><b>${learnOk()}</b><small>もん</small></li>
       <li><span>カード</span><b>${totalCards()}</b><small>まい（${kinds().length}しゅるい）</small></li>
     </ul>
+    ${recordHTML()}
     <p class="pb-guide">${esc(homeGuide())}</p>
     <ol class="pb-steps oripa-doors">
       ${panel('learn', 'p-learn', '＋−', 'がくしゅう', ruby('たんげんを えらんで けいさん。せいかいで コイン。だんが 上がると コインも ふえる！'), `たんげん ${units} / ${Object.keys(S.learn.units).length}`)}
@@ -451,6 +466,7 @@ function tcgMenu() {
       <li class="${ok ? 'ok' : 'ng'}"><span>つかう デッキ</span><b>${ok ? 'かんせい' : 'まだ'}</b><small>${A ? `${esc(A.name)}${D.count ? `・${D.count}まい` : ''}` : 'デッキを えらぼう'}</small></li>
       <li><span>たおした てき</span><b>${S.wins}</b><small>たい</small></li>
     </ul>
+    ${recordHTML()}
     <p class="pb-guide">${esc(['shop', 'deck', 'battle', 'grow'].includes(step) ? guideText(step) : 'せいちょう・デッキ・バトル・パックから えらぼう。コインが たりない ときは、ホームの「がくしゅう」で ためられるよ。')}</p>
     <ol class="pb-steps tcg-grid">
       ${big('grow', ICON.grow, 'せいちょう', 'パックと たんげんを ひらく・つよく なる', `${S.gp}ポイント`)}
@@ -633,7 +649,7 @@ function runQuiz(tier) {
       streak = right ? streak + 1 : 0;
       const g = quizGain(right, streak, tier);
       S.quiz.n++; if (right) S.quiz.ok++;
-      S.pts += g; S.earned += g; gain += g; if (g > per) bonus += g - per;
+      S.pts += g; S.earned += g; earn(g); gain += g; if (g > per) bonus += g - per;
       save();
       return !right ? '' : c(g > per ? `${streak}もん れんぞく！ ＋${g}P` : `＋${g}P`);
     },
@@ -1120,15 +1136,15 @@ function fight(f) {
       // かち：さきに ぜんぶ のこす（まどを とじる まえに ブラウザを とじても なくならない）
       const g = battleGain(f, r.exact), before = S.pts, was = top(), openWas = packsFor().filter((p) => isOpen(p.id)).map((p) => p.id);
       const opened = !S.open && tutorialOk() && S.active === STARTER_ID; // きそデッキで 1たい たおした：ショップと デッキが あく
-      S.wins++; S.pts += g.total; S.earned += g.total; S.lost = 0; S.gp += PB.gpWin; if (opened) S.open = 1;
+      S.wins++; S.pts += g.total; S.earned += g.total; S.lost = 0; S.gp += PB.gpWin; earn(g.total, PB.gpWin); if (opened) S.open = 1;
       if (f.endless != null) S.endless++; else S.beat[f.key] = beatOf(f) + 1;
       if (f.strong) S.strongWins = { ...(S.strongWins || {}), [f.key]: (S.strongWins?.[f.key] || 0) + 1 }; // 「つよい」版に かった 回数（かった 回数・パックの ひらきは ふつうと おなじ S.beat にも 入る）
       // アンティ：あいての ステージの カードを 1まい。もう 4まい もって いたら ポイントに
       const card = antePick(f, Math.random), dupe = own(card.id) >= MAX_COPY;
-      if (dupe) { S.pts += PB.anteDupe; S.earned += PB.anteDupe; } else { S.cards[card.id] = own(card.id) + 1; S.fresh = 1; }
+      if (dupe) { S.pts += PB.anteDupe; S.earned += PB.anteDupe; earn(PB.anteDupe); } else { S.cards[card.id] = own(card.id) + 1; S.fresh = 1; }
       // ステージを クリア：つぎの ステージ（さいごは むげんの たたかい）が ひらく
       const now = top(), cleared = now > was;
-      if (cleared) { S.stage = now; S.gp += PB.gpStage * (now - was); VIEW = now; }
+      if (cleared) { S.stage = now; S.gp += PB.gpStage * (now - was); earn(0, PB.gpStage * (now - was)); VIEW = now; }
       save();
       if (!SOLO && !dupe) zukanPack([card]);
       await sheet(c(`<p><b>${ruby(foeName(f))}</b>を たおした！</p>
