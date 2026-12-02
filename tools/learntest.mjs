@@ -4,6 +4,7 @@ import { newQ, mult, SF_COMBO,  SF_RATE, SF_MULT, UNITS, LEARN_GP, CLEAR_OK, LEA
 import { PB, PB_TREE, PB_TREE_LEARN, learnUnitOpen, migrateLearnTree, packsFor, ORIPA_NAME, TRIAL_LEGENDS, TRIAL, trialPick, trialPack, TRIAL_FROM, packOpen } from '../js/data/packbattle.js';
 import { BY_ID } from '../js/data/cards.js';
 import { BP, bpState, bpUse, bpDots } from '../js/ui/bp.js';
+import { KEEP_DAYS, dayKey, fixTotals, addEarn, periodSums, periodStarts, trimDays } from '../js/data/totals.js';
 import { colorsOf } from '../js/engine/game.js';
 import { CARD_ART } from '../js/data/cardart.js';
 // view.js（カードの 表示）を node で よむ ための かりの DOM
@@ -263,6 +264,30 @@ for (const u of ['add', 'sub', 'mix', 'mul']) {
   check('第28弾：段コインは 10＋（だん−1）×5（T1 10・T10 55）・さかいめ T6（T7〜 は せいちょう）・がくしゅうの 枝に 4ポイント', danCoin(1) === 10 && danCoin(10) === 55 && DAN_GATE.chain === 6 && danCap('chain', {}) === 6 && danCap('chain', { chain: 1 }) === 10 && PB_TREE_LEARN.nodes.find((n) => n.gate === 'chain')?.cost === 4 && DAN.chain.length === 10);
   const sf = (dan, cap) => { const ds = new Set(); for (let i = 0; i < 1500; i++) { const st = { mode: 'chain', dan, cap, hell: true, combo: SF_COMBO + 1, qSeen: 9, okSeen: 9, prev: null }; ds.add(newQ(st).dan); } return [...ds].sort((a, b) => a - b).join(); };
   check('第28弾：スーパーフィーバーの はんいの そとは ひらいて いない さかいめ（T6）を こえない・ひらいた あとは 2〜3だん 上', sf(5, 6) === '5,6' && sf(6, 6) === '6' && sf(6, 10) === '6,8,9', `${sf(5, 6)}｜${sf(6, 6)}｜${sf(6, 10)}`);
+}
+
+// ---- 第30弾：あつめた きろく（ぜんぶ・日べつ。きょう・こんしゅう（月曜 はじまり）・こんげつ）----
+{
+  const at = (m, d, h = 12, mi = 0) => new Date(2026, m - 1, d, h, mi).getTime(); // 2026-11-30 は 月曜・12-01 は 火曜
+  const s = fixTotals({ pts: 300, gp: 5 });
+  check('第30弾：まえの セーブ（tot・days なし）は いま もって いる コイン・GP が「ぜんぶ」の はじめ。日べつは からっぽ（その日から かぞえる）', s.tot.c === 300 && s.tot.g === 5 && !Object.keys(s.days).length, JSON.stringify(s));
+  addEarn(s, 10, 0, at(11, 29, 23, 59)); addEarn(s, 20, 1, at(11, 30, 0, 1)); addEarn(s, 30, 0, at(12, 1)); addEarn(s, 40, 3, at(12, 2, 9)); addEarn(s, -50, -2, at(12, 2)); addEarn(s, 0, 0, at(12, 2));
+  const r = periodSums(s.days, s.tot, at(12, 2, 18)), r0 = periodSums(s.days, s.tot, at(11, 29, 23, 59)), r1 = periodSums(s.days, s.tot, at(11, 30, 0, 0)), r3 = periodSums(s.days, s.tot, at(12, 3, 0, 0));
+  check('第30弾：あつめると ぜんぶ・その日に たす。マイナス・0 は なにも しない（つかっても へらない）', s.tot.c === 400 && s.tot.g === 9 && s.days['2026-12-02'].join() === '40,3' && Object.keys(s.days).length === 4, JSON.stringify(s));
+  check('第30弾 きかん：きょう 40・こんしゅう（月曜 11/30 から）90・こんげつ（12/1 から）70・ぜんぶ 400。GP も おなじ', r.today.join() === '40,3' && r.week.join() === '90,4' && r.month.join() === '70,3' && r.all.join() === '400,9', JSON.stringify(r));
+  check('第30弾 きかん：日づけが かわると「きょう」が きりかわる（日曜 23:59 は 10・月曜 0:00 は 20）。週は 月曜で きりかわる（日曜の 10 は こんしゅうに 入らない）。12/3 0:00 は きょう 0・こんしゅう 90',
+    r0.today[0] === 10 && r0.week[0] === 10 && r1.today[0] === 20 && r1.week[0] === 20 && r1.month[0] === 30 && r3.today[0] === 0 && r3.week[0] === 90 && r3.month[0] === 70, JSON.stringify({ r0, r1, r3 }));
+  const ps = periodStarts(at(12, 6, 23, 59)), pm = periodStarts(at(12, 7, 0, 0));
+  check('第30弾 きかん：日曜（12/6）は まだ 11/30 の 週・月曜（12/7）から あたらしい 週', ps.week === '2026-11-30' && pm.week === '2026-12-07' && pm.month === '2026-12-01' && periodStarts(at(1, 1)).month === '2026-01-01');
+  const fut = periodSums({ '2026-12-09': [5, 1], '2026-12-02': [2, 0] }, { c: 7, g: 1 }, at(12, 2));
+  check('第30弾 きかん：時計が もどって「みらい」の 日が ある ときは かぞえない', fut.today[0] === 2 && fut.week[0] === 2 && fut.all[0] === 7);
+  const t = fixTotals({ pts: 0, gp: 0 }); const t0 = at(1, 1);
+  for (let i = 0; i < 450; i++) addEarn(t, 1, 0, t0 + i * 864e5 + 3600e3);
+  const ks = Object.keys(t.days).sort(), last = t0 + 449 * 864e5 + 3600e3;
+  check(`第30弾：日べつの きろくは さいきんの ${KEEP_DAYS}日 だけ（ふるい 日は すてる。ぜんぶ は へらない）`, ks.length === KEEP_DAYS && ks[0] === dayKey(new Date(last - (KEEP_DAYS - 1) * 864e5)) && t.tot.c === 450, `${ks.length} ${ks[0]}〜${ks[ks.length - 1]}`);
+  const bad = fixTotals({ pts: 10, gp: 0, tot: { c: '55', g: -3 }, days: { '2026-12-02': [3, '2'], nope: [1, 1], '2026-12-01': 'x', '2020-01-01': [9, 9] } });
+  check('第30弾：へんな セーブは なおす（数で ない・マイナス・へんな 日・こわれた 日は すてる）', bad.tot.c === 55 && bad.tot.g === 0 && Object.keys(bad.days).join() === '2026-12-02' && bad.days['2026-12-02'].join() === '3,2', JSON.stringify(bad));
+  check('第30弾：trimDays は きょうから 400日 まえ までを のこす', Object.keys(trimDays({ '2025-10-29': [1, 0], '2025-10-28': [1, 0], '2026-12-02': [1, 0] }, at(12, 2))).join() === '2025-10-29,2026-12-02');
 }
 
 // ---- バトルポイント（第27弾）----

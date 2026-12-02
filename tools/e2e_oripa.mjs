@@ -140,7 +140,7 @@ await page.reload(); await page.locator('.pb-steps').waitFor(); const snd2 = awa
 await page.click('main [data-snd]'); await page.reload(); await page.locator('.pb-steps').waitFor(); const snd3 = await text('main [data-snd]');
 check('① おと：はじめての ときは「おと なし」。きりかえると「あり」に なり、よみこみなおしても のこる（もどすと「なし」も のこる）', /おと なし/.test(snd0) && sndKey0.length === 0 && /おと あり/.test(snd1) && /おと あり/.test(snd2) && /おと なし/.test(snd3), [snd0, snd1, snd2, snd3, sndKey0].join(' / '));
 await page.click('[data-reset]'); await page.waitForTimeout(150); learnTexts.push({ where: 'ホームの「はじめから やりなおす」', t: await text('#sheet .sheet-body') }); await sheetClick('やめる');
-check('① セーブ：この アプリ だけの キー。がくしゅうの すすみ・コイン・せいちょうポイント・カード・デッキ', s && s.oripa === 1 && s.pts === 200 && s.gp === 0 && s.open === 1 && s.learn && Object.keys(s.learn.units).join() === 'add,sub,chain,mix,word,mul' && ['add', 'sub', 'chain', 'mix', 'word', 'mul'].every((u) => s.learn.units[u].dan === 1) && count(s) === 14 && s.decks.length === 1 && s.tcg === 0);
+check('① セーブ：この アプリ だけの キー。がくしゅうの すすみ・コイン・せいちょうポイント・カード・デッキ', s && s.oripa === 1 && s.pts === 200 && s.gp === 0 && s.open === 1 && s.learn && s.tot?.c === 200 && s.tot?.g === 0 && s.days && !Object.keys(s.days).length && Object.keys(s.learn.units).join() === 'add,sub,chain,mix,word,mul' && ['add', 'sub', 'chain', 'mix', 'word', 'mul'].every((u) => s.learn.units[u].dan === 1) && count(s) === 14 && s.decks.length === 1 && s.tcg === 0);
 
 // ---- ①b パック（おためし）：がくしゅうモードで ほんものの パックを 買う ----
 await go('trial'); await page.locator('.pop-trial').waitFor(); await shot('01b_trial'); await grab('パック（おためし）');
@@ -1395,6 +1395,49 @@ check('はじめから やりなおす：コイン 200・せいちょうポイ�
   await page.click('[data-unit=add]'); q = await ready(); const ka = await memo();
   check('第29弾 メモ：ひらいて いたら、べつの たんげんに うつっても ひらいた まま（まっさら）', ka.open && ka.shown && ka.n === 0, JSON.stringify(ka));
   await page.click('[data-memox]'); await page.click('[data-menu]'); await page.click('[data-back]'); await page.locator('.oripa-doors').waitFor();
+}
+
+// ---- 第30弾：あつめた きろく（つかっても へらない。きょう・こんしゅう（月曜 はじまり）・こんげつ・ぜんぶ）----
+{
+  await page.setViewportSize({ width: 390, height: 844 });
+  const seed = (f) => page.evaluate(([k, src]) => { const v = JSON.parse(localStorage.getItem(k)); new Function('v', src)(v); localStorage.setItem(k, JSON.stringify(v)); }, [KEY, f]);
+  const at = (m, d, h = 10) => new Date(2026, m - 1, d, h, 0).getTime(); // 2026-11-30 は 月曜
+  const setNow = (t) => page.evaluate((x) => window.__oripaTest.now(x), t);
+  const rec = () => page.evaluate(() => Object.fromEntries([...document.querySelectorAll('[data-rec]')].map((e) => [e.dataset.rec, +e.textContent])));
+  const home = async () => { await page.reload(); await page.locator('.oripa-doors').waitFor(); };
+  // まえの セーブ（tot・days が ない）：いまの コイン・GP から かぞえはじめる
+  await seed('delete v.tot; delete v.days; v.pts = 640; v.gp = 7; v.learn.units.chain.tri = 0;'); await home();
+  const m0 = await state(), r0 = await rec(), head = await text('#pb-rec');
+  check('第30弾 ひきつぎ：まえの セーブは いま もって いる コイン（640）・GP（7）を「ぜんぶ」の はじめに する。きょう・こんしゅう・こんげつ は 0 から（ホームに「あつめた きろく」）',
+    m0.tot.c === 640 && m0.tot.g === 7 && !Object.keys(m0.days).length && r0['c-all'] === 640 && r0['g-all'] === 7 && r0['c-today'] === 0 && r0['c-week'] === 0 && r0['c-month'] === 0 && /あつめた きろく/.test(head) && /きょう/.test(head) && /こんしゅう/.test(head) && /こんげつ/.test(head) && /ぜんぶ/.test(head) && /げつようび/.test(head), JSON.stringify({ tot: m0.tot, r0 }));
+  // 月曜 11/30：がくしゅうで あつめる（コイン と、3つの かずの もんだいの GP ＋2）
+  await setNow(at(11, 30)); await go('learn'); await page.click('[data-unit=chain]');
+  for (let i = 0; i < 3; i++) await solve({ ask: 0 });
+  await page.click('[data-menu]'); await page.click('[data-back]'); await page.locator('.oripa-doors').waitFor();
+  const m1 = await state(), r1 = await rec(), got1 = m1.pts - 640;
+  check('第30弾：あつめると ふえる（コイン・GP）。ホームの「きょう・こんしゅう・こんげつ・ぜんぶ」に 入る（11/30 は 月曜：こんしゅう も こんげつ（11月）も おなじ）',
+    got1 > 0 && m1.tot.c === 640 + got1 && m1.tot.g === m1.gp && m1.gp >= 9 && m1.days['2026-11-30']?.[0] === got1 && m1.days['2026-11-30']?.[1] === m1.gp - 7 && r1['c-today'] === got1 && r1['c-week'] === got1 && r1['c-month'] === got1 && r1['c-all'] === 640 + got1 && r1['g-today'] === m1.gp - 7,
+    JSON.stringify({ got1, tot: m1.tot, days: m1.days, r1 }));
+  // つかっても へらない：おためしパックを かう
+  await go('trial'); await page.click('[data-buy=trial]'); await sheetClick('あける'); await gacha();
+  const m2 = await state();
+  await home(); const r2 = await rec();
+  check('第30弾：つかっても（パックを かう）へらない。いまの コインは へる', m2.pts < m1.pts && m2.tot.c === m1.tot.c && r2['c-all'] === r1['c-all'] && r2['c-today'] === r1['c-today'], JSON.stringify({ pts: [m1.pts, m2.pts], tot: [m1.tot.c, m2.tot.c] }));
+  // 火曜 12/1（つぎの 日・つぎの 月）：きょう は 0 に もどる。こんしゅうは つづく・こんげつは 12月で 0 から
+  await setNow(at(12, 1)); await home();
+  const r3 = await rec();
+  await go('learn'); await page.click('[data-unit=add]'); await solve({ ask: 0 }); await page.click('[data-menu]'); await page.click('[data-back]'); await page.locator('.oripa-doors').waitFor();
+  const m4 = await state(), r4 = await rec(), got2 = m4.days['2026-12-01']?.[0] || 0;
+  check('第30弾 きかん：日づけが かわると「きょう」は 0（11/30 の 分は こんしゅうに のこる）。こんげつは 12月 から。12/1 に あつめた 分は きょう・こんしゅう・こんげつ に 入る',
+    r3['c-today'] === 0 && r3['c-week'] === got1 && r3['c-month'] === 0 && r3['c-all'] === r1['c-all'] && got2 > 0 && r4['c-today'] === got2 && r4['c-week'] === got1 + got2 && r4['c-month'] === got2 && r4['c-all'] === m4.tot.c, JSON.stringify({ r3, r4, got2 }));
+  // 月曜 12/7：あたらしい 週（こんしゅう 0）・こんげつは つづく
+  await setNow(at(12, 7)); await home(); const r5 = await rec();
+  check('第30弾 きかん：つぎの 月曜（12/7）で こんしゅう は 0 から。こんげつ（12月）は つづく', r5['c-today'] === 0 && r5['c-week'] === 0 && r5['c-month'] === got2 && r5['c-all'] === m4.tot.c, JSON.stringify(r5));
+  // TCGモードの メニューにも おなじ きろく
+  await seed('v.tcg = 1;'); await home(); await page.click('.oripa-doors [data-go=tcg]'); await page.locator('main.tcg-menu').waitFor();
+  const tr = await page.evaluate(() => Object.fromEntries([...document.querySelectorAll('main.tcg-menu [data-rec]')].map((e) => [e.dataset.rec, +e.textContent])));
+  check('第30弾：TCGモードの メニューにも おなじ「あつめた きろく」', tr['c-all'] === r5['c-all'] && tr['c-month'] === r5['c-month'] && tr['g-all'] === r5['g-all'], JSON.stringify(tr));
+  await setNow(null); await toHome();
 }
 
 // ---- 第27弾：バトルポイント（かんたんバトル 3点・TCG 5点。30分で 1点 かいふく）----

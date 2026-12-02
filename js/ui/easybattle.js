@@ -7,6 +7,7 @@ import { EASY, EASY_FOES, easyPT, isCreature, easyStart, canPlay, play, canAttac
 import { sheet, esc, ruby, info, fullCard, toast, cardFace as face0, byColorCost } from './view.js';
 import { cutIn, hasArt, cutClear } from './cutin.js';
 import { sfx } from './sfx.js';
+import { addEarn } from '../data/totals.js'; // 第30弾
 
 // 小さい カードの キーワードの 札は ことばの せつめい（長おし・2回タップ）を 出さない（かんたんバトルでは キーワードを つかわない。くわしくは「？」で）
 const cardFace = (d) => face0(d).replace(/ data-term="[^"]*"/g, '');
@@ -201,7 +202,7 @@ async function finish() {
   const s = B.s, f = B.foe, win = s.over === 'win';
   B.busy = true; render();
   let coins = 0;
-  if (win) { coins = f.coins; const st = S(); st.pts += coins; data().wins[f.id] = (data().wins[f.id] || 0) + 1; C.save(); }
+  if (win) { coins = f.coins; const st = S(); st.pts += coins; addEarn(st, coins); data().wins[f.id] = (data().wins[f.id] || 0) + 1; C.save(); }
   const why = s.judged ? `<p class="eb-judge">10ターン おわり！ ライフ ${s.P.life} たい ${s.E.life}${s.P.life === s.E.life ? '（おなじ なので クリア）' : ''}</p>` : '';
   await nap(WAIT());
   app().innerHTML = `<main class="zukan construct pb oripa pop eb eb-end ${win ? 'win' : 'lose'}">
