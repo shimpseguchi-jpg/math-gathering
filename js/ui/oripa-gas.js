@@ -80,6 +80,8 @@ export const classNo = () => { const n = Math.floor(+localStorage.getItem(NO_KEY
 export const setClassNo = (n) => { localStorage.setItem(NO_KEY, String(n)); };
 // 先生画面の 一覧（先生だけ。サーバーが 先生か しらべる）
 export const classList = () => call('mtgOripaClass', undefined, 30000);
+// 先生：ゲームを 最新に する（第32弾）。サーバーの mtgAdminUpdate（先生か どうかは サーバーでも しらべる）→ { from, at, sha, built }。GitHub から 7MB を とるので まちじかんは ながめ
+export const gameUpdate = () => call('mtgAdminUpdate', undefined, 300000);
 // いまの セーブで おわらせる（テスト・「はじめから やりなおす」の あとなど）
 export const oripaFlush = flush;
 

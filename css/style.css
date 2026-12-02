@@ -2705,3 +2705,8 @@ main.lq.memo-on .lq-board { min-height: 0; padding-bottom: 10px; }
   :root.oripa main.pb.tcg-menu .pb-rec thead th { padding-block: 0; font-size: 11px; }
   :root.oripa main.pb.tcg-menu > .pb-steps.tcg-grid { grid-row: 2 / span 11; }
 }
+
+/* ==== 第32弾：先生画面の「ゲームを 最新に する」==== */
+.tv-upd { margin-top: 18px; padding: 12px 14px; border: 2px dashed var(--line); border-radius: 16px; background: var(--table-2); }
+.tv-upd h3 { margin: 0 0 4px; font-size: 16px; } .tv-upd .btn { width: auto; }
+.tv-upd-msg { margin: 8px 0 0; font-weight: 700; min-height: 1.4em; } .tv-upd-msg[data-st="ok"] { color: var(--good); } .tv-upd-msg[data-st="ng"] { color: var(--bad); }
