@@ -29,6 +29,7 @@ import { applyTheme } from './settings.js';
 import { isSolo, isOripa } from './solo.js';
 import { learnMenu, freshLearn, fixLearn } from './learn.js';
 import { danCap } from '../data/learn.js';
+import { PACK_WAIT, PACK_SHORT, packWaitLeft, packCut, packNext } from '../data/packwait.js'; // 第37弾
 import { addEarn, fixTotals, periodSums } from '../data/totals.js'; // 第30弾：あつめた きろく（合体版 だけ）
 import { BP, bpState, bpUse, bpDots } from './bp.js';
 import { easyMenu } from './easybattle.js';
@@ -704,14 +705,16 @@ const packState = (p) => {
 // 1回 あけたら（1パック でも まとめ開封 ×5・×10 でも おなじ 1回）、その 時刻から 3じかんは つぎを あけられない。
 // おためし（がくしゅうモード）と パック（TCG）で おなじ タイマー。さいごに あけた 時刻は セーブの packAt（GAS 版では サーバーに のこる）
 // 端末の 時計が もどって いて、あけた 時刻より いまが まえ なら、あけられない（packAt＋3じかん に なるまで）。単体版には ない
-export const PACK_WAIT = 3 * 60 * 60 * 1000;
+export { PACK_WAIT }; // 第37弾：js/data/packwait.js へ（もんだいで はやく する しくみと いっしょ）
 // テスト用：#dbg で ひらいて、テストが window.__pbNoWait を たてた とき だけ 間を かぞえない（ほかの テストで パックを つづけて あける ため）。
 // #dbg の とき window.__pbPackAt(ms) で さいごに あけた 時刻を かえられる（時刻を ずらす テスト）
-if (typeof location !== 'undefined' && /dbg/.test(location.hash)) window.__pbPackAt = (ms) => { S.packAt = ms; save(); return S.packAt; };
-const packLeft = () => { if (!ORIPA || !(S.packAt > 0) || (/dbg/.test(location.hash) && window.__pbNoWait)) return 0; return Math.max(0, S.packAt + PACK_WAIT - Date.now()); };
+if (typeof location !== 'undefined' && /dbg/.test(location.hash)) { window.__pbPackAt = (ms) => { S.packAt = ms; save(); return S.packAt; }; window.__pbPackOk = (n) => { S.packOk = n; save(); return S.packOk; }; } // 第37弾：せいかいの かずも
+const packLeft = () => { if (!ORIPA || !(S.packAt > 0) || (/dbg/.test(location.hash) && window.__pbNoWait)) return 0; return packWaitLeft(S.packAt, S.packOk, Date.now()); }; // 第37弾：もんだいで はやく なった ぶんを ひく
 const waitText = (ms) => { const m = Math.ceil(ms / 60000), h = Math.floor(m / 60), r = m % 60; return `${h ? `${h}じかん ` : ''}${h && !r ? '' : `${r}ふん`}`.trim(); };
 // あけられない あいだの おしらせ（id="pack-wait"）。のこりが なくなったら、画面を ひらきなおさなくても あけられる（そのとき 画面を かきなおす）
-const waitHTML = () => { const ms = packLeft(); return ms ? `<p class="pack-wait" id="pack-wait" data-left="${ms}">⏳ つぎの パックは <b>あと ${waitText(ms)}</b>で ひらけるよ</p>` : ''; };
+const waitHTML = () => { const ms = packLeft(); return ms ? `<p class="pack-wait" id="pack-wait" data-left="${ms}">⏳ つぎの パックは <b>あと ${waitText(ms)}</b>で ひらけるよ</p>${shortHTML()}` : ''; };
+// 第37弾：もんだいで はやく する。つぎの 10ぷんまで あと なんもん・いままでに はやく なった ぶん（時計が もどって いる ときは 出さない）
+const shortHTML = () => (Date.now() < S.packAt ? '' : `<p class="pack-short" id="pack-short" data-ok="${S.packOk || 0}">📝 がくしゅうの もんだいに <b>あと ${packNext(S.packOk)}もん</b> せいかい すると <b>${PACK_SHORT.cut / 60000}ぷん</b> はやく なるよ${packCut(S.packOk) ? `（いままでに ${packCut(S.packOk) / 60000}ぷん はやく なった）` : ''}</p>`);
 let waitTick = 0;
 // ---- バトルポイント（合体版。第27弾。js/ui/bp.js）：S.bp ＝ { easy: { n, at }, tcg: { n, at } } ----
 // テスト用：#dbg で window.__pbNoBp を たてると へらない（ほかの テストで バトルを つづけて する ため）・window.__pbBp(mode, { n, at }) で セーブを かえる
@@ -830,7 +833,7 @@ async function buy(p, back = shop) {
   const lavish = ORIPA && back === trial;
   const cards = openOne(p, lavish); // さきに のこす（とちゅうで とじても ポイントだけ へって カードが ない、に ならない）
   if (!cards) return back(); // コンプリート（ボタンは おせないので ここには こない）
-  if (ORIPA) S.packAt = Date.now(); // 第21弾：ここから 3じかん
+  if (ORIPA) { S.packAt = Date.now(); S.packOk = 0; } // 第21弾：ここから 3じかん（第37弾：もんだいで はやく した ぶんは 0 から）
   save();
   if (!SOLO) zukanPack(cards); // 単体版に ずかんは ない
   gacha(APP, cards, {
@@ -853,7 +856,7 @@ async function buyMany(p, n, back = shop) {
   if (!ok || packLeft()) return back();
   const before = { ...S.cards }, packs = [];
   for (let i = 0; i < n; i++) { const cs = openOne(p, back === trial); if (!cs) break; packs.push(cs); } // コンプリートに なったら そこで とめる（その ぶんの コインは へらない）
-  if (packs.length) S.packAt = Date.now(); // 第21弾：まとめ開封も 1回（ここから 3じかん）
+  if (packs.length) { S.packAt = Date.now(); S.packOk = 0; } // 第21弾：まとめ開封も 1回（ここから 3じかん。第37弾：はやく した ぶんは 0 から）
   save();
   // レジェンドが 出た ときだけ、その 1まいずつに 1パック開封の レジェンドの えんしゅつを はさむ（出た じゅん。タップで とばせる）→ さいごに グリッドの 結果
   // 「まとめて みる」で のこりの えんしゅつを とばして 結果へ（第33弾：×20 いじょうで レジェンドが たくさん 出ても こまらない）

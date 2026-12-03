@@ -1053,7 +1053,7 @@ check('はじめから やりなおす：コイン 200・せいちょうポイ�
   let log = [], ci = null, det = 0;
   for (let t = 0; t < 5 && !det; t++) {
     if (await page.locator('#sheet:not([hidden]) button:has-text("TCGモードへ")').count()) await sheetClick('TCGモードへ');
-    if (await page.locator('.battle').count()) { await page.click('[data-act=menu]'); await sheetClick('TCGモードへ もどる'); }
+    if (await page.locator('.battle').count()) { await page.locator('[data-act=menu]:not([disabled])').click({ timeout: 90000 }); await sheetClick('TCGモードへ もどる'); } // あいての ターンの あいだは メニューが おせない：おせる まで まつ（第37弾）
     await go('battle'); await page.locator('[data-foe]').first().click(); await page.waitForTimeout(500);
     if (await page.locator('#sheet:not([hidden]) button:has-text("はじめる")').count()) await sheetClick('はじめる');
     await page.locator('.battle').waitFor();
@@ -1071,7 +1071,7 @@ check('はじめから やりなおす：コイン 200・せいちょうポイ�
   if (await page.locator('#sheet:not([hidden]) .sheet-actions button').count()) await page.locator('#sheet:not([hidden]) .sheet-actions button').first().click();
   await page.waitForTimeout(200);
   if (await page.locator('#sheet:not([hidden]) button:has-text("TCGモードへ")').count()) await sheetClick('TCGモードへ');
-  else if (await page.locator('.battle').count()) { await page.click('[data-act=menu]'); await sheetClick('TCGモードへ もどる'); }
+  else if (await page.locator('.battle').count()) { await page.locator('[data-act=menu]:not([disabled])').click({ timeout: 90000 }); await sheetClick('TCGモードへ もどる'); } // あいての ターンの あいだは メニューが おせない：おせる まで まつ（第37弾）
 }
 
 // ---- 第20弾：ぜんがめんと かきかえ・タップの かさなり（2026-12-01）----
@@ -1346,6 +1346,41 @@ check('はじめから やりなおす：コイン 200・せいちょうポイ�
   for (let i = 0; i < 200 && !(await pg.locator('.bulk-res').count()); i++) { if (await pg.locator('[data-blall]').count()) await pg.click('[data-blall]'); await pg.waitForTimeout(60); }
   const e1 = await st(); await toTrial(); const e2 = { b: await btns(), w: await waitT() }; await toShop(); const e3 = await btns();
   check('パックの 間（第33弾）：×50 の まとめ開封も 1回。50パック あいて（5000コイン）、その 時刻から 3じかん。おためし・TCG とも あけられない', e1.opened === e0.opened + 50 && e1.pts === e0.pts - 5000 && e1.packAt >= te && e2.b.every((d) => d) && e3.every((d) => d) && /あと/.test(e2.w), JSON.stringify({ opened: [e0.opened, e1.opened], e2 }));
+  // 10) 第37弾：まって いる あいだに がくしゅうの もんだいを 5もん せいかい → のこりが 10ぷん へる
+  const solveN = async (n) => {
+    await home(); await pg.click('.oripa-doors [data-go=learn]'); await pg.click('[data-unit=add]');
+    for (let i = 0; i < n; i++) {
+      let q = null; for (let k = 0; k < 200; k++) { if (await pg.locator('#lq-ask').count()) await pg.click('#lq-ask [data-v="0"]'); if (await pg.locator('#lq-up').count()) await pg.click('#lq-up'); q = await pg.evaluate(() => window.__oripaTest.peek()); if (q && !q.spin && !q.busy && q.ans != null && !(await pg.locator('#lq-ask, #lq-up').count())) break; await pg.waitForTimeout(60); }
+      const seen = q.qSeen;
+      for (const d of String(q.ans)) await pg.click(`[data-key="${d}"]`); await pg.click('[data-ent]');
+      for (let k = 0; k < 200 && (await pg.evaluate(() => window.__oripaTest.peek()))?.qSeen === seen; k++) { if (await pg.locator('#lq-ask').count()) await pg.click('#lq-ask [data-v="0"]'); await pg.waitForTimeout(60); }
+    }
+  };
+  const leftMin = async () => +((await pg.locator('#pack-wait').getAttribute('data-left').catch(() => '0')) || 0) / 60000;
+  await setAt(Date.now() - 60 * 60e3); await pg.evaluate(() => window.__pbPackOk(0));
+  await toTrial(); const f0 = { left: await leftMin(), short: (await pg.locator('#pack-short').innerText()).replace(/\s+/g, ' ') };
+  await solveN(5);
+  const f1s = await st(); await toTrial(); const f1 = { left: await leftMin(), short: (await pg.locator('#pack-short').innerText()).replace(/\s+/g, ' '), ok: f1s.packOk, at: f1s.packAt };
+  check('第37弾：まって いる あいだに がくしゅうの もんだいを 5もん せいかい すると のこりが 10ぷん へる（あけた 時刻は うごかない）。「あと ○もん せいかい すると 10ぷん はやく なるよ」',
+    f1.ok === 5 && Math.abs((f0.left - f1.left) - 10) < 1.5 && /あと 5もん/.test(f0.short) && /10ぷん はやく なるよ/.test(f0.short) && /あと 5もん/.test(f1.short) && /いままでに 10ぷん はやく なった/.test(f1.short) && f1.at === f1s.packAt,
+    JSON.stringify({ f0, f1 }));
+  // 11) はやく して 0 → あけられる。あけると はやく した ぶんは 0 に もどり、また 3じかん
+  // 15ふん まえに あけて 84もん（160ぷん）：のこり 5ふん → もう 1もんで 85もん（170ぷん）→ 0
+  await setAt(Date.now() - 15 * 60e3); await pg.evaluate(() => window.__pbPackOk(84)); await toTrial(); const g00 = { left: await leftMin(), one: await pg.locator('[data-buy=trial]').isDisabled() };
+  await solveN(1); const g0 = await st();
+  await toTrial(); const g1 = { one: await pg.locator('[data-buy=trial]').isDisabled(), w: await waitT(), short: await pg.locator('#pack-short').count() };
+  check('第37弾：はやく して のこりが 0 に なれば その とき あけられる（15ふん まえに あけて 84もん＝160ぷん で のこり 5ふん → もう 1もん で 85もん＝170ぷん → 0）', g00.left > 4 && g00.left < 6 && g00.one && g0.packOk === 85 && !g1.one && !g1.w && !g1.short, JSON.stringify({ g00, ok: g0.packOk, g1 }));
+  await pg.click('[data-buy=trial]'); await sheetOk('あける');
+  for (let i = 0; i < 80 && !(await pg.locator('.pop-trial').count()); i++) { if (await pg.locator('[data-done]').count()) await pg.click('[data-done]', { force: true }); else if (await pg.locator('[data-skip]').count()) await pg.click('[data-skip]', { force: true }); else await pg.locator('.gacha').click({ force: true }).catch(() => {}); await pg.waitForTimeout(120); }
+  const g2 = await st(); await toTrial(); const g3 = { b: await btns(), w: await waitT(), left: await leftMin() };
+  check('第37弾：あけると はやく した ぶんは 0 に もどり、また もとの 3じかん から', g2.packOk === 0 && g3.b.every((d) => d) && g3.left > 179 && /あと (2じかん 59ふん|3じかん)/.test(g3.w), JSON.stringify({ ok: g2.packOk, g3 }));
+  // 12) まって いない ときは たまらない
+  await setAt(Date.now() - W - 60000); await solveN(2); const h1 = await st();
+  check('第37弾：まって いない（3じかん すぎた）ときに といても たまらない', h1.packOk === 0, JSON.stringify({ ok: h1.packOk }));
+  // 13) 時計が もどった：はやく した ぶんが あっても あけられない（第21弾の とおり）
+  await setAt(Date.now() + 60 * 60e3); await pg.evaluate(() => window.__pbPackOk(90)); await toShop(); const k1 = { b: await btns(), w: await waitT() };
+  await toTrial(); const k2 = await pg.locator('#pack-short').count();
+  check('第37弾：端末の 時計が もどって いる ときは、もんだいで はやく した ぶんが あっても あけられない（あと 4じかん）。はやく する あんないも 出さない', k1.b.every((d) => d) && /あと 4じかん/.test(k1.w) && k2 === 0, JSON.stringify({ k1, k2 }));
   await pg.close();
 }
 
