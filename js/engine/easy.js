@@ -29,13 +29,16 @@ export const easyPT = (d) => [Math.max(0, base(d.pow)), Math.max(1, base(d.tou))
 export const isCreature = (d) => !!d?.types?.includes('creature');
 
 let UID = 0;
-const mk = (id, side) => { const d = BY_ID[id], [p, t] = easyPT(d); return { uid: ++UID, id, side, cost: d.cost || 0, p, t, dmg: 0, tapped: false, fresh: true, blocked: false }; };
+export const nextUid = () => ++UID; // 第42弾：ろうそくの森の トークン
+// spell：クリーチャーで ない カード（第42弾 ろうそくの森の 呪文。場には 出ない。engine/cwspell.js で となえる）
+const mk = (id, side) => { const d = BY_ID[id], [p, t] = easyPT(d); return { uid: ++UID, id, side, cost: d.cost || 0, p, t, dmg: 0, tapped: false, fresh: true, blocked: false, ...(isCreature(d) ? {} : { spell: true }) }; };
 
 // rng：0〜1 を かえす 関数（デッキを まぜる）
 function shuffle(a, rng) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 
 // rules（第36弾 ろうそくの森）：きまりを かえる とき だけ わたす（なければ がくしゅうモードの かんたんバトルの EASY の まま）
 //   { life, hand, maxMana, turns, refill（ターンの はじめに 手札が hand まいに なるまで ひく）, deck（じぶんの デッキの id。ある ときは pick を つかわない） }
+//   第42弾（ろうそくの森 第2段）：spells（engine/cwspell.js の フック。{ ai(s, who)：CPU が 呪文を となえる、dealt(s, c, n)：クリーチャーが ダメージを あたえた }）
 export function easyStart(pick, foe, rng = Math.random, rules = null) {
   const R = { ...EASY, ...(rules || {}) };
   const side = (ids, life, who) => {
@@ -60,7 +63,7 @@ export function beginTurn(s, who) {
 }
 export const canPlay = (s, who, c) => s.who === who && !s.over && s[who].hand.includes(c) && c.cost <= s[who].mana;
 export function play(s, who, c) {
-  if (!canPlay(s, who, c)) return false;
+  if (!canPlay(s, who, c) || c.spell) return false; // 呪文は 場に 出さない（engine/cwspell.js の cast）
   const me = s[who];
   me.mana -= c.cost; me.hand.splice(me.hand.indexOf(c), 1); c.fresh = true; c.tapped = false; c.dmg = 0; me.bf.push(c);
   s.log.push({ k: 'play', who, id: c.id });
@@ -77,14 +80,15 @@ export function resolve(s, atk, blk) {
     blk.blocked = true;
     blk.dmg += atk.p; atk.dmg += blk.p;
     for (const c of [atk, blk]) if (c.dmg >= c.t && (c === blk ? atk.p : blk.p) > 0) { const bf = s[c.side].bf; bf.splice(bf.indexOf(c), 1); out.died.push(c); }
-  } else { s[foe].life = Math.max(0, s[foe].life - atk.p); out.hit = atk.p; }
+    if (s.R?.spells) { s.R.spells.dealt(s, atk, atk.p); s.R.spells.dealt(s, blk, blk.p); } // 第42弾：魔力カウンター（青子）
+  } else { s[foe].life = Math.max(0, s[foe].life - atk.p); out.hit = atk.p; s.R?.spells?.dealt(s, atk, atk.p); }
   s.log.push({ k: 'atk', who: atk.side, id: atk.id, blk: blk?.id || null, hit: out.hit, died: out.died.map((c) => c.id) });
   if (s[foe].life <= 0) s.over = foe === 'E' ? 'win' : 'lose';
   return out;
 }
 // ターンの おわり：ダメージが きえる。あいての ターンの おわり（10ターン目）で はんてい
 export function endTurn(s) {
-  for (const c of [...s.P.bf, ...s.E.bf]) c.dmg = 0;
+  for (const c of [...s.P.bf, ...s.E.bf]) { c.dmg = 0; if (c.tmp) { c.p -= c.tmp[0]; c.t -= c.tmp[1]; c.tmp = null; } } // tmp：この ターンだけの ＋／−（第42弾の 呪文）
   if (s.over) return s.over;
   if (s.who === 'P') { beginTurn(s, 'E'); return null; }
   if (s.turn >= (s.R || EASY).turns) { s.over = s.P.life >= s.E.life ? 'win' : 'lose'; s.judged = true; return s.over; }
@@ -94,12 +98,13 @@ export function endTurn(s) {
 
 // ---- あいての かんがえ（とても かんたん）----
 // 出す：出せる うちで いちばん 高い カードから じゅんに
+//   第42弾：呪文（ろうそくの森）は さきに s.R.spells.ai が きめる（つかえる ばめん だけ）。のこりの マナで クリーチャー
 export function aiPlays(s) {
-  const out = [];
+  const out = s.R?.spells ? s.R.spells.ai(s, 'E') : [];
   for (;;) {
-    const c = s.E.hand.filter((x) => x.cost <= s.E.mana).sort((a, b) => b.cost - a.cost || b.p - a.p)[0];
+    const c = s.E.hand.filter((x) => !x.spell && x.cost <= s.E.mana).sort((a, b) => b.cost - a.cost || b.p - a.p)[0];
     if (!c) return out;
-    play(s, 'E', c); out.push(c);
+    if (!play(s, 'E', c)) return out; out.push(c);
   }
 }
 // こうげき：うごける クリーチャー ぜんぶ（パワーが 0 の 子は のこる）

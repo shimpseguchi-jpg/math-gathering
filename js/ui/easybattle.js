@@ -27,7 +27,10 @@ const pickOk = () => { const own = new Set(owned().map((d) => d.id)); const p = 
 export function easyMenu(ctx) { C = ctx; return menu(); }
 // 第36弾：ろうそくの森（TCGモード）から バトル だけ つかう。opts：{ rules（engine/easy.js の きまり。deck も）, onEnd(win, s), onQuit(), quitText, cls, endLabel }
 //   バトルポイント・コインの ごほうび・かんたんバトルの メニューには ふれない（ろうそくの森が じぶんで あつかう）
+//   第42弾（ろうそくの森 第2段）：spell（呪文）{ canCast(s, c), cast(s, c)（対象えらびも。ことばの ならび か null）, short(c)（手札の 下の みじかい ことば）, why(s, c)（となえられない わけ）}・detail(c)（カードの くわしく）
+//   トークン（c.def）・魔力カウンター（c.mp）・＋1/＋1カウンター（c.ctr）も ここで 見せる。がくしゅうモード（opts なし）では どれも 出ない
 export function easyFight(ctx, foe, opts) { C = ctx; battle(foe, opts); }
+const defOf = (c) => c.def || BY_ID[c.id];
 
 function face(f) { const src = PB_FACES[f.id]; return src ? `<img class="pb-face eb-face" src="${src}" alt="" width="96" height="96" onerror="this.replaceWith(document.createTextNode('${f.n}'))">` : `${f.n}`; }
 
@@ -92,12 +95,12 @@ function picker() {
 // ---- バトル ----
 let B = null; // いまの バトル
 function cardHTML(c, where) {
-  const d = BY_ID[c.id], s = B.s;
-  const can = where === 'hand' ? canPlay(s, 'P', c) : where === 'pbf' ? canAttack(s, 'P', c) : false;
+  const d = defOf(c), s = B.s, sp = B.opts?.spell;
+  const can = where === 'hand' ? (c.spell ? !!sp?.canCast(s, c) : canPlay(s, 'P', c)) : where === 'pbf' ? canAttack(s, 'P', c) : false;
   const cls = ['eb-card', c.tapped ? 'tapped' : '', c.fresh && where !== 'hand' ? 'fresh' : '', can ? 'can' : '', B.hl === c.uid ? 'hl' : ''].join(' ');
   return `<div class="${cls}" data-uid="${c.uid}" data-where="${where}">
     <button type="button" class="eb-main" data-act="${c.uid}" aria-label="${esc(info(d).name)}">${cardFace(d)}</button>
-    <span class="eb-pt">${c.p}/${c.t}${c.dmg ? `<i class="eb-dmg">−${c.dmg}</i>` : ''}</span>
+    ${c.spell ? `<span class="eb-fx">${esc(sp?.short(c) || '')}</span>` : `<span class="eb-pt">${c.p}/${c.t}${c.dmg ? `<i class="eb-dmg">−${c.dmg}</i>` : ''}</span>`}${c.mp ? `<i class="eb-mp">魔力 ${c.mp}</i>` : ''}${c.ctr ? `<i class="eb-ctr">＋${c.ctr}</i>` : ''}
     <button type="button" class="eb-info" data-info="${c.uid}" aria-label="くわしく">？</button></div>`;
 }
 function render(msg) {
@@ -107,7 +110,7 @@ function render(msg) {
   // じぶんは 金・そのままの むき、CPU は 赤／紫・左右 はんてん。タップで とばす。うごきを へらす せっていでは ふわっと 出る だけ）。出るのは 絵と 名前 だけ
   for (const side of ['P', 'E']) for (const c of s[side].bf) {
     const k = `${side}:${c.id}`;
-    if (hasArt(BY_ID[c.id]) && !B.cutSeen.has(k)) { B.cutSeen.add(k); cutIn(BY_ID[c.id], side === 'E'); }
+    if (!c.def && hasArt(BY_ID[c.id]) && !B.cutSeen.has(k)) { B.cutSeen.add(k); cutIn(BY_ID[c.id], side === 'E'); }
   }
   app().innerHTML = `<main class="pb oripa pop eb eb-battle ${s.who === 'E' ? 'foe-turn' : ''} ${B.opts?.cls || ''}">
     <div class="nav-row"><button type="button" class="btn ghost nav-back" data-quit="1" ${B.busy ? 'disabled' : ''}>◀ やめる</button></div>
@@ -125,7 +128,7 @@ function render(msg) {
   </main>`;
 }
 const findC = (uid) => [...B.s.P.hand, ...B.s.P.bf, ...B.s.E.bf].find((c) => c.uid === +uid);
-const nm = (c) => info(BY_ID[c.id]).name;
+const nm = (c) => info(defOf(c)).name;
 
 function battle(foe, opts = null) {
   if (!opts && C.bp && !C.bp.take()) return menu(); // 第27弾：はじめる ときに バトルポイントを 1点（ボタンは おせない ので ふつうは ここに こない）
@@ -137,6 +140,7 @@ function battle(foe, opts = null) {
   app().onclick = (e) => tap(e);
 }
 async function detail(c) {
+  if (B.opts?.detail) return B.opts.detail(c); // 第42弾：ろうそくの森の くわしく（呪文の 森の 効果・トークン・魔力）
   const d = BY_ID[c.id];
   await sheet(`<div class="ante-card ${d.rar === 'L' ? 'legend' : ''}">${fullCard(d)}</div>
     <p class="eb-stat">この バトルでは コスト <b>${c.cost}</b>・パワー <b>${c.p}</b>・タフネス <b>${c.t}</b></p>`,
@@ -151,6 +155,15 @@ async function tap(e) {
   if (B.busy || s.over) return;
   if (b.dataset.end) return enemyTurn();
   const c = findC(b.dataset.act); if (!c) return;
+  if (s.P.hand.includes(c) && c.spell) { // 第42弾：ろうそくの森の 呪文
+    const sp = B.opts?.spell; if (!sp) return;
+    if (!sp.canCast(s, c)) return toast(sp.why(s, c));
+    B.busy = true; const m = await sp.cast(s, c); B.busy = false;
+    if (!m) return render();
+    sfx.flip?.(); render(`${nm(c)}！ ${m.join('・')}`);
+    if (s.over) return finish();
+    return;
+  }
   if (s.P.hand.includes(c)) {
     if (!canPlay(s, 'P', c)) return toast(`マナが たりないよ（コスト ${c.cost}・のこり ${s.P.mana}）`);
     play(s, 'P', c); sfx.flip?.();
@@ -164,10 +177,12 @@ async function tap(e) {
     await nap(WAIT());
     const blk = aiBlock(s, c), r = resolve(s, c, blk);
     B.busy = false; B.hl = null;
-    render(result(r, true));
+    render(result(r, true) + extra(s));
     if (s.over) return finish();
   }
 }
+// 第42弾：こうげきで おきた 魔力カウンターの できごと（青子の マジックガンナー など）
+function extra(s) { const m = s.cwMsg; s.cwMsg = null; return m?.length ? `。${m.join('・')}` : ''; }
 function result(r, mine) {
   const a = nm(r.atk);
   if (!r.blk) return mine ? `${a}の こうげき！ あいてに ${r.hit} ダメージ` : `${a}の こうげき！ きみに ${r.hit} ダメージ`;
@@ -180,7 +195,8 @@ async function enemyTurn() {
   if (endTurn(s)) return finish();
   render('あいての ターン');
   await nap(WAIT());
-  for (const c of aiPlays(s)) { render(`あいては ${nm(c)}を 出した`); await nap(WAIT()); }
+  for (const c of aiPlays(s)) { render(c.spell ? `あいては ${nm(c)}を となえた！ ${(c.fxMsg || []).join('・')}` : `あいては ${nm(c)}を 出した`); await nap(WAIT()); }
+  if (s.over) return finish(); // 第42弾：あいての 呪文で きまる ことも
   for (const a of aiAttackers(s)) {
     if (s.over) break;
     declare(s, 'E', a); B.hl = a.uid; render(`${nm(a)}が こうげきして きた！`);
@@ -193,7 +209,7 @@ async function enemyTurn() {
       blk = can.find((c) => c.uid === v) || null;
     }
     const r = resolve(s, a, blk); B.hl = null;
-    render(result(r, false));
+    render(result(r, false) + extra(s));
     await nap(WAIT());
   }
   if (s.over) return finish();

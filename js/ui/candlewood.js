@@ -5,9 +5,11 @@
 import { BY_ID } from '../data/cards.js';
 import { PB_FACES } from '../data/pbfaces.js';
 import { CW_RULES, CW, CW_COLS, CW_COL_NAME, CW_FOES, cwFoe, startDeck, offer2, libraryOf } from '../data/candlewood.js';
+import { CW_SPELLS, CW_ABIL, fxText, fxShort } from '../data/cwspells.js';
 import { easyPT } from '../engine/easy.js';
+import { CW_HOOKS, canCast, cast, targetsOf, needsTarget, tapMax, setNamer } from '../engine/cwspell.js';
 import { easyFight } from './easybattle.js';
-import { sheet, esc, ruby, toast, fullCard, cardFace as face0, byColorCost } from './view.js';
+import { sheet, esc, ruby, noRuby, info, toast, fullCard, cardFace as face0, byColorCost } from './view.js';
 import { sfx } from './sfx.js';
 
 const cardFace = (d) => face0(d).replace(/ data-term="[^"]*"/g, ''); // キーワードの 札は せつめいを 出さない（効果は つかわない）
@@ -22,13 +24,17 @@ const MAIN = 'zukan construct pb oripa pop cw';
 export function cwMenu(ctx) { C = ctx; C.look?.(); return menu(); }
 
 const pt = (id) => easyPT(BY_ID[id]);
+// 第42弾：森で はたらく 効果（呪文の 効果表・青子と 有珠の 魔力カウンター）。カードの 下に 出す
+const isSp = (id) => !!CW_SPELLS[id];
+const fxLine = (id) => (fxText(id) ? `<span class="cw-fxt"><b>${isSp(id) ? '森の 効果' : '森の ちから'}</b>${ruby(fxText(id))}</span>` : '');
+const stat = (id) => { const d = BY_ID[id]; if (isSp(id)) return `コスト ${d.cost}・呪文`; const [p, t] = pt(id); return `コスト ${d.cost}・${p}/${t}`; };
 const faceImg = (f) => { const src = PB_FACES[f.id]; return src ? `<img class="pb-face eb-face" src="${src}" alt="" width="96" height="96">` : ''; };
 const nav = (label, attr) => `<div class="nav-row"><button type="button" class="btn ghost nav-back" ${attr}>◀ ${label}</button></div>`;
 const head = (sub, title) => `<div class="oripa-head"><div><p class="pop-mode">${sub}</p><h2 class="oripa-title">${title}</h2></div></div>`;
 const colChips = (cols) => cols.map((c) => `<i class="cw-col c-${c}">${CW_COL_NAME[c]}</i>`).join('');
 // えらぶ カード（大きめ）
-const pickCard = (id, attr) => { const d = BY_ID[id], [p, t] = pt(id); return `<button type="button" class="cw-pick ${d.rar === 'L' ? 'legend' : ''}" ${attr}>${cardFace(d)}<small>コスト ${d.cost}・${p}/${t}</small></button>`; };
-const deckHTML = (ids) => `<div class="cw-deck" id="cw-deck">${[...ids].sort((a, b) => byColorCost(BY_ID[a], BY_ID[b])).map((id) => { const [p, t] = pt(id); return `<button type="button" class="cw-dcard" data-see="${esc(id)}"><b>${BY_ID[id].cost}</b><span>${ruby(BY_ID[id].name)}</span><i>${p}/${t}</i></button>`; }).join('')}</div>`;
+const pickCard = (id, attr) => { const d = BY_ID[id]; return `<button type="button" class="cw-pick ${d.rar === 'L' ? 'legend' : ''} ${isSp(id) ? 'spell' : ''}" ${attr}>${cardFace(d)}<small>${stat(id)}</small>${fxLine(id)}</button>`; };
+const deckHTML = (ids) => `<div class="cw-deck" id="cw-deck">${[...ids].sort((a, b) => byColorCost(BY_ID[a], BY_ID[b])).map((id) => { const [p, t] = pt(id); return `<button type="button" class="cw-dcard ${isSp(id) ? 'spell' : ''}" data-see="${esc(id)}"><b>${BY_ID[id].cost}</b><span>${ruby(BY_ID[id].name)}</span><i>${isSp(id) ? esc(fxShort(id)) : `${p}/${t}`}</i></button>`; }).join('')}</div>`;
 
 // ---- 入口 ----
 function menu() {
@@ -36,7 +42,7 @@ function menu() {
   app().innerHTML = `<main class="${MAIN} cw-menu">
     ${nav('TCGモードへ', 'data-back="1"')}
     ${head('TCGモード', 'ろうそくの森')}
-    <p class="pb-guide">${ruby('手札は いつも 2まい。うすい デッキで 森の 7人と 連戦しよう。勝つたびに カードが 1まい ふえる。まけたら おしまい！（つかうのは コストと パワー／タフネス だけ）')}</p>
+    <p class="pb-guide">${ruby('手札は いつも 2まい。うすい デッキで 森の 7人と 連戦しよう。勝つたびに カードが 1まい ふえる。まけたら おしまい！（クリーチャーは コストと パワー／タフネス だけ。呪文は「森の 効果」が はたらくよ）')}</p>
     <ul class="pb-stats cw-stats"><li><span>ベスト</span><b id="cw-best">${w.best}</b><small>人 / 7人</small></li><li><span>ちょうせん</span><b>${w.runs}</b><small>かい</small></li><li><span>森を ぬけた</span><b>${w.clears}</b><small>かい</small></li></ul>
     ${r ? `<p class="cw-now">ちょうせん中：${colChips(r.cols || [])} ${r.deck ? `${r.wins}人 勝った・デッキ ${r.deck.length}まい` : 'じゅんびの とちゅう'}</p>
       <div class="row-btns"><button type="button" class="btn primary" data-cont="1">つづきから</button><button type="button" class="btn" data-give="1">あきらめる</button></div>`
@@ -140,14 +146,44 @@ function mapScr() {
 }
 async function see(id) {
   const d = BY_ID[id], [p, t] = pt(id);
-  await sheet(`<div class="ante-card ${d.rar === 'L' ? 'legend' : ''}">${fullCard(d)}</div><p class="eb-stat">ろうそくの森では コスト <b>${d.cost}</b>・パワー <b>${p}</b>・タフネス <b>${t}</b>（効果は つかわない）</p>`, [{ label: 'とじる', value: 0, kind: 'primary' }], { title: 'カード' });
+  const line = isSp(id) ? `<p class="eb-stat">ろうそくの森では コスト <b>${d.cost}</b> の 呪文。森の 効果：${ruby(fxText(id))}</p>`
+    : `<p class="eb-stat">ろうそくの森では コスト <b>${d.cost}</b>・パワー <b>${p}</b>・タフネス <b>${t}</b>（${CW_ABIL[id] ? `森の ちから：${ruby(fxText(id))}` : '効果は つかわない'}）</p>`;
+  await sheet(`<div class="ante-card ${d.rar === 'L' ? 'legend' : ''}">${fullCard(d)}</div>${line}`, [{ label: 'とじる', value: 0, kind: 'primary' }], { title: 'カード' });
 }
+// バトルの「？」：森の カード（トークンは P/T だけ）
+async function bSee(c) {
+  if (c.def) return sheet(`<p class="eb-stat">${esc(noRuby(c.def.name))}（トークン）：パワー <b>${c.p}</b>・タフネス <b>${c.t}</b></p>`, [{ label: 'とじる', value: 0, kind: 'primary' }], { title: 'カード' });
+  if (c.mp) toast(`魔力カウンター ${c.mp}こ`);
+  return see(c.id);
+}
+// 第42弾：呪文を となえる（対象を えらぶ ものは シートで えらぶ。やめたら なにも しない）
+const cNm = (c) => noRuby(info(c.def || BY_ID[c.id]).name);
+setNamer(cNm);
+async function castUI(s, c) {
+  let tg = [];
+  if (needsTarget(c)) {
+    const opts = targetsOf(s, 'P', c), max = Math.max(1, tapMax(c));
+    for (let i = 0; i < max; i++) {
+      const left = opts.filter((u) => !tg.includes(u)); if (!left.length) break;
+      const lab = (u) => { if (u === 'face') return `あいて（ライフ ${s.E.life}）`; const x = [...s.P.bf, ...s.E.bf].find((y) => y.uid === u); return `${s.P.bf.includes(x) ? 'じぶんの' : 'あいての'} ${cNm(x)}（${x.p}/${x.t}${x.dmg ? `・ダメージ ${x.dmg}` : ''}）`; };
+      const v = await sheet(`<p><b>${esc(cNm(c))}</b>：${ruby(fxText(c.id))}</p><p>${i ? 'もう 1体 えらぶ？' : 'どれに つかう？'}</p>`,
+        [...left.map((u) => ({ label: lab(u), value: String(u) })), i ? { label: 'これで いい', value: 'ok', kind: 'primary' } : { label: 'やめる', value: 'no' }], { title: '呪文の 対象', cls: 'cw-tgt' });
+      if (v === 'no' || v == null) return null;
+      if (v === 'ok') break;
+      tg.push(v === 'face' ? 'face' : +v);
+    }
+    if (!tg.length) return null;
+  }
+  return cast(s, 'P', c, tg);
+}
+const why = (s, c) => (c.cost > s.P.mana ? `マナが たりないよ（コスト ${c.cost}・のこり ${s.P.mana}）` : 'いまは つかえる 相手が いないよ');
 
 // ---- バトル ----
 function fight() {
   const r = R(), foe = cwFoe(r.wins);
   easyFight({ app: C.app, get: C.get, save: C.save, bp: null }, foe, {
-    rules: { ...CW_RULES, deck: r.deck }, cls: 'cw-battle',
+    rules: { ...CW_RULES, deck: r.deck, spells: CW_HOOKS }, cls: 'cw-battle',
+    spell: { canCast: (s, c) => canCast(s, 'P', c), cast: castUI, short: (c) => fxShort(c.id), why }, detail: bSee,
     quitText: '<p>バトルを やめると、この ちょうせんは おしまい（まけ）だよ。やめる？</p>',
     onQuit: () => endRun(false),
     onEnd: (win, s) => (win ? won(s) : endRun(false, s)),
