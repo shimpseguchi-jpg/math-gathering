@@ -2755,39 +2755,159 @@ main.tv .pb-guide { max-width: none; }
 @media (max-width: 520px) { main.tv .pb-guide { font-size: 14px; } }
 
 /* ==== 第36弾：ろうそくの森（TCGモード。js/ui/candlewood.js）==== */
-.cw .pb-guide { margin-bottom: 10px; }
-.cw-stats { grid-template-columns: repeat(3, 1fr) !important; margin-bottom: 10px; }
-.cw-now { font-weight: 800; }
+/* 第41弾：見せ方を つよく（夜の 森 ＋ ろうそくの あかり）。きまり・ながれ・数は かえない。がくしゅうモードの かんたんバトルには ひびかない（main.cw・main.cw-battle の 中 だけ）
+   きまり：入れ子の 角丸は 外がわ ＝ 内がわ ＋ すきま／かげは 立体感（下に おちる ぶん）だけ。あかりは かげでは なく 光の グラデーション／ボタンは おすと しずむ／中みは 上から じゅんに 50ms ずつ ずらして 出る
+   文字：見出し・数字は TCGモードと おなじ ドットの 字（DotGothic16）、文は 丸ゴシック。色：森 #0b1310〜#1d2e25・ろう #f3e6c8・ほのお #ffd34d〜#ff8a1f・文字 #f6ecd6 */
+:root[data-theme="pop"]:has(main.cw, main.cw-battle), :root[data-theme="pop"]:has(main.cw, main.cw-battle) body {
+  background:
+    radial-gradient(circle at 2.5% 20%, rgba(255, 214, 120, 0.55) 0 1.5px, transparent 3px),
+    radial-gradient(circle at 97.5% 36%, rgba(255, 214, 120, 0.45) 0 1.5px, transparent 3px),
+    radial-gradient(circle at 97% 8%, rgba(255, 214, 120, 0.35) 0 1px, transparent 2.5px),
+    radial-gradient(circle at 2% 64%, rgba(255, 214, 120, 0.3) 0 1px, transparent 2.5px),
+    radial-gradient(ellipse 70% 38% at 50% 104%, rgba(255, 158, 60, 0.26), transparent 70%),
+    linear-gradient(#0b1310 0, rgba(11, 19, 16, 0.2) 45%, rgba(11, 19, 16, 0) 70%),
+    linear-gradient(90deg, transparent 0 5%, #08100c 5% 8%, transparent 8% 27%, #08100c 27% 29%, transparent 29% 71%, #08100c 71% 75%, transparent 75% 92%, #08100c 92% 94%, transparent 94%),
+    linear-gradient(#0e1a15, #13241c 60%, #0f1c16) #0e1a15;
+  background-attachment: fixed;
+}
+:root[data-theme="pop"] main.pop:is(.cw, .cw-battle) { color: #f6ecd6; color-scheme: dark; }
+:root[data-theme="pop"] main.pop:is(.cw, .cw-battle) :is(.oripa-title, h2, .cw-fname, .eb-result) { font-family: 'DotGothic16', var(--display); font-weight: 400; color: #ffe3a3; text-shadow: 0 2px 0 #050a07; letter-spacing: 0.03em; }
+:root[data-theme="pop"] main.pop:is(.cw, .cw-battle) h2 rt, :root[data-theme="pop"] main.pop.cw .cw-fname rt { font-family: var(--body); }
+:root[data-theme="pop"] main.pop.cw .pop-mode { background: rgba(255, 194, 74, 0.12); border: 1.5px solid rgba(255, 194, 74, 0.5); color: #ffd58a; box-shadow: none; letter-spacing: 0.06em; }
+:root[data-theme="pop"] main.pop.cw .pop-mode .cw-col { font-size: 0.8em; }
+:root[data-theme="pop"] main.pop.cw .pb-guide { margin-bottom: 10px; background: rgba(9, 16, 12, 0.72); border: 1.5px solid rgba(255, 214, 150, 0.2); border-radius: 16px; box-shadow: none; color: #f6ecd6; }
+/* ボタン：森の いろ。おすと しずむ（下の かげが へる ぶん だけ 下へ） */
+:root[data-theme="pop"] main.pop:is(.cw, .cw-battle) .btn { border-radius: 14px; background: #22362b; border: 1.5px solid rgba(255, 214, 150, 0.28); color: #f6ecd6; box-shadow: 0 4px 0 #07100b; transition: transform 0.08s, box-shadow 0.08s; }
+:root[data-theme="pop"] main.pop:is(.cw, .cw-battle) .btn small { color: inherit; opacity: 0.8; }
+:root[data-theme="pop"] main.pop:is(.cw, .cw-battle) .btn.primary { background: linear-gradient(180deg, #ffd98a, #f59a2c); border-color: #ffe9b8; color: #3a1d00; box-shadow: 0 4px 0 #8f4708; }
+:root[data-theme="pop"] main.pop:is(.cw, .cw-battle) .btn:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 1px 0 #07100b; }
+:root[data-theme="pop"] main.pop:is(.cw, .cw-battle) .btn.primary:active:not(:disabled) { box-shadow: 0 1px 0 #8f4708; }
+:root[data-theme="pop"] main.pop:is(.cw, .cw-battle) .btn.ghost { background: transparent; border-color: transparent; box-shadow: none; color: #cfc6a8; }
+:root[data-theme="pop"] main.pop:is(.cw, .cw-battle) .btn:disabled { opacity: 0.45; }
+:root[data-theme="pop"] main.pop.cw .row-btns .btn { min-width: 160px; min-height: 52px; font-size: 18px; }
+/* 中みを 上から じゅんに（もどる ボタンは すぐ おせる よう うごかさない） */
+main.cw-in > :not(.nav-row) { animation: cw-up 0.42s cubic-bezier(0.2, 0.8, 0.3, 1) both; }
+main.cw-in > :nth-child(3) { animation-delay: 0.05s; } main.cw-in > :nth-child(4) { animation-delay: 0.1s; } main.cw-in > :nth-child(5) { animation-delay: 0.15s; } main.cw-in > :nth-child(6) { animation-delay: 0.2s; }
+main.cw-in > :nth-child(7) { animation-delay: 0.25s; } main.cw-in > :nth-child(8) { animation-delay: 0.3s; } main.cw-in > :nth-child(n + 9) { animation-delay: 0.35s; }
+@keyframes cw-up { from { opacity: 0; transform: translateY(10px); } }
+/* ろうそく：ろう（.cw-candle）＋ しん（::before）＋ ほのお（::after）。ともって いない ろうは くらい */
+.cw-candle { --h: 24px; --w: 12px; --f: 1; position: relative; display: inline-block; flex: none; width: var(--w); height: var(--h); margin-top: calc(20px * var(--f)); border-radius: 3px 3px 2px 2px; background: linear-gradient(90deg, #574f40, #857c66 45%, #5c5444); vertical-align: bottom; font-style: normal; }
+.cw-candle::before { content: ''; position: absolute; left: 50%; top: calc(-5px * var(--f)); width: 2px; height: calc(5px * var(--f)); margin-left: -1px; border-radius: 1px; background: #2b2016; }
+.cw-candle::after { content: ''; position: absolute; left: 50%; bottom: calc(100% + 2px * var(--f)); width: calc(10px * var(--f)); height: calc(15px * var(--f)); transform: translateX(-50%) scale(0.2); transform-origin: 50% 100%; opacity: 0; border-radius: 50% 50% 50% 50% / 62% 62% 38% 38%; background: radial-gradient(ellipse at 50% 74%, #fffbe0 0 20%, #ffd34d 44%, #ff8a1f 76%, rgba(255, 120, 20, 0) 79%); }
+.cw-candle:is(.done, .now) { background: linear-gradient(90deg, #d4c296, #fff4d8 45%, #dccaa2); }
+.cw-candle:is(.done, .now)::after { opacity: 1; transform: translateX(-50%); }
+.cw-candle.now::after { animation: cw-flick 1.7s ease-in-out infinite; }
+.cw-candle.just::after { animation: cw-ignite 0.8s cubic-bezier(0.2, 1.5, 0.4, 1) 0.35s both; }
+.cw-candle.out { background: linear-gradient(90deg, #4a4438, #6e6754 45%, #4d473a); }
+.cw-candle.out::after { opacity: 0; width: calc(8px * var(--f)); height: calc(18px * var(--f)); border-radius: 50%; background: radial-gradient(ellipse at 50% 80%, rgba(200, 200, 190, 0.55), rgba(200, 200, 190, 0) 70%); animation: cw-smoke 2.4s ease-out 0.3s infinite; }
+@keyframes cw-flick { 0%, 100% { transform: translateX(-50%) scale(1, 1) rotate(0); } 25% { transform: translateX(-50%) scale(0.92, 1.08) rotate(-3deg); } 55% { transform: translateX(-50%) scale(1.05, 0.94) rotate(2deg); } 80% { transform: translateX(-50%) scale(0.97, 1.04) rotate(-1deg); } }
+@keyframes cw-ignite { from { opacity: 0; transform: translateX(-50%) scale(0.1); } 60% { opacity: 1; transform: translateX(-50%) scale(1.35); } to { opacity: 1; transform: translateX(-50%); } }
+@keyframes cw-smoke { from { opacity: 0.8; transform: translateX(-50%) translateY(0) scale(0.6); } to { opacity: 0; transform: translateX(-30%) translateY(-14px) scale(1.4); } }
+/* 森の みち：7本の ろうそく（7人）。いまの あいては ラベルが ほのおいろ・さいごの 1本（ボス）は 赤い ろうで 少し 大きい */
+.cw-path { position: relative; list-style: none; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; margin: 8px 0 6px; padding: 6px 6px 8px; border-radius: 16px; background: rgba(9, 16, 12, 0.72); border: 1.5px solid rgba(255, 214, 150, 0.2); }
+.cw-path::before { content: ''; position: absolute; left: 8%; right: 8%; bottom: 36px; height: 2px; background: repeating-linear-gradient(90deg, rgba(255, 214, 150, 0.3) 0 6px, transparent 6px 11px); }
+.cw-path li { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 6px; padding-top: 2px; border-radius: 10px; }
+.cw-path li:is(.done, .now) { background: radial-gradient(ellipse 60% 48% at 50% 34%, rgba(255, 190, 80, 0.26), transparent 72%); }
+.cw-path li > span { min-width: 26px; padding: 1px 6px; border-radius: 999px; text-align: center; font-family: 'DotGothic16', var(--display); font-size: 14px; line-height: 1.4; color: #7d806f; }
+.cw-path li.done > span { color: #ffcf6b; }
+.cw-path li.now > span { background: #ffc24a; color: #2a1600; }
+.cw-path li.out > span { color: #b9c4d6; text-decoration: line-through; }
+.cw-path li.boss .cw-candle { --h: 32px; --w: 15px; }
+.cw-path li.boss .cw-candle:not(.done):not(.now):not(.out) { background: linear-gradient(90deg, #5a2a2a, #8a4242 45%, #5e2c2c); }
+.cw-path li.boss .cw-candle:is(.done, .now) { background: linear-gradient(90deg, #c4554a, #ff9b88 45%, #c95a4e); }
+.cw-path.mini { display: flex; gap: 6px; margin: 0; padding: 0; background: none; border: 0; }
+.cw-path.mini::before, .cw-path.mini li > span { display: none; }
+.cw-path.mini li { background: none; }
+.cw-path.mini .cw-candle { --h: 12px; --w: 7px; --f: 0.62; }
+.cw-path.mini li.boss .cw-candle { --h: 16px; --w: 9px; }
+.cw-left { margin: 0 0 10px; text-align: center; font-weight: 800; font-size: 16px; color: #ffcf6b; }
+/* 入口 */
+.cw-hero { display: flex; align-items: flex-end; gap: 10px; }
+.cw-hero .oripa-head { flex: 1; min-width: 0; }
+.cw-hero .cw-candle { --h: 34px; --w: 14px; --f: 1.3; margin-bottom: 14px; }
+.cw-hero .cw-candle:nth-of-type(2) { --h: 24px; }
+.cw-hero .cw-candle:nth-of-type(3)::after { animation-delay: -0.8s; }
+:root[data-theme="pop"] main.pop.cw .cw-stats { grid-template-columns: repeat(3, 1fr) !important; margin-bottom: 10px; }
+:root[data-theme="pop"] main.pop.cw .cw-stats li { background: rgba(20, 34, 27, 0.88); border: 1.5px solid rgba(255, 214, 150, 0.2); border-radius: 16px; box-shadow: none; color: #f6ecd6; }
+:root[data-theme="pop"] main.pop.cw .cw-stats li > span, :root[data-theme="pop"] main.pop.cw .cw-stats li > small { color: #cfc6a8; }
+:root[data-theme="pop"] main.pop.cw .cw-stats li > b { font-family: 'DotGothic16', var(--display); font-weight: 400; color: #ffcf6b; }
+.cw-runcard { margin: 0 0 12px; padding: 10px; border-radius: 18px; background: rgba(9, 16, 12, 0.72); border: 1.5px solid rgba(255, 214, 150, 0.24); }
+.cw-runcard .cw-path { margin: 6px 0 4px; padding: 0 0 2px; border-radius: 8px; background: none; border: 0; }
+.cw-runcard .cw-left { margin: 0; }
+.cw-now { margin: 0; font-weight: 800; text-align: center; }
+:root[data-theme="pop"] main.pop.cw .bp-line { background: rgba(9, 16, 12, 0.72); border: 1.5px solid rgba(255, 214, 150, 0.2); color: #f6ecd6; }
+:root[data-theme="pop"] main.pop.cw .bp-line.empty { background: #3a2a12; color: #ffe3a3; }
 .cw-col { display: inline-block; margin: 0 2px; padding: 0 8px; border-radius: 999px; font-style: normal; font-size: 0.85em; font-weight: 800; color: #fff; }
 .cw-col.c-W, .cw-colbtn.c-W { background: #d8c37a; color: #3b2f00; } .cw-col.c-U, .cw-colbtn.c-U { background: #3e8ae0; } .cw-col.c-K, .cw-colbtn.c-K { background: #4b3f5c; } .cw-col.c-R, .cw-colbtn.c-R { background: #e2493b; } .cw-col.c-G, .cw-colbtn.c-G { background: #3aa858; }
-.cw-cols { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin: 8px 0; }
-.cw-colbtn { min-height: 64px; border-radius: 16px; border: 4px solid transparent; color: #fff; font: inherit; font-size: 22px; font-weight: 900; cursor: pointer; opacity: 0.55; }
-.cw-colbtn.on { opacity: 1; border-color: #fff; box-shadow: 0 0 0 3px #ffb703; }
-.cw-hint { text-align: center; font-weight: 700; }
-.cw-picks { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px; margin: 8px 0 12px; }
-.cw-picks.cw-two { grid-template-columns: repeat(2, minmax(0, 220px)); justify-content: center; }
-.cw-pick { display: flex; flex-direction: column; align-items: stretch; gap: 4px; padding: 6px; border-radius: 14px; border: 2px solid var(--line); background: var(--table-2); font: inherit; cursor: pointer; }
-.cw-pick .card { width: 100%; } .cw-pick small { text-align: center; font-weight: 800; }
-.cw-pick.legend { border-color: #b27cff; }
-.cw-none { padding: 14px; border-radius: 12px; background: var(--table-2); }
-.cw-path { list-style: none; display: flex; gap: 6px; justify-content: center; margin: 6px 0 10px; padding: 0; }
-.cw-path li { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: #e8e3f7; font-weight: 900; }
-.cw-path li.done { background: #ffd166; } .cw-path li.now { background: #5b4bd6; color: #fff; box-shadow: 0 0 0 3px #ffb703; }
-.cw-foe { display: flex; gap: 12px; align-items: center; padding: 10px; border-radius: 16px; background: var(--table-2); border: 2px solid var(--line); margin-bottom: 10px; }
-.cw-fface .pb-face { width: 72px; height: 72px; } .cw-fname { margin: 0; font-size: 20px; font-weight: 900; } .cw-fsub { margin: 2px 0 0; font-size: 13px; }
-.cw-boss { margin-left: 6px; padding: 0 6px; border-radius: 6px; background: #ef476f; color: #fff; font-size: 12px; font-style: normal; }
-.cw-dh { margin: 14px 0 6px; font-size: 15px; }
+.cw-col.c-K { box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.35); }
+/* じゅんびの ステップ（色 → 図書館 → ドラフト）と ドラフトの 4かい */
+.cw-steps { list-style: none; display: flex; gap: 6px; margin: 0 0 10px; padding: 0; }
+.cw-steps li { flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 5px 6px; border-radius: 12px; background: rgba(9, 16, 12, 0.72); border: 1.5px solid rgba(255, 214, 150, 0.16); color: #8f917f; font-weight: 800; font-size: 14px; white-space: nowrap; }
+.cw-steps li b { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: #2b3a31; font-family: 'DotGothic16', var(--display); font-weight: 400; font-size: 13px; }
+.cw-steps li.done { color: #cfc6a8; } .cw-steps li.done b { background: #3d6b4c; color: #e6ffe9; }
+.cw-steps li.now { color: #ffe3a3; border-color: rgba(255, 194, 74, 0.7); background: rgba(255, 194, 74, 0.12); } .cw-steps li.now b { background: #ffc24a; color: #2a1600; }
+.cw-pips { list-style: none; display: flex; justify-content: center; gap: 8px; margin: 0 0 10px; padding: 0; }
+.cw-pips li { width: 34px; height: 8px; border-radius: 4px; background: #2b3a31; }
+.cw-pips li.done { background: linear-gradient(90deg, #ffd34d, #ff8a1f); }
+.cw-pips li.now { background: rgba(255, 194, 74, 0.35); outline: 1.5px solid #ffc24a; outline-offset: 1px; }
+/* 1. 色：えらぶと ろうそくに 火が つき、少し うき上がる */
+.cw-cols { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin: 8px 0 12px; }
+.cw-colbtn { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 6px; min-height: 96px; padding: 6px 4px 8px; border-radius: 16px; border: 0; color: #fff; font: inherit; cursor: pointer; opacity: 0.5; filter: saturate(0.55); box-shadow: 0 4px 0 rgba(0, 0, 0, 0.45); transition: transform 0.12s, opacity 0.15s, filter 0.15s, box-shadow 0.12s; }
+.cw-colbtn > span { font-family: 'DotGothic16', var(--display); font-size: 22px; line-height: 1; }
+.cw-colbtn .cw-candle { --h: 20px; --w: 11px; }
+.cw-colbtn.on { opacity: 1; filter: none; transform: translateY(-4px); box-shadow: 0 8px 0 rgba(0, 0, 0, 0.45); outline: 3px solid #ffe3a3; outline-offset: 2px; }
+.cw-colbtn:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(0, 0, 0, 0.45); }
+.cw-hint { margin: 0 0 12px; text-align: center; font-weight: 700; color: #ffe3a3; }
+/* 2. 図書館・3. ドラフト・5. ごほうび：カードの わく（外の 角丸 15 ＝ カード 9 ＋ すきま 6） */
+.cw-picks { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px; margin: 8px 0 14px; }
+.cw-picks.cw-two { grid-template-columns: minmax(0, 220px) auto minmax(0, 220px); justify-content: center; align-items: center; gap: 8px; }
+.cw-or { font-style: normal; writing-mode: vertical-rl; font-family: 'DotGothic16', var(--display); font-size: 15px; letter-spacing: 0.1em; color: #ffcf6b; }
+.cw-pick { position: relative; display: flex; flex-direction: column; align-items: stretch; gap: 6px; padding: 6px; border-radius: 15px; border: 0; background: linear-gradient(180deg, #2a4033, #1b2b22); font: inherit; color: #f6ecd6; cursor: pointer; box-shadow: 0 6px 0 #060d09; transition: transform 0.1s, box-shadow 0.1s; }
+.cw-pick:active { transform: translateY(5px); box-shadow: 0 1px 0 #060d09; }
+.cw-pick.legend { background: linear-gradient(180deg, #5b3f8c, #2c2142); }
+.cw-pick.legend::before { content: 'レジェンド'; position: absolute; z-index: 1; top: -9px; left: 50%; transform: translateX(-50%); padding: 1px 10px; border-radius: 999px; background: #c79bff; color: #1f0f3a; font-size: 12px; font-weight: 900; white-space: nowrap; }
+.cw-none { padding: 14px; border-radius: 14px; background: rgba(9, 16, 12, 0.72); border: 1.5px dashed rgba(255, 214, 150, 0.3); }
+/* 4. 森の みち：つぎの あいて（外の 角丸 24 ＝ 顔 12 ＋ すきま 12） */
+.cw-foe { display: flex; gap: 12px; align-items: center; padding: 12px; border-radius: 24px; background: linear-gradient(135deg, #3a1f2e, #1b2620); border: 1.5px solid rgba(255, 140, 120, 0.4); margin-bottom: 12px; box-shadow: 0 6px 0 #060d09; }
+.cw-foe.boss { background: linear-gradient(135deg, #5a1b1b, #241418); border-color: #ff6b5a; }
+.cw-fface .pb-face { width: 72px; height: 72px; border-radius: 12px; } .cw-fname { margin: 0; font-size: 20px; } .cw-fsub { margin: 2px 0 0; font-size: 13px; color: #e5d9bd; } .cw-fsub b { color: #ff9b88; font-size: 16px; }
+.cw-boss { margin-left: 6px; padding: 0 6px; border-radius: 6px; background: #ef476f; color: #fff; font-size: 12px; font-style: normal; font-family: var(--body); text-shadow: none; }
+.cw-dh { margin: 16px 0 6px; font-size: 15px; color: #e9dcb8; }
 .cw-deck { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr)); gap: 6px; }
-.cw-dcard { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--table-2); font: inherit; font-size: 13px; text-align: left; cursor: pointer; color: var(--ink); }
-.cw-dcard b { flex: none; width: 24px; height: 24px; border-radius: 50%; background: #5b4bd6; color: #fff; display: grid; place-items: center; font-size: 13px; }
-.cw-dcard span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; } .cw-dcard i { flex: none; font-style: normal; font-weight: 900; }
-.cw-endsum { text-align: center; font-size: 20px; font-weight: 900; }
-@media (max-width: 420px) { .cw-colbtn { font-size: 18px; min-height: 56px; } .cw-picks.cw-two { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.cw-dcard { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 12px; border: 1.5px solid rgba(255, 214, 150, 0.16); background: rgba(20, 34, 27, 0.88); font: inherit; font-size: 13px; text-align: left; cursor: pointer; color: #f6ecd6; }
+.cw-dcard:active { transform: translateY(2px); }
+.cw-dcard b { flex: none; width: 24px; height: 24px; border-radius: 50%; background: #ffc24a; color: #2a1600; display: grid; place-items: center; font-size: 13px; }
+.cw-dcard span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; } .cw-dcard i { flex: none; font-style: normal; font-weight: 900; color: #ffcf6b; }
+/* バトル：まわりを 森の いろに。上に「いま 何人目か」と 7本の ろうそく */
+.cw-bhead { margin-left: auto; display: flex; flex-direction: column; align-items: flex-end; gap: 3px; }
+.cw-bn { font-weight: 800; font-size: 13px; color: #e9dcb8; white-space: nowrap; } .cw-bn b { margin: 0 2px 0 6px; font-family: 'DotGothic16', var(--display); font-weight: 400; font-size: 20px; color: #ffcf6b; }
+main.cw-battle .eb-side { background: rgba(20, 40, 58, 0.9); border: 1.5px solid rgba(160, 200, 255, 0.28); box-shadow: none; color: #f0ecdf; }
+main.cw-battle .eb-eside { background: rgba(58, 24, 40, 0.9); border-color: rgba(255, 140, 150, 0.35); }
+main.cw-battle .eb-life b { color: #ff8a78; } main.cw-battle .eb-mana b { color: #a9c1ff; } main.cw-battle .eb-turn b { color: #ffcf6b; }
+main.cw-battle .eb-field { background: rgba(9, 16, 12, 0.6); border: 1.5px dashed rgba(255, 214, 150, 0.18); }
+main.cw-battle .eb-hand { background: radial-gradient(ellipse 80% 90% at 50% 100%, rgba(255, 170, 70, 0.2), rgba(9, 16, 12, 0.6) 80%); border: 1.5px solid rgba(255, 194, 74, 0.3); }
+main.cw-battle .eb-msg { color: #ffe3a3; }
+main.cw-battle .eb-empty { color: #b8b49c; }
+/* 5. ごほうび・おわり */
+.cw-reward h2 { color: #ffd27a !important; }
+.cw-end { text-align: center; padding-top: 4px; }
+.cw-endbig { display: flex; justify-content: center; align-items: flex-end; gap: 14px; min-height: 120px; margin-top: 8px; background: radial-gradient(ellipse 50% 60% at 50% 70%, rgba(255, 170, 70, 0.22), transparent 70%); }
+.cw-endbig .cw-candle { --h: 62px; --w: 24px; --f: 2.2; }
+.cw-endbig .cw-candle:nth-child(2) { --h: 80px; }
+.cw-end.lose .cw-endbig { background: none; }
+:root[data-theme="pop"] main.pop.cw-end .eb-result { font-size: 40px; margin: 8px 0 4px; }
+:root[data-theme="pop"] main.pop.cw-end.lose .eb-result { color: #b9c4d6; }
+.cw-end .cw-path { margin: 10px 0; }
+.cw-endsum { margin: 8px 0 0; padding: 12px; border-radius: 16px; background: rgba(9, 16, 12, 0.72); border: 1.5px solid rgba(255, 214, 150, 0.2); text-align: center; font-size: 20px; font-weight: 900; }
+.cw .eb-judge { text-align: center; color: #e5d9bd; }
+@media (max-width: 420px) { .cw-colbtn { min-height: 84px; } .cw-colbtn > span { font-size: 18px; } .cw-picks.cw-two { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 6px; } .cw-steps li { font-size: 12px; gap: 4px; padding: 4px; } .cw-path li > span { font-size: 12px; min-width: 22px; padding: 1px 4px; } }
+@media (prefers-reduced-motion: reduce) { main.cw-in > *, .cw-candle::after, .cw-candle.now::after, .cw-candle.just::after, .cw-candle.out::after { animation: none !important; } .cw-colbtn, .cw-pick, :root[data-theme="pop"] main.pop:is(.cw, .cw-battle) .btn { transition: none; } }
 /* 第42弾：ろうそくの森 第2段（呪文の 森の 効果・魔力カウンター） */
 .cw-fxt { display: block; padding: 6px 8px; border-radius: 9px; background: #fff7e0; color: #3b3355; font-size: 13px; line-height: 1.6; text-align: left; }
 .cw-fxt b { display: block; font-size: 11px; color: #c06000; }
-.cw-pick.spell { border-color: #ff9f43; }
-.cw-dcard.spell i { max-width: 46%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #c06000; font-size: 12px; }
+.cw-pick.spell { box-shadow: 0 6px 0 #060d09, inset 0 0 0 2px #ff9f43; }
+.cw-pick .cw-fxt { margin-top: 2px; }
+.cw-dcard.spell i { max-width: 46%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #ffb35c; font-size: 12px; }
 .eb-fx { position: absolute; left: -4px; right: -4px; bottom: 34px; padding: 1px 4px; border-radius: 8px; background: #ff8a00; color: #fff; font-size: 11px; font-weight: 900; line-height: 1.4; text-align: center; pointer-events: none; }
 .eb-mp { position: absolute; top: -8px; left: -6px; padding: 0 6px; border-radius: 999px; background: #7b2ff7; color: #fff; font-size: 11px; font-style: normal; font-weight: 900; pointer-events: none; }
 .eb-ctr { position: absolute; top: -8px; right: -6px; padding: 0 6px; border-radius: 999px; background: #2bb673; color: #fff; font-size: 11px; font-style: normal; font-weight: 900; pointer-events: none; }
@@ -2817,3 +2937,20 @@ main.tv .pb-guide { max-width: none; }
 .rw-table .rw-old td { color: #8c7bb5; }
 .pop-rw .rw-now { font-size: 20px; } .pop-rw .rw-now b { font-size: 28px; color: #e8360c; }
 .tv-rw .btn { width: auto; }
+/* 第41弾（つづき）：えらぶ カードは 効果の 文も 読める 大きい カード（fullCard）。P/T は カードの 右下の 1つ だけ */
+.cw-picks.cw-two { align-items: stretch; }
+.cw-picks.cw-two .cw-or { align-self: center; }
+/* カードの 中みは 紙（外の 角丸 15 ＝ 中の 紙 9 ＋ すきま 6）。上の 帯は カードの 色 */
+.cw-pick { text-align: left; justify-content: flex-start; }
+.cw-pick > span, .cw-pick > b { display: block; }
+.cw-tc-h { display: flex !important; align-items: flex-start; gap: 6px; padding: 6px 8px; border-radius: 9px 9px 4px 4px; border-top: 6px solid var(--band); background: #fbf6e6; color: #2a2333; }
+.cw-tc-cost { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: #2f2a40; color: #fff; font-size: 14px; }
+.cw-tc-name { min-width: 0; font-weight: 900; font-size: 14px; line-height: 1.35; overflow-wrap: anywhere; }
+.cw-tc-art { height: 72px; border-radius: 4px; overflow: hidden; background: #000; }
+.cw-tc-art img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; }
+.cw-tc-type { padding: 3px 8px; border-radius: 4px; background: #efe6cc; color: #4a4030; font-size: 11.5px; font-weight: 700; line-height: 1.4; }
+.cw-tc-text { flex: 1; padding: 6px 8px; border-radius: 4px; background: #fbf8ef; color: #2a2333; font-size: 12.5px; line-height: 1.7; overflow-wrap: anywhere; }
+.cw-tc-pt { align-self: flex-end; margin: -2px 0 0; padding: 1px 10px; border-radius: 8px; background: #2f2a40; color: #fff; font-family: 'DotGothic16', var(--display); font-weight: 400; font-size: 18px; }
+.cw-fx { margin: -4px 0 12px; text-align: center; font-size: 13px; color: #cfc6a8; }
+/* バトル：カードの 中の P/T を かくし、右下の いまの P/T（ダメージ つき）1つに */
+main.cw-battle .eb-card .card-pt { display: none; }

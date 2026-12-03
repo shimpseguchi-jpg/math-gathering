@@ -1619,15 +1619,23 @@ check('はじめから やりなおす：コイン 200・せいちょうポイ�
   await page.click('[data-ok]'); await page.locator('main.cw-lib').waitFor();
   // 2. 図書館
   const libN = await page.locator('[data-leg]').count(), libHas = await page.locator(`[data-leg="${LEG}"]`).count();
+  // 第41弾（つづき）：えらぶ カードは 効果の 文も 出す（TCGモード）。P/T は 1まいに 1つ
+  const pickUi = (sel) => page.evaluate((q) => [...document.querySelectorAll(q)].map((b) => { const c = b.querySelector('.cw-tc-text')?.cloneNode(true); c?.querySelectorAll('rt').forEach((r) => r.remove()); return { pt: b.querySelectorAll('.cw-tc-pt, .card-pt, .fc-pt').length, ptTxt: b.querySelector('.cw-tc-pt')?.textContent, text: c?.textContent.replace(/\s/g, '') || '', small: b.querySelectorAll('small').length, fx: b.querySelectorAll('.cw-fxt').length }; }), sel);
+  const libUi = await pickUi('[data-leg]');
   await page.click(`[data-leg="${LEG}"]`);
   // 3. ドラフト × 4
   const drafts = [];
   for (let i = 0; i < 4; i++) {
     await page.locator('main.cw-draft').waitFor();
     const o = { head: (await page.locator('.cw-draft .pop-mode').innerText()).replace(/\s+/g, ' '), ids: await page.locator('[data-take]').evaluateAll((xs) => xs.map((x) => x.dataset.take)) };
+    if (i === 0) o.ui = await pickUi('[data-take]');
     drafts.push(o); await page.click(`[data-take="${o.ids[1]}"]`);
   }
   await page.locator('main.cw-map').waitFor(); await shot('36_cw_map');
+  // 第41弾：見せ方（夜の 森 ＋ 7本の ろうそく）。いま 何人目か・あと 何人か
+  const trailOf = (sel) => page.evaluate((q) => { const li = [...document.querySelectorAll(`${q} li`)]; return { n: li.length, lit: li.filter((l) => l.querySelector('.cw-candle.done')).length, now: li.findIndex((l) => l.classList.contains('now')), just: li.findIndex((l) => l.querySelector('.cw-candle.just')), out: li.findIndex((l) => l.classList.contains('out')), boss: li.findIndex((l) => l.classList.contains('boss')) }; }, sel);
+  const leftOf = () => page.evaluate(() => { const e = document.querySelector('.cw-left'); if (!e) return ''; const c = e.cloneNode(true); c.querySelectorAll('rt').forEach((r) => r.remove()); return c.textContent.replace(/\s/g, ''); });
+  const ui41 = { map: await trailOf('#cw-path'), left: await leftOf(), dark: await page.evaluate(() => getComputedStyle(document.body).backgroundColor), ink: await page.evaluate(() => getComputedStyle(document.querySelector('main.cw')).color) };
   const s1 = await state(), run = s1.cw.run;
   const offerOk = drafts.every((o, i) => o.ids.length === 2 && o.head.includes(`ドラフト ${i + 1} / 4`) && o.ids.every((id) => (BY_ID[id].types.includes('creature') || CW42.CW_SPELLS[id]) && [...BY_ID[id].color].every((c) => 'RG'.includes(c)))); // 第42弾：呪文（効果表に ある もの）も まざる
   check('第36弾：色を えらぶ（2色まで。3つめは えらべない）→ 図書館（もって いる レジェンドを かりる）→ 2まいから 1まい × 4（えらんだ 色の クリーチャー）→ デッキ 11まい（はじめの 6・レジェンド 1・ドラフト 4）',
@@ -1637,12 +1645,21 @@ check('はじめから やりなおす：コイン 200・せいちょうポイ�
   await page.click('[data-fight]'); await page.locator('main.eb-battle').waitFor();
   const b0 = await page.evaluate(() => { const s = globalThis.__eb.s; return { hand: s.P.hand.length, life: s.P.life, elife: s.E.life, turns: s.R.turns, deck: s.P.deck.length + s.P.hand.length, turnTxt: document.getElementById('eb-turn').innerText.replace(/\s+/g, '') }; });
   await shot('36_cw_battle');
+  ui41.bhead = (await text('.cw-bhead')).replace(/\s/g, ''); ui41.btrail = await trailOf('.cw-bhead .cw-path');
+  ui41.bpt = await page.evaluate(() => [...document.querySelectorAll('#eb-hand .eb-card')].map((c) => [...c.querySelectorAll('.card-pt, .eb-pt, .eb-fx')].filter((e) => getComputedStyle(e).display !== 'none').length)); // 第42弾：呪文は P/T の かわりに みじかい 効果
+  const { easyPT } = await import(pathToFileURL(join(ROOT, 'js/engine/easy.js')).href);
+  const legText = (await import(pathToFileURL(join(ROOT, 'js/data/texts.js')).href)).CARD_TEXT[LEG]?.text || '';
+  check('第41弾：図書館・ドラフトの カードは 効果の 文が 読める（TCGモード）。P/T は 1まいに 1つ（この 森の 数）で、下の「コスト・P/T」の 行は ない。バトルの 手札も P/T は 1つ',
+    libUi.length >= 1 && libUi.every((u) => u.pt === 1 && u.small === 0 && u.text.length > 0) && (!legText || libUi.some((u) => u.text.length >= 8)) && libUi.some((u, k) => u.ptTxt === easyPT(BY_ID[LEG]).join('/'))
+    && drafts[0].ui.length === 2 && drafts[0].ui.every((u, k) => u.small === 0 && u.text.length > 0 && (CW42.CW_SPELLS[drafts[0].ids[k]] ? u.pt === 0 && u.fx === 1 : u.pt === 1 && u.ptTxt === easyPT(BY_ID[drafts[0].ids[k]]).join('/'))) // 第42弾：呪文は P/T の かわりに「森の 効果」
+    && ui41.bpt.length === 2 && ui41.bpt.every((n) => n === 1), JSON.stringify({ libUi, d0: drafts[0].ui, bpt: ui41.bpt }));
   check('第36弾：バトルは 手札 2まい・じぶんの ライフ 6・あいて 1人目は ライフ 4・10ターン（ターン 1/10）', b0.hand === 2 && b0.life === 6 && b0.elife === 4 && b0.turns === 10 && b0.deck === 11 && b0.turnTxt === 'ターン1/10', JSON.stringify(b0));
   // 勝つ → 2まいから 1まい
   // 勝ちを きめる：10ターン目の おわりの はんてい（ライフの 多い ほうの 勝ち）
   await page.evaluate(() => { const s = globalThis.__eb.s; s.turn = 10; s.P.life = 99; s.E.life = 1; }); await page.click('[data-end]');
   await page.locator('main.cw-reward').waitFor();
   const rw = await page.locator('[data-take]').evaluateAll((xs) => xs.map((x) => x.dataset.take)); await shot('36_cw_reward');
+  ui41.rw = await trailOf('main.cw-reward .cw-path'); ui41.rwLeft = await leftOf(); ui41.or = await page.locator('main.cw-reward .cw-two .cw-or').count();
   await page.click(`[data-take="${rw[0]}"]`); await page.locator('main.cw-map').waitFor();
   const s2 = await state();
   check('第36弾：勝つと ごほうび（2まいから 1まい・えらんだ 色の クリーチャー）→ デッキに 入って つぎの あいて（2人目）', rw.length === 2 && rw.every((id) => [...BY_ID[id].color].every((c) => 'RG'.includes(c))) && s2.cw.run.deck.length === 12 && s2.cw.run.deck.includes(rw[0]) && s2.cw.run.wins === 1 && /2人目/.test(await text('main.cw-map h2')), JSON.stringify({ rw, deck: s2.cw.run.deck.length }));
@@ -1654,6 +1671,12 @@ check('はじめから やりなおす：コイン 200・せいちょうポイ�
   const e2 = await page.evaluate(() => globalThis.__eb.s.E.life);
   await page.evaluate(() => { const s = globalThis.__eb.s; s.turn = 10; s.P.life = 1; s.E.life = 99; }); await page.click('[data-end]');
   await page.locator('main.cw-end').waitFor(); const endT = await text('#cw-endsum'); await shot('36_cw_end');
+  ui41.end = await trailOf('main.cw-end .cw-path'); ui41.endBig = await page.locator('main.cw-end .cw-endbig .cw-candle.out').count();
+  check('第41弾：ろうそくの森の 見せ方：夜の 森（くらい 背景・あかるい 文字）。森の みちは 7本の ろうそく（勝った ぶん ともる・いまの あいて・さいごは ボス）と「あと 何人」。バトルの 上にも「何人目 / 7人」と 7本。勝つと 1本 ともり、まけると その 1本が きえる',
+    ui41.dark === 'rgb(14, 26, 21)' && ui41.ink === 'rgb(246, 236, 214)' && ui41.map.n === 7 && ui41.map.lit === 0 && ui41.map.now === 0 && ui41.map.boss === 6 && ui41.left === 'あと7人勝てば森をぬける'
+    && ui41.bhead.includes('1人目/7人') && ui41.btrail.n === 7 && ui41.btrail.now === 0
+    && ui41.rw.lit === 1 && ui41.rw.just === 0 && ui41.rw.now === -1 && ui41.rwLeft === 'あと6人勝てば森をぬける' && ui41.or === 1
+    && ui41.end.lit === 1 && ui41.end.out === 1 && ui41.endBig === 1, JSON.stringify(ui41));
   const s3 = await state();
   check('第36弾：よみこみなおしても「つづきから」。2人目は ライフ 5。まけると ランは おわり（セーブから きえる）・ベスト（勝った かず 1）が のこる', cont === 1 && e2 === 5 && s3.cw.run === null && s3.cw.best === 1 && s3.cw.runs === 1 && /1人に 勝った/.test(endT) && /ベスト 1人/.test(endT), JSON.stringify({ e2, cw: s3.cw, endT }));
   await page.click('[data-menu]'); await page.locator('main.cw-menu').waitFor();
@@ -1661,6 +1684,7 @@ check('はじめから やりなおす：コイン 200・せいちょうポイ�
   await page.click('[data-back]'); await page.locator('main.tcg-menu').waitFor();
   check('第36弾：ろうそくの森の 入口に ベストが のこり、また はじめられる。TCGモードの メニューに もどれる', best === '1' && startOk === 1 && /ベスト 1\/7/.test(await text('main.tcg-menu [data-go=cw]')));
   await page.click('main.tcg-menu .nav-back'); await page.locator('.oripa-doors').waitFor();
+  check('第41弾：森の いろは ろうそくの森の 中 だけ（ホームに もどると いつもの あかるい 背景）', (await page.evaluate(() => getComputedStyle(document.body).backgroundColor)) === 'rgb(255, 248, 238)');
 }
 
 // ---- 第42弾：ろうそくの森 第2段（呪文の 効果・魔力カウンター）----
@@ -1707,6 +1731,21 @@ check('はじめから やりなおす：コイン 200・せいちょうポイ�
   }
   // 画面：効果の しゅるいごとに 唱える（対象を えらぶ ものは 対象えらびまで）
   await page.setViewportSize({ width: 390, height: 844 });
+  // 第41弾との あわせ：えらぶ カード（呪文は P/T なし・「森の 効果」。クリーチャーは P/T 1つ）・注意書き・くわしく
+  await page.evaluate(([k]) => { const v = JSON.parse(localStorage.getItem(k)); v.tcg = 1; v.cw = { best: 0, runs: 1, clears: 0, run: { step: 'draft', cols: ['R'], drafts: [], wins: 0, leg: null, offer: ['R57', 'R12'] } }; localStorage.setItem(k, JSON.stringify(v)); }, [KEY]);
+  await page.reload(); await page.locator('.oripa-doors').waitFor(); await page.click('.oripa-doors [data-go=tcg]'); await page.locator('main.tcg-menu').waitFor(); await page.click('[data-go=cw]'); await page.click('[data-cont]'); await page.locator('main.cw-draft').waitFor();
+  const noRt = (el) => { if (!el) return ''; const c = el.cloneNode(true); c.querySelectorAll('rt').forEach((r) => r.remove()); return c.textContent.replace(/\s/g, ''); };
+  const pk42 = await page.evaluate((src) => { const noRt = new Function('return ' + src)(); return { cards: [...document.querySelectorAll('[data-take]')].map((b) => ({ id: b.dataset.take, spell: b.classList.contains('spell'), pt: b.querySelectorAll('.cw-tc-pt').length, fx: noRt(b.querySelector('.cw-fxt')), text: noRt(b.querySelector('.cw-tc-text')) })), note: noRt(document.querySelector('.cw-fx')) }; }, noRt.toString());
+  await shot('42_cw_pick');
+  await page.evaluate(([k]) => { const v = JSON.parse(localStorage.getItem(k)); v.cw.run = { step: 'map', cols: ['R'], drafts: [], wins: 0, leg: null, deck: ['R12', 'R12', 'R12', 'R12', 'R12', 'R57'] }; localStorage.setItem(k, JSON.stringify(v)); }, [KEY]);
+  await page.reload(); await page.locator('.oripa-doors').waitFor(); await page.click('.oripa-doors [data-go=tcg]'); await page.locator('main.tcg-menu').waitFor(); await page.click('[data-go=cw]'); await page.click('[data-cont]'); await page.locator('main.cw-map').waitFor();
+  const seeTxt = async (id) => { await page.click(`[data-see="${id}"]`); const sh = page.locator('#sheet:not([hidden])'); await sh.waitFor(); const t = await sh.evaluate((e, src) => { const noRt = new Function('return ' + src)(); return { stat: noRt(e.querySelector('.eb-stat')), pt: e.querySelectorAll('.fc-pt').length }; }, noRt.toString()); await sh.locator('button:has-text("とじる")').click(); await page.waitForTimeout(150); return t; };
+  const see42 = { sp: await seeTxt('R57'), cr: await seeTxt('R12'), dsp: await page.locator('.cw-dcard.spell i').first().innerText() };
+  check('第42弾：第41弾の えらぶ カードと あわせ：呪文は P/T なしで「森の 効果」、クリーチャーは P/T 1つで 森の 効果は なし。注意書きは「呪文は 文の とおり」。くわしくは 呪文＝森の 効果・クリーチャー＝効果は はたらかない',
+    pk42.cards.length === 2 && pk42.cards[0].spell && pk42.cards[0].pt === 0 && /^森の効果/.test(pk42.cards[0].fx) && pk42.cards[0].fx.includes(SP.fxText('R57').replace(/\s/g, '').slice(0, 4)) && pk42.cards[0].text.length > 0
+    && !pk42.cards[1].spell && pk42.cards[1].pt === 1 && pk42.cards[1].fx === '' && /呪文/.test(pk42.note)
+    && /森の効果/.test(see42.sp.stat) && !/はたらかない/.test(see42.sp.stat) && /はたらかない/.test(see42.cr.stat) && see42.cr.pt === 1 && see42.dsp === SP.fxShort('R57'),
+    JSON.stringify({ pk42, see42 }));
   await page.evaluate(([k]) => { const v = JSON.parse(localStorage.getItem(k)); v.tcg = 1; v.cw = { best: 0, runs: 1, clears: 0, run: { step: 'map', cols: ['R'], drafts: [], wins: 0, leg: null, deck: ['R12', 'R12', 'R12', 'R12', 'R12', 'R12'] } }; localStorage.setItem(k, JSON.stringify(v)); }, [KEY]);
   await page.reload(); await page.locator('.oripa-doors').waitFor(); await page.click('.oripa-doors [data-go=tcg]'); await page.locator('main.tcg-menu').waitFor(); await page.click('[data-go=cw]'); await page.click('[data-cont]'); await page.locator('main.cw-map').waitFor();
   await page.click('[data-fight]'); await page.locator('main.eb-battle').waitFor();
