@@ -2791,3 +2791,8 @@ main.tv .pb-guide { max-width: none; }
   border: 2px solid rgba(255, 255, 255, 0.85); border-radius: 999px; background: rgba(40, 32, 80, 0.82); color: #fff; font: inherit; font-size: 14px; font-weight: 800; cursor: pointer; touch-action: manipulation; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25); }
 .full-exit span { font-size: 16px; }
 :root.oripa.is-full .oripa-full[data-full] { display: none; } /* 第38弾：ぜんがめんの あいだ、やめるのは 上の「✕ ぜんがめんを やめる」 1つ だけ（ボタンを 2つ ならべない） */
+/* ==== 第39弾：スーパー（はんいの そと）の もんだいの くらい わくでも ぶんしょうもんだいの 文字が 読める ====
+   わくの 文字色（#ffe9d6 クリーム）を うけついで いた ので、明るい チップの 上で ほぼ 読めなかった（コントラスト 1.0）。チップは こい 文字に する。ふだん・フィーバーは かわらない */
+.lq-board.tier .lq-story.pick .lq-tok, .lq-board.tier .lq-story.nums .lq-tok.num { color: #1a1436; }
+.lq-board.tier .lq-story:not(.pick) .lq-tok.found:not(.num) .kw { color: #ff6b3d; } /* みつけた ことば：くらい わくの 上では 明るい 赤（4.39 → 4.5 いじょう） */
+.lq-board.tier .lq-note { color: #ffd23c; }
