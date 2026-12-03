@@ -25,7 +25,7 @@ const owned = () => { const r = range(), s = S(); return [...r].filter((id) => B
 const pickOk = () => { const own = new Set(owned().map((d) => d.id)); const p = data().pick; return p.length === EASY.kinds && p.every((id) => own.has(id)); };
 
 export function easyMenu(ctx) { C = ctx; return menu(); }
-// 第36弾：ろうそくの森（TCGモード）から バトル だけ つかう。opts：{ rules（engine/easy.js の きまり。deck も）, onEnd(win, s), onQuit(), quitText, cls, endLabel }
+// 第36弾：ろうそくの森（TCGモード）から バトル だけ つかう。opts：{ rules（engine/easy.js の きまり。deck も）, onEnd(win, s), onQuit(), quitText, cls, endLabel, head（第41弾：「やめる」の よこに 出す HTML）}
 //   バトルポイント・コインの ごほうび・かんたんバトルの メニューには ふれない（ろうそくの森が じぶんで あつかう）
 export function easyFight(ctx, foe, opts) { C = ctx; battle(foe, opts); }
 
@@ -110,7 +110,7 @@ function render(msg) {
     if (hasArt(BY_ID[c.id]) && !B.cutSeen.has(k)) { B.cutSeen.add(k); cutIn(BY_ID[c.id], side === 'E'); }
   }
   app().innerHTML = `<main class="pb oripa pop eb eb-battle ${s.who === 'E' ? 'foe-turn' : ''} ${B.opts?.cls || ''}">
-    <div class="nav-row"><button type="button" class="btn ghost nav-back" data-quit="1" ${B.busy ? 'disabled' : ''}>◀ やめる</button></div>
+    <div class="nav-row"><button type="button" class="btn ghost nav-back" data-quit="1" ${B.busy ? 'disabled' : ''}>◀ やめる</button>${B.opts?.head || ''}</div>
     <div class="eb-side eb-eside"><b class="eb-who">${face({ ...f, n: '' })}<span>${ruby(f.who)}</span></b>
       <span class="eb-life" id="eb-elife">ライフ <b>${s.E.life}</b></span><span class="eb-mana" id="eb-emana">マナ ${s.E.mana}/${s.E.max}</span>
       <span class="eb-small">てふだ ${s.E.hand.length}・やまふだ ${s.E.deck.length}</span></div>
@@ -138,7 +138,9 @@ function battle(foe, opts = null) {
 }
 async function detail(c) {
   const d = BY_ID[c.id];
-  await sheet(`<div class="ante-card ${d.rar === 'L' ? 'legend' : ''}">${fullCard(d)}</div>
+  // 第41弾：ろうそくの森（opts）では P/T を カードの 右下 1つに（この バトルの 数）。下の 行に 数を くりかえさない
+  await sheet(B.opts ? `<div class="ante-card ${d.rar === 'L' ? 'legend' : ''}">${fullCard(d).replace(/<b class="fc-pt">[^<]*<\/b>/, `<b class="fc-pt">${c.p}/${c.t}</b>`)}</div>
+    <p class="eb-stat">この バトルでは コスト <b>${c.cost}</b>・パワー／タフネスは カードの 右下</p>` : `<div class="ante-card ${d.rar === 'L' ? 'legend' : ''}">${fullCard(d)}</div>
     <p class="eb-stat">この バトルでは コスト <b>${c.cost}</b>・パワー <b>${c.p}</b>・タフネス <b>${c.t}</b></p>`,
   [{ label: 'とじる', value: 0, kind: 'primary' }], { title: 'カードの くわしく' });
 }
