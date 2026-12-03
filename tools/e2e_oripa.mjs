@@ -1628,6 +1628,47 @@ check('はじめから やりなおす：コイン 200・せいちょうポイ�
   await pg.close();
 }
 
+// ---- 第39弾：スーパー（スーパーフィーバーの くらい わく）でも ぶんしょうもんだいの チップの 文字が 読める ----
+// チップの 文字色と 背景色（いちばん ちかい 色の ある 親）の コントラストを 計算した スタイルで しらべる。ふだん・フィーバーの 色は かわらない
+{
+  const pg = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true });
+  await pg.addInitScript(() => { window.__pbNoWait = true; window.__pbNoBp = true; });
+  pg.on('pageerror', (e) => errors.push(e.message));
+  pg.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  await pg.goto(url); await pg.evaluate(() => localStorage.clear()); await pg.reload(); await pg.locator('.oripa-doors').waitFor();
+  await pg.click('.oripa-doors [data-go=learn]'); await pg.click('[data-unit=word]');
+  const peek = () => pg.evaluate(() => window.__oripaTest.peek());
+  const ready = async () => { for (let i = 0; i < 200; i++) { if (await pg.locator('#lq-ask').count()) await pg.click('#lq-ask [data-v="1"]'); if (await pg.locator('#lq-up').count()) await pg.click('#lq-up'); const q = await peek(); if (q && !q.busy && !q.spin && !(await pg.locator('#lq-ask, #lq-up').count())) return q; await pg.waitForTimeout(60); } return peek(); };
+  // 文字色・背景色・コントラスト（WCAG の 計算）
+  const cr = (sel) => pg.evaluate((s) => {
+    const rgba = (c) => { const m = c.match(/[\d.]+/g).map(Number); return { m, a: m[3] ?? 1 }; };
+    const L = (c) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; const { m } = rgba(c); return 0.2126 * f(m[0]) + 0.7152 * f(m[1]) + 0.0722 * f(m[2]); };
+    const bgOf = (e) => { for (let x = e; x; x = x.parentElement) { const c = getComputedStyle(x).backgroundColor; if (rgba(c).a > 0.5) return c; } return 'rgb(255, 255, 255)'; };
+    return [...document.querySelectorAll(s)].map((e) => { const fg = getComputedStyle(e).color, bg = bgOf(e), a = L(fg), b = L(bg); return { fg, bg, cr: (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05) }; });
+  }, sel);
+  const minCr = (xs) => (xs.length ? Math.min(...xs.map((x) => x.cr)) : 0);
+  const fgs = (xs) => [...new Set(xs.map((x) => x.fg))].join(',');
+  const pickKw = async (q) => { await pg.click(`[data-tok="${q.kw[0]}"]`); await pg.waitForTimeout(150); };
+  const buildEq = async (q) => { const used = new Set(); for (let j = 0; j < q.sol.terms.length; j++) { const ti = q.numToks.find(([i, n]) => n === q.sol.terms[j] && !used.has(i))[0]; used.add(ti); await pg.click(`[data-tok="${ti}"]`); if (j < q.sol.ops.length) await pg.click(`[data-bop="${q.sol.ops[j]}"]`); } await pg.click('[data-bok]'); await pg.waitForTimeout(150); };
+  const solve = async (q) => { if (q.step === 0) { await pickKw(q); q = await peek(); } if (q.step === 1) { await buildEq(q); } for (const d of String(q.ans)) await pg.click(`[data-key="${d}"]`); await pg.click('[data-ent]'); return ready(); };
+  // ある 状態の ぶんしょうもんだい（① の はじめ）まで すすめる
+  const reach = async (poke, want) => { let q = await ready(); for (let i = 0; i < 16 && !(q.word && q.step === 0 && want(q)); i++) { await pg.evaluate((p) => window.__oripaTest.poke(p), poke); q = await solve(q); } return q; };
+  // 3つの 場面（① チップ・② 数の チップ と みつけた ことば・③ ひとこと）を はかる
+  const look = async (q) => { const r = { tok: await cr('.lq-story.pick .lq-tok') }; await pickKw(q); r.num = await cr('.lq-story.nums .lq-tok.num'); r.kw = await cr('.lq-story.nums .lq-tok.found .kw'); await buildEq(await peek()); r.note = await cr('.lq-note'); r.board = await pg.evaluate(() => document.querySelector('#lq-board')?.className || ''); return r; };
+  const qn = await reach({ combo: 0, hell: false }, (q) => !q.tier && q.combo < 2); const n = await look(qn);
+  const qf = await reach({ combo: 6, hell: false }, (q) => !q.tier && q.combo >= 5); const f = await look(qf);
+  const qs = await reach({ combo: 12, hell: true }, (q) => q.tier > 0); const s = await look(qs);
+  await pg.screenshot({ path: `${out}/oripa_39_super_word.png` });
+  const fmt = (r) => `tok ${minCr(r.tok).toFixed(2)}・num ${minCr(r.num).toFixed(2)}・kw ${minCr(r.kw).toFixed(2)}・note ${minCr(r.note).toFixed(2)}`;
+  check('第39弾：スーパーの ぶんしょうもんだいを 出せた（くらい わく・① の はじめ）', qs.tier > 0 && qs.word && /tier/.test(s.board) && s.tok.length > 0, `tier ${qs.tier}・${s.board}`);
+  check('第39弾：スーパーでも ① の ことばの チップ・② の 数の チップの 文字が 読める（コントラスト 4.5 いじょう）', s.tok.length > 0 && s.num.length > 0 && minCr(s.tok) >= 4.5 && minCr(s.num) >= 4.5, fmt(s));
+  check('第39弾：スーパーでも みつけた ことば・「しきが できたね」の ひとことが 読める（4.5 いじょう）', s.kw.length > 0 && s.note.length > 0 && minCr(s.kw) >= 4.5 && minCr(s.note) >= 4.5, fmt(s));
+  check('第39弾：ふだん・フィーバーの 色は いままで どおり（チップ こい 紺・みつけた ことば 赤・ひとこと むらさき）',
+    /c5/.test(f.board) && !/tier/.test(n.board + f.board) && [n, f].every((r) => fgs(r.tok) === 'rgb(26, 20, 54)' && fgs(r.num) === 'rgb(26, 20, 54)' && fgs(r.kw) === 'rgb(232, 54, 12)' && fgs(r.note) === 'rgb(106, 31, 208)' && minCr(r.tok) >= 4.5),
+    `ふだん ${fmt(n)}｜フィーバー ${fmt(f)}`);
+  await pg.close();
+}
+
 check('そとへの 通信が ない（この ファイル 1つ だけ）', outside.length === 0, outside.slice(0, 3).join(' '));
 check('エラーが 出ない', errors.length === 0, errors.slice(0, 3).join(' ｜ '));
 await browser.close();
