@@ -311,6 +311,21 @@ for (const u of ['add', 'sub', 'mix', 'mul']) {
   check('第36弾：図書館は もって いる レジェンドの クリーチャー だけ（P/T が 数で きまって いる もの）', lib.length > 0 && lib.every((d) => d.rar === 'L' && d.types.includes('creature') && E.easyPT(d)[0] > 0) && !lib.some((d) => d.id === 'W10'));
 }
 
+// ---- 第37弾：パックを あける 間を もんだいで はやく する ----
+{
+  const P = await import('../js/data/packwait.js'), H = 3600e3, M = 60e3, t0 = 1e12;
+  const L = (ok, now) => P.packWaitLeft(t0, ok, now);
+  check('第37弾：5もん せいかいごとに のこりが 10ぷん へる（4もんでは へらない・10もんで 20ぷん）', L(0, t0) === 3 * H && L(4, t0) === 3 * H && L(5, t0) === 3 * H - 10 * M && L(10, t0 + 30 * M) === 3 * H - 50 * M && P.packNext(0) === 5 && P.packNext(7) === 3 && P.packCut(14) === 20 * M);
+  check('第37弾：90もんで のこり 0（あけられる）。まえから たって いた ぶんと あわせて 0 いかでも 0', L(90, t0) === 0 && L(60, t0 + 61 * M) === 0 && L(89, t0) === 10 * M);
+  check('第37弾：端末の 時計が もどって いま が あけた 時刻より まえ なら はやく ならない（第21弾の とおり あけられない がわ）', L(90, t0 - H) === 4 * H && L(0, t0 - H) === 4 * H);
+  const sv = { oripa: 1, packAt: t0, packOk: 0 };
+  const n1 = [1, 2, 3, 4, 5].map(() => P.notePackOk(sv, t0 + M)).every(Boolean);
+  const out = { oripa: 1, packAt: t0, packOk: 0 }, noWait = { oripa: 1, packOk: 0 };
+  const n2 = P.notePackOk(out, t0 + 3 * H + M), n3 = P.notePackOk(noWait, t0);
+  const full = { oripa: 1, packAt: t0, packOk: 90 }, n4 = P.notePackOk(full, t0 + M);
+  check('第37弾：まって いる あいだ だけ かぞえる（3じかん すぎた・あけて いない・もう 0 に なった ときは たまらない）', n1 && sv.packOk === 5 && !n2 && out.packOk === 0 && !n3 && noWait.packOk === 0 && !n4 && full.packOk === 90);
+}
+
 // ---- バトルポイント（第27弾）----
 {
   const H = 30 * 60 * 1000, T = 1e12;

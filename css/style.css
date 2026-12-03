@@ -2783,3 +2783,4 @@ main.tv .pb-guide { max-width: none; }
 .cw-dcard span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; } .cw-dcard i { flex: none; font-style: normal; font-weight: 900; }
 .cw-endsum { text-align: center; font-size: 20px; font-weight: 900; }
 @media (max-width: 420px) { .cw-colbtn { font-size: 18px; min-height: 56px; } .cw-picks.cw-two { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.pack-short { margin: -4px 0 10px; padding: 8px 12px; border-radius: 12px; background: #eef7ff; color: #24507a; font-size: 14px; font-weight: 700; } .pack-short b { color: #1565c0; } /* 第37弾 */
