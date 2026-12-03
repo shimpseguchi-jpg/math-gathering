@@ -977,10 +977,10 @@ check('はじめから やりなおす：コイン 200・せいちょうポイ�
   const b0 = await text('.oripa-full');
   const can = await page.evaluate(() => !!(document.fullscreenEnabled || document.webkitFullscreenEnabled));
   await page.click('.oripa-full'); await page.waitForTimeout(600);
-  const on = await page.evaluate(() => ({ full: !!(document.fullscreenElement || document.webkitFullscreenElement), t: document.querySelector('.oripa-full').innerText.trim(), home: !!document.querySelector('.pb-steps') }));
-  await page.click('.oripa-full'); await page.waitForTimeout(600);
+  const on = await page.evaluate(() => ({ full: !!(document.fullscreenElement || document.webkitFullscreenElement), t: document.getElementById('full-exit')?.innerText.trim() || '', home: !!document.querySelector('.pb-steps'), hid: getComputedStyle(document.querySelector('.oripa-full')).display === 'none' }));
+  await page.click('#full-exit'); await page.waitForTimeout(600); // 第38弾：ぜんがめんの あいだは 上の「✕ ぜんがめんを やめる」で やめる（見出しの ボタンは かくれる）
   const off = await page.evaluate(() => ({ full: !!(document.fullscreenElement || document.webkitFullscreenElement), t: document.querySelector('.oripa-full').innerText.trim() }));
-  check('⑫ ホームに「ぜんがめん」の ボタン。おすと ぜんがめん、もう いちど おすと もどる（ボタンの ことばも かわる）', b0 === 'ぜんがめん' && can && on.full && on.home && /やめる/.test(on.t) && !off.full && off.t === 'ぜんがめん', JSON.stringify({ b0, can, on, off }));
+  check('⑫ ホームに「ぜんがめん」の ボタン。おすと ぜんがめん（見出しの ボタンは かくれて、上に「✕ ぜんがめんを やめる」）。それを おすと もどる', b0 === 'ぜんがめん' && can && on.full && on.home && on.hid && /ぜんがめんを やめる/.test(on.t) && !off.full && off.t === 'ぜんがめん', JSON.stringify({ b0, can, on, off }));
   await go('learn');
   check('⑫ がくしゅうの メニューにも ぜんがめんの ボタン', await page.locator('.lq-menu .oripa-full').count() === 1);
   await page.click('[data-back]');
@@ -1162,6 +1162,62 @@ check('はじめから やりなおす：コイン 200・せいちょうポイ�
   const cb = await pg.locator('canvas.kk-pad').first().boundingBox(); await pg.mouse.click(cb.x + 20, cb.y + 20); await pg.waitForTimeout(250);
   const f5 = await full();
   check('ぜんがめん「いつも」でも、かきかえの 画面を タップしたときは ぜんがめんに 入らない（かいて いる とちゅうで マスが うごかない）', !f5.fs, JSON.stringify(f5));
+  // ---- 第38弾：ぜんがめんの「やめる」ボタン と 下スワイプ ----
+  const { TAP_SEL } = await import(pathToFileURL(join(ROOT, 'tools/tapcheck.mjs')).href);
+  // ぜんがめんの やめる ボタンの 位置：上の あけた ところ（56px）の 右はし。#app の タップできる ものと かさならない・左上（Safari の ×）でない
+  const exitLook = (where) => pg.evaluate(([sel, w]) => {
+    const b = document.getElementById('full-exit'); if (!b) return { where: w, none: true };
+    const r = b.getBoundingClientRect(), hit = [];
+    for (const e of document.querySelectorAll(`#app :is(${sel})`)) { const q = e.getBoundingClientRect(); if (q.width < 2 || q.height < 2 || getComputedStyle(e).visibility === 'hidden') continue; if (Math.min(r.right, q.right) - Math.max(r.left, q.left) > 0 && Math.min(r.bottom, q.bottom) - Math.max(r.top, q.top) > 0) hit.push(e.className || e.tagName); }
+    const app = document.getElementById('app'), top = app.getBoundingClientRect().top + parseFloat(getComputedStyle(app).paddingTop);
+    return { where: w, x: Math.round(r.left), y: Math.round(r.top), r: Math.round(r.right), b: Math.round(r.bottom), w: innerWidth, top: Math.round(top), hit, txt: b.innerText.trim() };
+  }, [TAP_SEL, where]);
+  // touchstart → touchmove（dx, dy）を おこし、とめられたか（defaultPrevented）
+  const swipe = (sel, dx, dy) => pg.evaluate(([q, x, y]) => {
+    const el = document.querySelector(q); if (!el) return null;
+    const r = el.getBoundingClientRect(), cx = r.left + Math.min(40, r.width / 2), cy = r.top + Math.min(40, r.height / 2);
+    const t = (a, b) => new Touch({ identifier: 1, target: el, clientX: a, clientY: b });
+    el.dispatchEvent(new TouchEvent('touchstart', { touches: [t(cx, cy)], bubbles: true, cancelable: true }));
+    const ev = new TouchEvent('touchmove', { touches: [t(cx + x, cy + y)], bubbles: true, cancelable: true });
+    el.dispatchEvent(ev);
+    el.dispatchEvent(new TouchEvent('touchend', { touches: [], bubbles: true, cancelable: true }));
+    return ev.defaultPrevented;
+  }, [sel, dx, dy]);
+  const ob = () => pg.evaluate(() => [getComputedStyle(document.documentElement).overscrollBehaviorY, getComputedStyle(document.body).overscrollBehaviorY].join());
+  await pg.reload(); await pg.locator('.oripa-doors').waitFor(); await pg.evaluate(() => scrollTo(0, 0)); // おなじ URL なので reload で ホームへ
+  const g0 = { exit: await pg.locator('#full-exit').count(), ob: await ob(), pull: await swipe('main', 0, 120) };
+  await pg.click('.oripa-head .oripa-full'); await pg.waitForTimeout(500);
+  const looks = [await exitLook('ホーム')];
+  const g1 = { full: (await full()).fs, ob: await ob(), down: await swipe('main', 0, 120), side: await swipe('main', 140, 20), up: await swipe('main', 0, -120) };
+  await pg.click('[data-go=learn]'); await pg.locator('.lq-menu').waitFor(); looks.push(await exitLook('がくしゅうメニュー'));
+  await pg.click('[data-unit=add]'); await pg.locator('#lq-board').waitFor(); await pg.waitForTimeout(400); looks.push(await exitLook('もんだい'));
+  const g2 = { pad: await swipe('.lq-pad', 0, 120) };
+  await pg.click('[data-menu]'); await pg.locator('.lq-menu').waitFor(); await pg.click('[data-kaki]'); await pg.locator('main.kk').waitFor(); await pg.waitForTimeout(200); looks.push(await exitLook('かきかえ'));
+  const g3 = { full: (await full()).fs, canvas: await swipe('canvas.kk-pad', 0, 120) };
+  await pg.screenshot({ path: `${out}/oripa_38_full_exit.png` });
+  const posOk = looks.every((l) => !l.none && l.b <= l.top && l.y >= 0 && l.r >= l.w - 30 && !(l.x < 64 && l.y < 64) && !l.hit.length && /ぜんがめんを やめる/.test(l.txt));
+  check('第38弾 ぜんがめん：あいだ ずっと「✕ ぜんがめんを やめる」が 上の あけた ところ（ゲームの 画面より 上）の 右はしに 出る。左上（Safari の ×）では なく、ホーム・がくしゅう・もんだい・かきかえ の タップできる ものと かさならない', g0.exit === 0 && g1.full && posOk, JSON.stringify(looks));
+  check('第38弾 ぜんがめん：下へ スワイプしても バウンド・ひっぱって こうしん しない（overscroll-behavior: none・いちばん 上で 下へ ひく うごきを とめる）。よこの スワイプ・ふつうの スクロールは とめない。ぜんがめんで ない ときは いままで どおり',
+    g0.ob === 'auto,auto' && g0.pull === false && g1.ob === 'none,none' && g1.down === true && g1.side === false && g2.pad === true, JSON.stringify({ g0, g1, g2 }));
+  check('第38弾 ぜんがめん：かきかえの マス（canvas）の 上の スワイプは マスに まかせる（ぜんがめんは そのまま・かく じゃまを しない）', g3.full && g3.canvas !== null, JSON.stringify(g3));
+  // やめる：すぐ もどる（たしかめ なし）。「いつも」も「しない」に なり、つぎの タップで また ぜんがめんに ならない
+  await pg.click('#full-exit'); await pg.waitForTimeout(400);
+  const e1 = { full: (await full()).fs, cls: await pg.evaluate(() => document.documentElement.classList.contains('is-full')), btn: await pg.locator('#full-exit').count(), mode: await pg.evaluate(() => localStorage.getItem('mtg-fullscreen')) };
+  await pg.click('main.kk [data-menu]'); await pg.locator('.lq-menu').waitFor(); await pg.waitForTimeout(400);
+  const e2 = { full: (await full()).fs, btn: (await pg.locator('.lq-menu .oripa-full').innerText()).trim() };
+  check('第38弾 ぜんがめん：「やめる」を おすと すぐ もとに もどる（たしかめ なし）・ボタンは きえる・「いつも」は「しない」に なって つぎの タップで また ぜんがめんに ならない・メニューの ボタンは「ぜんがめん」', !e1.full && !e1.cls && e1.btn === 0 && e1.mode === 'off' && !e2.full && e2.btn === 'ぜんがめん', JSON.stringify({ e1, e2 }));
+  // 補足：やめるのは ボタン だけ。ボタン いがい（Safari の 下スワイプ・× など）で ぬけても「いつも」の まま、つぎの タップで すぐ もどる
+  await pg.reload(); await pg.locator('.oripa-doors').waitFor();
+  await pg.click('.oripa-head .oripa-full'); await pg.waitForTimeout(400);
+  const s1 = { full: (await full()).fs, mode: await pg.evaluate(() => localStorage.getItem('mtg-fullscreen')) };
+  await pg.evaluate(() => document.exitFullscreen()); await pg.waitForTimeout(400); // ボタン いがいで ぬける（Safari の 下スワイプ・× の かわり）
+  const s2 = { full: (await full()).fs, mode: await pg.evaluate(() => localStorage.getItem('mtg-fullscreen')), btn: await pg.locator('#full-exit').count() };
+  await pg.click('.pb-guide'); await pg.waitForTimeout(400);
+  const s3 = { full: (await full()).fs, btn: await pg.locator('#full-exit').count() };
+  await pg.click('#full-exit'); await pg.waitForTimeout(400); await pg.click('.pb-guide'); await pg.waitForTimeout(400);
+  const s4 = { full: (await full()).fs, mode: await pg.evaluate(() => localStorage.getItem('mtg-fullscreen')) };
+  check('第38弾（補足）ぜんがめんを やめるのは ボタン だけ：ボタン いがい（Safari の 下スワイプ・× など）で ぬけても「いつも」の まま で、つぎの タップで すぐ ぜんがめんに もどる。「✕ ぜんがめんを やめる」で やめた ときだけ もどらない',
+    s1.full && s1.mode === 'on' && !s2.full && s2.mode === 'on' && s2.btn === 0 && s3.full && s3.btn === 1 && !s4.full && s4.mode === 'off', JSON.stringify({ s1, s2, s3, s4 }));
   await pg.close();
 
   // 6) タップできる ものどうしの かさなり・ちかすぎ（4px より せまい）：おもな 画面 ぜんぶを 3つの 画面の 大きさで。ぜんがめんの ときは 左上（×）も
@@ -1665,6 +1721,47 @@ check('はじめから やりなおす：コイン 200・せいちょうポイ�
   // 8) セーブに のこる（ひらきなおしても つづく）
   await setBp('easy', { n: 0, at: Date.now() }); await pg.reload(); await pg.locator('.oripa-doors').waitFor(); await toEasy();
   check('BP：セーブに のこる（ひらきなおしても 0点の まま）', /0\/3/.test(await line('easy')) && (await st()).easy.n === 0);
+  await pg.close();
+}
+
+// ---- 第39弾：スーパー（スーパーフィーバーの くらい わく）でも ぶんしょうもんだいの チップの 文字が 読める ----
+// チップの 文字色と 背景色（いちばん ちかい 色の ある 親）の コントラストを 計算した スタイルで しらべる。ふだん・フィーバーの 色は かわらない
+{
+  const pg = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true });
+  await pg.addInitScript(() => { window.__pbNoWait = true; window.__pbNoBp = true; });
+  pg.on('pageerror', (e) => errors.push(e.message));
+  pg.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  await pg.goto(url); await pg.evaluate(() => localStorage.clear()); await pg.reload(); await pg.locator('.oripa-doors').waitFor();
+  await pg.click('.oripa-doors [data-go=learn]'); await pg.click('[data-unit=word]');
+  const peek = () => pg.evaluate(() => window.__oripaTest.peek());
+  const ready = async () => { for (let i = 0; i < 200; i++) { if (await pg.locator('#lq-ask').count()) await pg.click('#lq-ask [data-v="1"]'); if (await pg.locator('#lq-up').count()) await pg.click('#lq-up'); const q = await peek(); if (q && !q.busy && !q.spin && !(await pg.locator('#lq-ask, #lq-up').count())) return q; await pg.waitForTimeout(60); } return peek(); };
+  // 文字色・背景色・コントラスト（WCAG の 計算）
+  const cr = (sel) => pg.evaluate((s) => {
+    const rgba = (c) => { const m = c.match(/[\d.]+/g).map(Number); return { m, a: m[3] ?? 1 }; };
+    const L = (c) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; const { m } = rgba(c); return 0.2126 * f(m[0]) + 0.7152 * f(m[1]) + 0.0722 * f(m[2]); };
+    const bgOf = (e) => { for (let x = e; x; x = x.parentElement) { const c = getComputedStyle(x).backgroundColor; if (rgba(c).a > 0.5) return c; } return 'rgb(255, 255, 255)'; };
+    return [...document.querySelectorAll(s)].map((e) => { const fg = getComputedStyle(e).color, bg = bgOf(e), a = L(fg), b = L(bg); return { fg, bg, cr: (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05) }; });
+  }, sel);
+  const minCr = (xs) => (xs.length ? Math.min(...xs.map((x) => x.cr)) : 0);
+  const fgs = (xs) => [...new Set(xs.map((x) => x.fg))].join(',');
+  const pickKw = async (q) => { await pg.click(`[data-tok="${q.kw[0]}"]`); await pg.waitForTimeout(150); };
+  const buildEq = async (q) => { const used = new Set(); for (let j = 0; j < q.sol.terms.length; j++) { const ti = q.numToks.find(([i, n]) => n === q.sol.terms[j] && !used.has(i))[0]; used.add(ti); await pg.click(`[data-tok="${ti}"]`); if (j < q.sol.ops.length) await pg.click(`[data-bop="${q.sol.ops[j]}"]`); } await pg.click('[data-bok]'); await pg.waitForTimeout(150); };
+  const solve = async (q) => { if (q.step === 0) { await pickKw(q); q = await peek(); } if (q.step === 1) { await buildEq(q); } for (const d of String(q.ans)) await pg.click(`[data-key="${d}"]`); await pg.click('[data-ent]'); return ready(); };
+  // ある 状態の ぶんしょうもんだい（① の はじめ）まで すすめる
+  const reach = async (poke, want) => { let q = await ready(); for (let i = 0; i < 16 && !(q.word && q.step === 0 && want(q)); i++) { await pg.evaluate((p) => window.__oripaTest.poke(p), poke); q = await solve(q); } return q; };
+  // 3つの 場面（① チップ・② 数の チップ と みつけた ことば・③ ひとこと）を はかる
+  const look = async (q) => { const r = { tok: await cr('.lq-story.pick .lq-tok') }; await pickKw(q); r.num = await cr('.lq-story.nums .lq-tok.num'); r.kw = await cr('.lq-story.nums .lq-tok.found .kw'); await buildEq(await peek()); r.note = await cr('.lq-note'); r.board = await pg.evaluate(() => document.querySelector('#lq-board')?.className || ''); return r; };
+  const qn = await reach({ combo: 0, hell: false }, (q) => !q.tier && q.combo < 2); const n = await look(qn);
+  const qf = await reach({ combo: 6, hell: false }, (q) => !q.tier && q.combo >= 5); const f = await look(qf);
+  const qs = await reach({ combo: 12, hell: true }, (q) => q.tier > 0); const s = await look(qs);
+  await pg.screenshot({ path: `${out}/oripa_39_super_word.png` });
+  const fmt = (r) => `tok ${minCr(r.tok).toFixed(2)}・num ${minCr(r.num).toFixed(2)}・kw ${minCr(r.kw).toFixed(2)}・note ${minCr(r.note).toFixed(2)}`;
+  check('第39弾：スーパーの ぶんしょうもんだいを 出せた（くらい わく・① の はじめ）', qs.tier > 0 && qs.word && /tier/.test(s.board) && s.tok.length > 0, `tier ${qs.tier}・${s.board}`);
+  check('第39弾：スーパーでも ① の ことばの チップ・② の 数の チップの 文字が 読める（コントラスト 4.5 いじょう）', s.tok.length > 0 && s.num.length > 0 && minCr(s.tok) >= 4.5 && minCr(s.num) >= 4.5, fmt(s));
+  check('第39弾：スーパーでも みつけた ことば・「しきが できたね」の ひとことが 読める（4.5 いじょう）', s.kw.length > 0 && s.note.length > 0 && minCr(s.kw) >= 4.5 && minCr(s.note) >= 4.5, fmt(s));
+  check('第39弾：ふだん・フィーバーの 色は いままで どおり（チップ こい 紺・みつけた ことば 赤・ひとこと むらさき）',
+    /c5/.test(f.board) && !/tier/.test(n.board + f.board) && [n, f].every((r) => fgs(r.tok) === 'rgb(26, 20, 54)' && fgs(r.num) === 'rgb(26, 20, 54)' && fgs(r.kw) === 'rgb(232, 54, 12)' && fgs(r.note) === 'rgb(106, 31, 208)' && minCr(r.tok) >= 4.5),
+    `ふだん ${fmt(n)}｜フィーバー ${fmt(f)}`);
   await pg.close();
 }
 
