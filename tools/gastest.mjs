@@ -234,7 +234,7 @@ throws(() => G.mtgAdminUpdate(), '子どもは 最新に できない');
 // ---- さんすうオリパ専用の Code.gs（gas/Code.gs。2026-12-02 第31弾）：本編の きのうは ない・いつも オリパ ----
 const OG = (u, o = {}) => makeGas0(u, o); // gas/Code.gs
 { const m = OG('taro@school.ed.jp'), O = m.G;
-  const keepFns = ['doGet', 'mtgConfig', 'mtgOripaLoad', 'mtgOripaSave', 'mtgOripaImport', 'mtgOripaClass', 'mtgQrHost', 'mtgQrGet', 'mtgQrAnswer', 'mtgQrPoll', 'mtgQrEnd', 'mtgRtCreate', 'mtgRtJoin', 'mtgRtSync', 'mtgRtEnd', 'mtgAdminUpdate'];
+  const keepFns = ['doGet', 'mtgConfig', 'mtgOripaLoad', 'mtgOripaSave', 'mtgOripaImport', 'mtgOripaClass', 'mtgQrHost', 'mtgQrGet', 'mtgQrAnswer', 'mtgQrPoll', 'mtgQrEnd', 'mtgRtCreate', 'mtgRtJoin', 'mtgRtSync', 'mtgRtEnd', 'mtgAdminUpdate', 'mtgRewardIssue', 'mtgRewardClaim', 'mtgRewardList']; // 第40弾：ごほうびの コード
   const goneFns = ['mtgSaveUpload', 'mtgSaveDownload', 'mtgSubmitGhost', 'mtgRandomGhost', 'mtgReport', 'mtgResult', 'mtgRanking', 'mtgMyGhosts', 'mtgRaidAdd', 'mtgRaidState', 'mtgRaidDefend', 'mtgRaidSubmit', 'mtgRaidGhost', 'mtgDailySubmit', 'mtgDailyBoard', 'mtgRedeem', 'mtgAdminGet', 'mtgAdminSave', 'mtgMigrate'];
   const pub = Object.keys(O).filter((k) => /^(mtg|doGet)/.test(k) && typeof O[k] === 'function');
   ok(keepFns.every((f) => typeof O[f] === 'function') && goneFns.every((f) => typeof O[f] !== 'function') && pub.sort().join() === keepFns.slice().sort().join(),
@@ -355,6 +355,62 @@ const OG = (u, o = {}) => makeGas0(u, o); // gas/Code.gs
   m.book.sheets['かんりしゃ'].sh.cells[1] = ['Tanaka@school.ed.jp ', '2組']; m.setUser('tanaka@school.ed.jp'); // オリパ専用には 開発モードが ない：先生は シートに じかに 書く
   ok(O.mtgOripaClass().rows.length === 3, '先生画面：かんりしゃ シートに 書いた 先生も よべる'); }
 
+
+// ---- 第40弾：ごほうびの コード（先生が 発行・子どもが うけとる。1人 1回・発行から 3じかん）----
+{ const m = OG('taro@school.ed.jp'), O = m.G, D = vm.runInContext('Date', O), real = D.now; let skew = 0; D.now = () => real() + skew;
+  const shRows = (n) => (m.book.sheets[n]?.sh.cells || []).slice(1).filter((r) => r && r.some((x) => x !== ''));
+  // 発行は 先生だけ
+  for (const u of ['taro@school.ed.jp', '', 'nise@other.example.com']) { m.setUser(u); throws(() => O.mtgRewardIssue({ k: 'coin', n: 100 }), `第40弾：先生で ない アカウント（${u || 'ログイン なし'}）は 発行 できない`); }
+  m.setUser('taro@school.ed.jp'); throws(() => O.mtgRewardList(), '第40弾：先生で ない アカウントは 一覧を 見られない');
+  ok(!shRows('ごほうび').length, '第40弾：先生で ない ときは シートに 書かない');
+  m.setUser(OWNER);
+  for (const [q, why] of [[{ k: 'coin', n: 0 }, 'コイン 0'], [{ k: 'coin', n: 1001 }, 'コイン 1001'], [{ k: 'gp', n: 31 }, 'GP 31'], [{ k: 'cut', n: 45 }, 'はやく 45分'], [{ k: 'card', n: 1 }, 'しゅるいが ない']]) throws(() => O.mtgRewardIssue(q), `第40弾：へんな 中身は 発行 しない（${why}）`);
+  const c1 = O.mtgRewardIssue({ k: 'coin', n: 100 }), g1 = O.mtgRewardIssue({ k: 'gp', n: 5 }), t1 = O.mtgRewardIssue({ k: 'cut', n: 30 }), tAll = O.mtgRewardIssue({ k: 'cut', n: 0 });
+  ok(/^\d{6}$/.test(c1.c) && c1.k === 'coin' && c1.n === 100 && c1.until - c1.at === 3 * 3600e3 && new Set([c1.c, g1.c, t1.c, tAll.c]).size === 4, `第40弾：先生は 発行 できる（すうじ 6けた・3じかん）${c1.c}`);
+  const r0 = shRows('ごほうび');
+  ok(r0.length === 4 && r0[0][0] === c1.c && r0[0][2] === 'coin' && r0[0][3] === '100' && !JSON.stringify(r0).includes('@'), '第40弾：コード・中身・発行した 日時を「ごほうび」シートに のこす（メールアドレスは 書かない）');
+  // かさならない
+  const many = new Set(); for (let i = 0; i < 200; i++) many.add(O.mtgRewardIssue({ k: 'gp', n: 1 }).c);
+  ok(many.size === 200 && ![c1.c, g1.c, t1.c, tAll.c].some((c) => many.has(c)), '第40弾：発行した ことの ある コードとは かさならない（200こ）');
+  // 子どもが うけとる
+  m.setUser(''); throws(() => O.mtgRewardClaim({ c: c1.c }), '第40弾：ログイン なしでは うけとれない');
+  m.setUser('taro@school.ed.jp');
+  const a1 = O.mtgRewardClaim({ c: c1.c });
+  ok(a1.st === 'ok' && a1.k === 'coin' && a1.n === 100 && a1.id === `${c1.c}:${c1.at}`, `第40弾：子どもが コードで うけとる（コイン 100）${JSON.stringify(a1)}`);
+  const a2 = O.mtgRewardClaim({ c: c1.c });
+  ok(a2.st === 'mine' && a2.id === a1.id && shRows('ごほうびの うけとり').length === 1, '第40弾：おなじ 子は 2回めは うけとれない（mine：記録は 1行の まま。ゲームは id で 2回 たさない）');
+  ok(O.mtgRewardClaim({ c: `${c1.c.slice(0, 3)} ${c1.c.slice(3)}` }).st === 'mine' && O.mtgRewardClaim({ c: c1.c.replace(/\d/g, (d) => String.fromCharCode(0xff10 + +d)) }).st === 'mine', '第40弾：すきま・ぜんかくの すうじでも おなじ コード');
+  m.setUser('hanako@school.ed.jp'); const b1 = O.mtgRewardClaim({ c: c1.c });
+  m.setUser('jiro@school.ed.jp'); const j1 = O.mtgRewardClaim({ c: c1.c }), j2 = O.mtgRewardClaim({ c: g1.c });
+  ok(b1.st === 'ok' && j1.st === 'ok' && j2.st === 'ok' && j2.k === 'gp' && j2.n === 5, '第40弾：おなじ コードを クラスの ほかの 子も 1回ずつ うけとれる（GP も）');
+  const got = shRows('ごほうびの うけとり');
+  ok(got.length === 4 && got.every((r) => /^[0-9a-f]{24}:oripa$/.test(r[2])) && !JSON.stringify(got).includes('school'), '第40弾：うけとった 人は 読めない 番号で「ごほうびの うけとり」シートに のこす');
+  // パックを はやく：まって いない ときは うけとらない（コードは つかわない まま）
+  const n1 = O.mtgRewardClaim({ c: t1.c, wait: false });
+  ok(n1.st === 'nowait' && !n1.id && shRows('ごほうびの うけとり').length === 4, '第40弾：「パックを はやく」は パックを まって いない とき うけとらない（nowait・記録 しない）');
+  const n2 = O.mtgRewardClaim({ c: t1.c, wait: true });
+  ok(n2.st === 'ok' && n2.k === 'cut' && n2.n === 30 && O.mtgRewardClaim({ c: tAll.c, wait: true }).n === 0, '第40弾：まって いる ときは うけとれる（30分・ぜんぶ ＝ 0）');
+  // ない・かたちが ちがう
+  const all = new Set([...many, c1.c, g1.c, t1.c, tAll.c]); let free = 100000; while (all.has(String(free))) free++;
+  const none = O.mtgRewardClaim({ c: String(free) });
+  ok(none.st === 'none' && O.mtgRewardClaim({ c: '12345' }).st === 'bad' && O.mtgRewardClaim({ c: 'nozomi' }).st === 'bad', '第40弾：ない コード（none）・すうじ 6けた で ない（bad）');
+  // 一覧（先生）
+  m.setUser(OWNER); const L = O.mtgRewardList();
+  ok(L.rows.length === 20 && L.rows.every((x, i) => typeof x.got === 'number' && (!i || L.rows[i - 1].at >= x.at)), '第40弾：先生の 一覧は あたらしい じゅんに 20こ まで');
+  const L2 = (() => { const mm = OG(OWNER); const x = mm.G.mtgRewardIssue({ k: 'coin', n: 50 }); mm.setUser('taro@school.ed.jp'); mm.G.mtgRewardClaim({ c: x.c }); mm.setUser('hanako@school.ed.jp'); mm.G.mtgRewardClaim({ c: x.c }); mm.setUser(OWNER); return mm.G.mtgRewardList().rows; })();
+  ok(L2.length === 1 && L2[0].got === 2 && L2[0].k === 'coin' && L2[0].n === 50, '第40弾：一覧に うけとった 人数が 出る');
+  // 3じかん たつと つかえない（サーバーの 時計）
+  skew = 3 * 3600e3 + 1000;
+  m.setUser('saburo@school.ed.jp'); const o1 = O.mtgRewardClaim({ c: c1.c });
+  m.setUser('taro@school.ed.jp'); const o2 = O.mtgRewardClaim({ c: c1.c });
+  ok(o1.st === 'old' && o2.st === 'used' && !o1.k, '第40弾：発行から 3じかん すぎると じかんぎれ（old）。もう うけとった 子には used');
+  skew = 0;
+  // まちがいの 回数：10分に 10回で しばらく うけつけない（ほかの 子は かんけい ない）
+  m.setUser('ume@school.ed.jp'); for (let i = 0; i < 10; i++) O.mtgRewardClaim({ c: '000000' });
+  const mm1 = O.mtgRewardClaim({ c: g1.c }); m.setUser('kiku@school.ed.jp'); const mm2 = O.mtgRewardClaim({ c: g1.c });
+  ok(mm1.st === 'many' && mm2.st === 'ok', '第40弾：まちがいが 10回 つづくと しばらく うけつけない（many。ほかの 子は うけとれる）');
+  ok(!(m.book.sheets['ひきつぎ']?.sh.cells || []).length || !JSON.stringify(m.book.sheets['ひきつぎ'].sh.cells).includes(c1.c), '第40弾：子どもの セーブ（ひきつぎ）は サーバーでは さわらない（ゲームが たして あずける）');
+  D.now = real; }
 // ---- QR たいせんの 6けた コード（第26弾）：ゆうびんうけ（オリパ専用の Code.gs で）----
 { const QG = OG('taro@school.ed.jp'), G = QG.G, cache = QG.cache;
   const OF = 'MTGQR1o|ab12|pwpwpwpwpwpwpwpwpwpwpwpw|' + 'A'.repeat(43) + '|x|192.168.1.5~5000~h', AN = 'MTGQR1a|cd34|qwqwqwqwqwqwqwqwqwqwqwqw|' + 'B'.repeat(43) + '|c|192.168.1.6~5001~h';

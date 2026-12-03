@@ -29,12 +29,12 @@ import { applyTheme } from './settings.js';
 import { isSolo, isOripa } from './solo.js';
 import { learnMenu, freshLearn, fixLearn } from './learn.js';
 import { danCap } from '../data/learn.js';
-import { PACK_WAIT, PACK_SHORT, packWaitLeft, packCut, packNext } from '../data/packwait.js'; // 第37弾
+import { PACK_WAIT, PACK_SHORT, packWaitLeft, packCut, packNext, addRewardCut } from '../data/packwait.js'; // 第37弾（第40弾：ごほうびの「パックを はやく」）
 import { addEarn, fixTotals, periodSums } from '../data/totals.js'; // 第30弾：あつめた きろく（合体版 だけ）
 import { BP, bpState, bpUse, bpDots } from './bp.js';
 import { easyMenu } from './easybattle.js';
 import { cwMenu } from './candlewood.js'; // 第36弾：ろうそくの森（TCGモード）
-import { gasOn, classNo, STATE as GAS } from './oripa-gas.js';
+import { gasOn, classNo, STATE as GAS, rewardClaim } from './oripa-gas.js';
 import { numberPick, teacherView } from './oripa-class.js';
 import { fullCan, isFull, setFull, homeTip } from './fullscreen.js';
 import { soundOn, setSound, sfx } from './sfx.js';
@@ -348,6 +348,7 @@ function homeOripa() {
       ${panel('easy', 'p-easy', ICON.battle, 'かんたんバトル', 'クリーチャーを 5しゅるい えらんで あそぼう。かつと コイン！', bpMark('easy'))}
       ${S.tcg ? panel('tcg', 'p-tcg', ICON.battle, 'TCGモード', 'デッキを くんで バトル・せいちょう・ぜんぶの パック', '')
         : panel('gate', 'p-gate', '？', '？？？', 'なにかが ねむって いる…', '')}
+      ${S.tcg && gasOn() ? panel('gate', 'p-gate p-gate-rw', '？', '？？？', 'せんせいに もらった ごほうびの コードを 入れる', '') : ''}
     </ol>
     ${foot()}
   </main>`;
@@ -359,37 +360,90 @@ function homeOripa() {
   };
 }
 // 「？？？」：パスワードを 入れる 画面（まちがえても なにも へらない）
+// 第40弾：先生の ごほうびの コード（すうじ 6けた）も ここで 入れる。パスワード（アルファベット）とは かたちで わける。
+//   TCGモードが ひらいた あとも、GAS 版（学校の サーバーに つながって いる）では ホームに「？？？」が のこる
 // 2026-11-30：OS の キーボードは 出さない。アプリの 中の アルファベット キーボード（a〜z・1もじ けす・けってい・やめる）で 入れる。
 // 入力らん（input）は つかわない ので、iPad でも キーボードが 立ち上がらない。パソコンの キーボードでも 打てる
-const GATE_KEYS = ['abcdefg', 'hijklmn', 'opqrstu', 'vwxyz'];
+const GATE_KEYS = ['1234567890', 'abcdefg', 'hijklmn', 'opqrstu', 'vwxyz']; // 第40弾：いちばん 上に すうじ（ごほうびの コード）
 let PW = '';
 const pwShow = () => { const o = app().querySelector('#pop-pw'); if (o) { o.textContent = PW; o.classList.toggle('empty', !PW); } };
 function gateTry() {
   const v = PW.normalize('NFKC').trim().toLowerCase(); // ぜんかくの 文字・大文字・まえと うしろの くうはくも おなじに みる
   if (!v) return;
   PW = '';
-  if (v !== TCG_PASS) return gate(1);
+  if (/\d/.test(v)) return rewardTry(v); // すうじ が ある：ごほうびの コード（第40弾）
+  if (v !== TCG_PASS) return gate('ng');
+  if (S.tcg) return gate('tcg');
   S.tcg = 1; save();
   return unlocked();
+}
+// ---- 第40弾：ごほうびの コード（docs/SANSU_ORIPA.md 40章）----
+// サーバー（mtgRewardClaim）で 照合。1人 1回・発行から 3じかん。コイン・GP は いま もって いる 数 だけに たす（あつめた きろく tot・days には まぜない）
+// 「パックを はやく」は 第37弾の しくみに たす（packRw。パックを あけたら 0）。まって いない ときは うけとらない（コードは つかわない まま）
+const GATE_MSG = {
+  ng: 'あれれ？ ちがう みたい。もう いちど たしかめて 入れてね。',
+  tcg: 'TCGモードは もう ひらいて いるよ。ホームの「TCGモード」から あそべるよ。',
+  nogas: 'ごほうびの コードは、学校の サーバーに つながって いる ときだけ つかえるよ。いまは つながって いないよ。',
+  bad: 'ごほうびの コードは すうじ 6けた だよ。もう いちど たしかめて 入れてね。',
+  none: 'その コードは みつからないよ。せんせいに もう いちど きいてね。',
+  old: 'その コードは じかんぎれ だよ（つかえるのは もらってから 3じかん）。せんせいに きいてね。',
+  used: 'その コードの ごほうびは もう もらったよ。ごほうびは 1人 1かい だけ だよ。',
+  nowait: 'いまは パックを まって いない ので、「パックを はやく」の ごほうびは つかえないよ。パックを あけた あとで 入れてね（この コードは まだ つかえるよ）。',
+  many: 'まちがいが おおいので、すこし まってから 入れてね。',
+  net: 'サーバーに つながらなかったよ。すこし まってから もう いちど 入れてね。',
+};
+const rwWaiting = () => ORIPA && S.packAt > 0 && packWaitLeft(S.packAt, S.packOk, Date.now(), S.packRw) > 0;
+async function rewardTry(v) {
+  const c = v.replace(/[\s\-ー－]/g, '');
+  if (!gasOn()) return gate('nogas');
+  if (!/^\d{6}$/.test(c)) return gate('bad');
+  const busyEl = app().querySelector('[data-ok]'); if (busyEl) { busyEl.disabled = true; busyEl.textContent = 'しらべて いるよ…'; }
+  let r;
+  try { r = await rewardClaim(c, rwWaiting()); } catch { return gate('net'); }
+  const st = r?.st || 'net';
+  if (st !== 'ok' && st !== 'mine') return gate(GATE_MSG[st] ? st : 'net');
+  const got = Array.isArray(S.rwGot) ? S.rwGot : [];
+  if (got.includes(r.id)) return gate('used'); // もう この セーブに たして ある（mine：まえに うけとった ときの へんじが とどかなかった ときだけ たす）
+  const n = Math.max(0, Math.floor(+r.n || 0));
+  if (r.k === 'coin') S.pts += n;
+  else if (r.k === 'gp') S.gp += n;
+  else if (r.k === 'cut') { if (!addRewardCut(S, n)) { S.rwGot = [...got, r.id].slice(-30); save(); return gate('nowait'); } }
+  else return gate('net');
+  S.rwGot = [...got, r.id].slice(-30);
+  save();
+  return rewardYay(r.k, n);
+}
+function rewardYay(k, n) {
+  lookPop(); document.title = `ごほうび｜${ORIPA_NAME}`;
+  const head = k === 'coin' ? `コインを ${n} もらったよ！` : k === 'gp' ? `せいちょうポイントを ${n} もらったよ！` : n > 0 ? `パックが ${n}ぷん はやく なったよ！` : 'つぎの パックが すぐ あけられるよ！';
+  const now = k === 'coin' ? `いま コイン <b id="rw-now">${S.pts}</b>` : k === 'gp' ? `いま せいちょうポイント <b id="rw-now">${S.gp}</b>` : packLeft() ? `つぎの パックまで <b id="rw-now">あと ${waitText(packLeft())}</b>` : '<b id="rw-now">いま あけられるよ</b>';
+  try { sfx.unlock(); } catch { /* おとが なくても よい */ }
+  app().innerHTML = `<main class="zukan construct pb pop pop-yay pop-rw" data-rw="${k}">
+    <p class="pop-mode">ごほうび</p>
+    <h2>${head}</h2>
+    <div class="pop-card"><p><b>せんせいからの ごほうびだよ。</b></p><p class="rw-now">${now}</p></div>
+    <div class="row-btns"><button type="button" class="btn primary" data-go="${k === 'cut' ? 'trial' : 'home'}">${k === 'cut' ? 'パック（おためし）へ' : 'ホームへ'}</button>${k === 'cut' ? '<button type="button" class="btn" data-go="home">ホームへ</button>' : ''}</div>
+  </main>`;
+  app().onclick = (e) => { const b = e.target.closest('button'); if (!b) return; return b.dataset.go === 'trial' ? trial() : homeOripa(); };
 }
 function gateType(k) {
   if (k === 'del') PW = PW.slice(0, -1);
   else if (PW.length < 20) PW += k;
   pwShow();
 }
-function gate(err = 0) {
+function gate(err = '') {
   lookPop(); document.title = `？？？｜${ORIPA_NAME}`;
   PW = '';
   app().innerHTML = `<main class="zukan construct pb pop pop-gate">
     ${navTop('ホームへ')}
     <p class="pop-mode">がくしゅうモード</p>
     <h2>？？？</h2>
-    <p class="pb-guide">パスワードを 入れてね。せんせいに おしえて もらった ことばだよ。</p>
+    <p class="pb-guide">${S.tcg ? 'せんせいに もらった ごほうびの コード（すうじ 6けた）を 入れてね。' : 'パスワードを 入れてね。せんせいに おしえて もらった ことばだよ。ごほうびの コード（すうじ 6けた）も ここに 入れるよ。'}</p>
     <div class="pop-pass">
       <p class="pop-pw-label">パスワード</p>
       <p id="pop-pw" class="pop-pw empty" role="status" aria-live="polite" aria-label="パスワード"></p>
-      ${err ? '<p class="pop-err" role="alert">あれれ？ ちがう みたい。もう いちど たしかめて 入れてね。</p>' : ''}
-      <div class="pop-kb" role="group" aria-label="アルファベットの キーボード">
+      ${err ? `<p class="pop-err" role="alert" data-err="${esc(err)}">${GATE_MSG[err] || GATE_MSG.ng}</p>` : ''}
+      <div class="pop-kb" role="group" aria-label="すうじと アルファベットの キーボード">
         ${GATE_KEYS.map((r) => `<div class="pop-kb-row">${[...r].map((k) => `<button type="button" class="pop-key" data-key="${k}">${k}</button>`).join('')}${r === 'vwxyz' ? '<button type="button" class="pop-key pop-key-del" data-key="del" aria-label="1もじ けす">⌫<small>けす</small></button>' : ''}</div>`).join('')}
       </div>
       <div class="row-btns pop-kb-act"><button type="button" class="btn primary" data-ok="1">けってい</button></div>
@@ -406,7 +460,7 @@ function gate(err = 0) {
 if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('keydown', (e) => {
   if (!ORIPA || e.ctrlKey || e.metaKey || e.altKey || !document.querySelector?.('main.pop-gate')) return;
   const k = e.key.normalize('NFKC').toLowerCase();
-  if (/^[a-z]$/.test(k)) gateType(k);
+  if (/^[a-z0-9]$/.test(k)) gateType(k);
   else if (e.key === 'Backspace') gateType('del');
   else if (e.key === 'Enter') gateTry();
   else if (e.key === 'Escape') { PW = ''; homeOripa(); }
@@ -709,7 +763,7 @@ export { PACK_WAIT }; // 第37弾：js/data/packwait.js へ（もんだいで �
 // テスト用：#dbg で ひらいて、テストが window.__pbNoWait を たてた とき だけ 間を かぞえない（ほかの テストで パックを つづけて あける ため）。
 // #dbg の とき window.__pbPackAt(ms) で さいごに あけた 時刻を かえられる（時刻を ずらす テスト）
 if (typeof location !== 'undefined' && /dbg/.test(location.hash)) { window.__pbPackAt = (ms) => { S.packAt = ms; save(); return S.packAt; }; window.__pbPackOk = (n) => { S.packOk = n; save(); return S.packOk; }; } // 第37弾：せいかいの かずも
-const packLeft = () => { if (!ORIPA || !(S.packAt > 0) || (/dbg/.test(location.hash) && window.__pbNoWait)) return 0; return packWaitLeft(S.packAt, S.packOk, Date.now()); }; // 第37弾：もんだいで はやく なった ぶんを ひく
+const packLeft = () => { if (!ORIPA || !(S.packAt > 0) || (/dbg/.test(location.hash) && window.__pbNoWait)) return 0; return packWaitLeft(S.packAt, S.packOk, Date.now(), S.packRw); }; // 第37弾：もんだいで はやく なった ぶんを ひく
 const waitText = (ms) => { const m = Math.ceil(ms / 60000), h = Math.floor(m / 60), r = m % 60; return `${h ? `${h}じかん ` : ''}${h && !r ? '' : `${r}ふん`}`.trim(); };
 // あけられない あいだの おしらせ（id="pack-wait"）。のこりが なくなったら、画面を ひらきなおさなくても あけられる（そのとき 画面を かきなおす）
 const waitHTML = () => { const ms = packLeft(); return ms ? `<p class="pack-wait" id="pack-wait" data-left="${ms}">⏳ つぎの パックは <b>あと ${waitText(ms)}</b>で ひらけるよ</p>${shortHTML()}` : ''; };
@@ -833,7 +887,7 @@ async function buy(p, back = shop) {
   const lavish = ORIPA && back === trial;
   const cards = openOne(p, lavish); // さきに のこす（とちゅうで とじても ポイントだけ へって カードが ない、に ならない）
   if (!cards) return back(); // コンプリート（ボタンは おせないので ここには こない）
-  if (ORIPA) { S.packAt = Date.now(); S.packOk = 0; } // 第21弾：ここから 3じかん（第37弾：もんだいで はやく した ぶんは 0 から）
+  if (ORIPA) { S.packAt = Date.now(); S.packOk = 0; S.packRw = 0; } // 第21弾：ここから 3じかん（第37弾：もんだいで はやく した ぶんは 0 から）
   save();
   if (!SOLO) zukanPack(cards); // 単体版に ずかんは ない
   gacha(APP, cards, {
@@ -856,7 +910,7 @@ async function buyMany(p, n, back = shop) {
   if (!ok || packLeft()) return back();
   const before = { ...S.cards }, packs = [];
   for (let i = 0; i < n; i++) { const cs = openOne(p, back === trial); if (!cs) break; packs.push(cs); } // コンプリートに なったら そこで とめる（その ぶんの コインは へらない）
-  if (packs.length) { S.packAt = Date.now(); S.packOk = 0; } // 第21弾：まとめ開封も 1回（ここから 3じかん。第37弾：はやく した ぶんは 0 から）
+  if (packs.length) { S.packAt = Date.now(); S.packOk = 0; S.packRw = 0; } // 第21弾：まとめ開封も 1回（ここから 3じかん。第37弾：はやく した ぶんは 0 から）
   save();
   // レジェンドが 出た ときだけ、その 1まいずつに 1パック開封の レジェンドの えんしゅつを はさむ（出た じゅん。タップで とばせる）→ さいごに グリッドの 結果
   // 「まとめて みる」で のこりの えんしゅつを とばして 結果へ（第33弾：×20 いじょうで レジェンドが たくさん 出ても こまらない）

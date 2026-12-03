@@ -201,8 +201,92 @@ await closeNote(J2.page);
 await J2.page.click('.oripa-doors [data-go=trial]'); await J2.page.locator('.pop-trial').waitFor();
 const j2 = { dis: await J2.page.locator('[data-buy=trial]').isDisabled(), w: (await J2.page.locator('#pack-wait').count()) ? (await J2.page.locator('#pack-wait').innerText()).replace(/\s+/g, ' ') : '' };
 check('⑫ パックを あけた 時刻は サーバーに のこり、おなじ アカウントの べつの 端末でも 3じかん まつ（あける ボタンが おせない・のこりが 出る）', sentAt && j2.dis && /あと/.test(j2.w), JSON.stringify({ sentAt, j2 }));
+// ---- 第40弾：ごほうびの コード（先生が 先生画面で 発行 → 子どもが「？？？」で うけとる。1人 1回・発行から 3じかん）----
+{
+  const st = async (pg) => JSON.parse(await pg.evaluate(() => localStorage.getItem('motg-sansu-oripa-v1')));
+  const typeCode = async (pg, code) => { await pg.evaluate(() => document.querySelectorAll('.pop-gate .pop-err').forEach((e) => e.remove())); for (const ch of code) await pg.click(`.pop-kb [data-key="${ch}"]`); await pg.click('.pop-gate [data-ok]'); };
+  const toGate = async (pg) => { await pg.click('.oripa-doors [data-go=gate]'); await pg.locator('.pop-gate').waitFor(); };
+  const result = async (pg) => { await pg.locator('.pop-rw, .pop-gate .pop-err').first().waitFor({ timeout: 15000 }); return (await pg.locator('.pop-rw').count()) ? { ok: true, t: (await pg.locator('.pop-rw').innerText()).replace(/\s+/g, ' ') } : { ok: false, err: await pg.locator('.pop-err').getAttribute('data-err'), t: (await pg.locator('.pop-err').innerText()).replace(/\s+/g, ' ') }; };
+  const goHome = async (pg) => { const b = pg.locator('.pop-rw [data-go=home], .pop-gate [data-back]').first(); await b.click(); await pg.locator('.oripa-doors').waitFor(); };
+  // 先生：先生画面の「ごほうび はっこう」
+  await T.page.click('[data-teacher]'); await T.page.locator('#tv-rw').waitFor();
+  const kinds = await T.page.locator('#tv-rw [data-rwk]').evaluateAll((xs) => xs.map((x) => x.innerText).join('・'));
+  const coinPre = await T.page.locator('#tv-rw [data-rwn]').evaluateAll((xs) => xs.map((x) => x.innerText).join('・'));
+  const issue = async () => { const before = await T.page.locator('#rw-code').getAttribute('data-code').catch(() => null); await T.page.click('[data-rwgo]'); await T.page.waitForFunction((b) => { const c = document.querySelector('#rw-code')?.dataset.code; return c && c !== b; }, before, { timeout: 15000 }); return T.page.locator('#rw-code').getAttribute('data-code'); };
+  await T.page.click('[data-rwn="100"]'); const cCoin = await issue();
+  const codeText = (await T.page.locator('#rw-code').innerText()).replace(/\s+/g, ' ');
+  await T.page.screenshot({ path: `${out}/oripa_gas_5_reward_issue.png` });
+  await T.page.click('[data-rwk=gp]'); const gpPre = await T.page.locator('#tv-rw [data-rwn]').evaluateAll((xs) => xs.map((x) => x.innerText).join('・'));
+  await T.page.fill('#rw-free', '40'); const over = { dis: await T.page.locator('[data-rwgo]').isDisabled(), t: await T.page.locator('[data-rwgo]').innerText() };
+  await T.page.fill('#rw-free', '7'); const cGp = await issue();
+  await T.page.click('[data-rwk=cut]'); const cutPre = await T.page.locator('#tv-rw [data-rwn]').evaluateAll((xs) => xs.map((x) => x.innerText).join('・'));
+  await T.page.click('[data-rwn="30"]'); const cCut = await issue();
+  const tb0 = tapBad.length; await tapLook(T.page, '先生画面（ごほうび はっこう）');
+  check('第40弾 先生画面：ごほうび はっこうの ボタンどうしが かさならない（4px いじょう はなれる）', tapBad.length === tb0, tapBad.slice(tb0, tb0 + 4).join(' ｜ '));
+  check('第40弾 先生画面：「ごほうび はっこう」で コイン・せいちょうポイント・パックを はやく を えらび、かずを プリセット（＋ じぶんで 入れる）で えらぶ → すうじ 6けたの コードと つかえる 時間が 出る',
+    /^コイン・せいちょうポイント・パックを はやく$/.test(kinds) && coinPre === '50コイン・100コイン・200コイン・300コイン' && gpPre === '1ポイント・3ポイント・5ポイント・10ポイント' && /30ぷん はやく・60ぷん はやく・ぜんぶ/.test(cutPre)
+    && [cCoin, cGp, cCut].every((c) => /^\d{6}$/.test(c)) && new Set([cCoin, cGp, cCut]).size === 3 && /コイン 100/.test(codeText) && /まで つかえます/.test(codeText) && over.dis && /1〜30/.test(over.t),
+    JSON.stringify({ kinds, coinPre, gpPre, cutPre, cCoin, cGp, cCut, codeText, over }));
+  // 子ども（はなこ：TCGモードは まだ。がくしゅうモードの「？？？」）
+  const h0 = await st(D.page);
+  await toGate(D.page); const gateKeys = await D.page.locator('.pop-kb [data-key]').evaluateAll((xs) => xs.map((x) => x.dataset.key).join(''));
+  await typeCode(D.page, cCoin); const r1 = await result(D.page);
+  await D.page.screenshot({ path: `${out}/oripa_gas_6_reward_get.png` });
+  await goHome(D.page); const h1 = await st(D.page), hc = await coins(D.page);
+  const hSent = await waitSent(D.page, () => mainOf(serverSave('hanako@school.ed.jp'))?.pts === h0.pts + 100);
+  check('第40弾 子ども：「？？？」の キーボードに すうじ（いちばん 上）。コードを 入れると「コインを 100 もらったよ！」→ コインが ふえて サーバーにも のこる',
+    gateKeys.startsWith('1234567890abc') && r1.ok && /コインを 100 もらったよ/.test(r1.t) && hc === String(h0.pts + 100) && h1.pts === h0.pts + 100 && hSent, JSON.stringify({ r1, hc, h0: h0.pts }));
+  check('第40弾：ごほうびの コイン・GP は いま もって いる 数 だけ（あつめた きろく tot・days には 入れない）', JSON.stringify(h1.tot) === JSON.stringify(h0.tot) && JSON.stringify(h1.days || {}) === JSON.stringify(h0.days || {}), JSON.stringify({ t0: h0.tot, t1: h1.tot }));
+  await toGate(D.page); await typeCode(D.page, cCoin); const r2 = await result(D.page);
+  check('第40弾：おなじ コードは 1人 1回（2回めは「もう もらったよ」・ふえない）', !r2.ok && r2.err === 'used' && /もう もらった/.test(r2.t) && (await st(D.page)).pts === h0.pts + 100, JSON.stringify(r2));
+  await D.page.click('.pop-gate [data-back]'); await D.page.locator('.oripa-doors').waitFor();
+  await toGate(D.page); await typeCode(D.page, cGp); const r3 = await result(D.page); await goHome(D.page); const h3 = await st(D.page);
+  check('第40弾：せいちょうポイントの コード → GP が ふえる（tot は そのまま）', r3.ok && /せいちょうポイントを 7 もらったよ/.test(r3.t) && h3.gp === h0.gp + 7 && JSON.stringify(h3.tot) === JSON.stringify(h0.tot), JSON.stringify({ r3, gp: h3.gp }));
+  // パックを はやく：はなこは まって いない → うけとれない（コードは のこる）
+  await toGate(D.page); await typeCode(D.page, cCut); const r4 = await result(D.page);
+  setUser(OWNER); const got4 = book.sheets['ごほうびの うけとり'].sh.cells.slice(1).filter((r) => r && r[0] === cCut).length;
+  check('第40弾：「パックを はやく」は パックを まって いない ときは うけとれない（わけを 出す・コードは つかわない まま）', !r4.ok && r4.err === 'nowait' && /まって いない/.test(r4.t) && got4 === 0, JSON.stringify(r4));
+  await D.page.click('.pop-gate [data-back]'); await D.page.locator('.oripa-doors').waitFor();
+  // じろう（⑫で パックを あけて まって いる・TCGモードは まだ）→ 30ぷん はやく なる（第37弾の しくみに たす）
+  await J2.page.click('.pop-trial [data-back]').catch(() => {}); await J2.page.locator('.oripa-doors').waitFor();
+  const j0 = await st(J2.page);
+  await toGate(J2.page); await typeCode(J2.page, cCut); const r5 = await result(J2.page);
+  const j5 = await st(J2.page);
+  await J2.page.click('.pop-rw [data-go=trial]'); await J2.page.locator('.pop-trial').waitFor();
+  const w5 = (await J2.page.locator('#pack-wait').innerText()).replace(/\s+/g, ' '), left5 = +(await J2.page.locator('#pack-wait').getAttribute('data-left'));
+  const raw5 = j0.packAt + 3 * 3600e3 - Date.now();
+  check('第40弾：パックを まって いる 子は「パックが 30ぷん はやく なったよ！」→ のこりが 30ぷん へる（第37弾の しくみに たす。packAt は そのまま）',
+    r5.ok && /30ぷん はやく なったよ/.test(r5.t) && j5.packRw === 30 * 60000 && j5.packAt === j0.packAt && Math.abs(raw5 - 30 * 60000 - left5) < 120000 && /あと 2じかん/.test(w5), JSON.stringify({ r5, w5, left5, raw5 }));
+  // じかんぎれ（発行から 3じかん すぎた）・ない コード・6けた で ない
+  await J2.page.click('.pop-trial [data-back]'); await J2.page.locator('.oripa-doors').waitFor();
+  await T.page.click('[data-rwk=coin]'); await T.page.click('[data-rwn="50"]'); const cOld = await issue();
+  const rw = book.sheets['ごほうび'].sh.cells, row = rw.find((r) => r && r[0] === cOld);
+  const t4h = new Date(Date.now() - 4 * 3600e3 + 9 * 3600e3).toISOString().replace('T', ' ').slice(0, 19).replace(/-/g, '/'); row[1] = t4h; // 4じかん まえに 発行した ことに する
+  await toGate(J2.page); await typeCode(J2.page, cOld); const r6 = await result(J2.page);
+  const all = new Set(rw.slice(1).map((r) => r && r[0])); let free = 100000; while (all.has(String(free))) free++;
+  await typeCode(J2.page, String(free)); const r7 = await result(J2.page);
+  await typeCode(J2.page, '12345'); const r8 = await result(J2.page);
+  await J2.page.screenshot({ path: `${out}/oripa_gas_7_reward_err.png` });
+  check('第40弾：じかんぎれ（3じかん）・ない コード・6けた で ない ときは、子ども むけの ことばで わけが わかる（コインは ふえない）',
+    r6.err === 'old' && /じかんぎれ/.test(r6.t) && r7.err === 'none' && /みつからない/.test(r7.t) && r8.err === 'bad' && /6けた/.test(r8.t) && (await st(J2.page)).pts === j5.pts, JSON.stringify({ r6, r7, r8 }));
+  await J2.page.click('.pop-gate [data-back]'); await J2.page.locator('.oripa-doors').waitFor();
+  // 先生の 一覧：うけとった 人数
+  await T.page.click('.tv [data-reload]'); await T.page.locator('#rw-list table').waitFor({ timeout: 15000 });
+  const lst = await T.page.evaluate(() => Object.fromEntries([...document.querySelectorAll('#rw-list tr[data-rwc]')].map((r) => [r.dataset.rwc, r.querySelector('[data-got]').dataset.got])));
+  check('第40弾 先生画面：さいきん 発行した コードと うけとった 人数（コイン 1人・GP 1人・はやく 1人・じかんぎれ 0人）', lst[cCoin] === '1' && lst[cGp] === '1' && lst[cCut] === '1' && lst[cOld] === '0', JSON.stringify(lst));
+  // 子どもは 発行 できない（ボタンも ない・直接 よんでも だめ）
+  const kidIssue = await D.page.evaluate(() => new Promise((ok) => google.script.run.withSuccessHandler(() => ok('ok')).withFailureHandler((e) => ok(`ng:${e.message}`)).mtgRewardIssue({ k: 'coin', n: 1000 })));
+  check('第40弾：子どもには 発行の 入口が なく、直接 よんでも 発行 できない', kidIssue.startsWith('ng:') && /先生だけ/.test(kidIssue) && await D.page.locator('#tv-rw, [data-teacher]').count() === 0, kidIssue);
+  // TCGモードが ひらいた 子（たろう）にも、GAS 版では ホームに「？？？」が のこる（ごほうびの コード）
+  await B.page.reload(); await B.page.locator('.oripa-doors').waitFor();
+  const bGos = await B.page.locator('.oripa-doors [data-go]').evaluateAll((xs) => xs.map((x) => x.dataset.go).join());
+  await toGate(B.page); const bGuide = await B.page.locator('.pop-gate .pb-guide').innerText(); await typeCode(B.page, cCoin); const r9 = await result(B.page);
+  check('第40弾：TCGモードが ひらいた あとも GAS 版では ホームに「？？？」（ごほうびの コード）。ほかの 子と おなじ コードを うけとれる', bGos.endsWith('tcg,gate') && /ごほうびの コード/.test(bGuide) && r9.ok, JSON.stringify({ bGos, r9 }));
+  await goHome(B.page);
+  await T.page.click('.tv [data-back]'); await T.page.locator('.oripa-doors').waitFor();
+}
 // ⑨ あそびかたは かわらない：GAS の 上でも サーバーの きのう（リアルタイムたいせん など）は 出さない
-check('⑨ GAS の 上でも あそびかたは ファイル版と おなじ（サーバーは セーブ・先生か どうか・先生画面 だけ。リアルタイムたいせん など ほかの サーバーの よびだしは しない）', rpc.every((f) => /^mtgOripa(Load|Save|Import|Class)$|^mtgConfig$|^mtgAdminUpdate$/.test(f)), [...new Set(rpc)].join(','));
+check('⑨ GAS の 上でも あそびかたは ファイル版と おなじ（サーバーは セーブ・先生か どうか・先生画面 だけ。リアルタイムたいせん など ほかの サーバーの よびだしは しない）', rpc.every((f) => /^mtgOripa(Load|Save|Import|Class)$|^mtgConfig$|^mtgAdminUpdate$|^mtgReward(Issue|Claim|List)$/.test(f)), [...new Set(rpc)].join(','));
 check('エラーが 出ない', errors.length === 0, errors.slice(0, 3).join(' ｜ '));
 await browser.close(); server.close();
 console.log(fails.length ? `FAILED: ${fails.length}\n${fails.join('\n')}` : 'ALL OK');

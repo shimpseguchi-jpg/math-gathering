@@ -326,6 +326,20 @@ for (const u of ['add', 'sub', 'mix', 'mul']) {
   check('第37弾：まって いる あいだ だけ かぞえる（3じかん すぎた・あけて いない・もう 0 に なった ときは たまらない）', n1 && sv.packOk === 5 && !n2 && out.packOk === 0 && !n3 && noWait.packOk === 0 && !n4 && full.packOk === 90);
 }
 
+// ---- 第40弾：ごほうびの「パックを はやく」（第37弾の しくみに たす）----
+{
+  const P = await import('../js/data/packwait.js'), H = 3600e3, M = 60e3, t0 = 1e12;
+  const a = { oripa: 1, packAt: t0, packOk: 5 }, okA = P.addRewardCut(a, 30, t0 + M);
+  check('第40弾：ごほうびの 30ぷんは もんだいの ぶんと あわせて へる（5もん 10ぷん ＋ 30ぷん）。packAt は かわらない', okA && a.packRw === 30 * M && a.packAt === t0 && P.packWaitLeft(t0, a.packOk, t0 + M, a.packRw) === 3 * H - M - 40 * M);
+  const b = { oripa: 1, packAt: t0, packOk: 0 }; P.addRewardCut(b, 60, t0); P.addRewardCut(b, 60, t0);
+  const c = { oripa: 1, packAt: t0, packOk: 0 }, okC = P.addRewardCut(c, 0, t0);
+  check('第40弾：60ぷん × 2 で 2じかん・「ぜんぶ」で すぐ あけられる（0）', P.packWaitLeft(t0, 0, t0, b.packRw) === H && okC && P.packWaitLeft(t0, 0, t0, c.packRw) === 0);
+  const d = { oripa: 1, packAt: t0, packOk: 0 }, e = { oripa: 1, packOk: 0 };
+  check('第40弾：まって いない（3じかん すぎた・あけて いない・もう 0）ときは たさない', !P.addRewardCut(d, 30, t0 + 3 * H + M) && d.packRw === undefined && !P.addRewardCut(e, 30, t0) && !P.addRewardCut(c, 30, t0));
+  const f = { oripa: 1, packAt: t0, packOk: 0, packRw: 3 * H };
+  check('第40弾：ごほうびで 0 に なったら もんだいを といても たまらない（第37弾と おなじ）・時計が もどった ときは はやく しない', !P.notePackOk(f, t0 + M) && f.packOk === 0 && P.packWaitLeft(t0, 0, t0 - H, 3 * H) === 4 * H);
+}
+
 // ---- バトルポイント（第27弾）----
 {
   const H = 30 * 60 * 1000, T = 1e12;

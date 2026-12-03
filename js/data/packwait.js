@@ -9,19 +9,27 @@ export const PACK_SHORT = { per: 5, cut: 10 * 60 * 1000 };
 
 // はやく なった ミリ秒
 export const packCut = (ok) => Math.floor(Math.max(0, Number(ok) || 0) / PACK_SHORT.per) * PACK_SHORT.cut;
-// のこりの ミリ秒（0 ＝ あけられる）
-export function packWaitLeft(packAt, ok, now) {
+// 第40弾：先生の ごほうびの コードで はやく した ミリ秒（セーブの packRw。パックを あけたら 0。packOk と おなじ あつかい）
+export const rewardCut = (cut) => Math.max(0, Number(cut) || 0);
+// のこりの ミリ秒（0 ＝ あけられる）。cut：ごほうびで はやく した ミリ秒（第40弾）
+export function packWaitLeft(packAt, ok, now, cut = 0) {
   if (!(packAt > 0)) return 0;
   const raw = packAt + PACK_WAIT - now;
   if (raw <= 0) return 0;
   if (now < packAt) return raw; // 時計が もどった：はやく しない（あけられない がわ）
-  return Math.max(0, raw - packCut(ok));
+  return Math.max(0, raw - packCut(ok) - rewardCut(cut));
+}
+// 第40弾：ごほうびの「パックを はやく」を セーブに たす。min：分（0 ＝ ぜんぶ）。まって いない ときは たさない（false）
+export function addRewardCut(s, min, now = Date.now()) {
+  if (!s || !(s.packAt > 0) || packWaitLeft(s.packAt, s.packOk, now, s.packRw) <= 0) return false;
+  s.packRw = rewardCut(s.packRw) + (min > 0 ? min * 60 * 1000 : PACK_WAIT);
+  return true;
 }
 // つぎに はやく なる までの もんだいの かず（1〜5）
 export const packNext = (ok) => PACK_SHORT.per - ((Math.max(0, Number(ok) || 0)) % PACK_SHORT.per);
 // もんだいに せいかい した：まって いる とき だけ 1 たす（セーブ s を かえる）。たした とき true
 export function notePackOk(s, now = Date.now()) {
-  if (!s || !s.oripa || !(s.packAt > 0) || packWaitLeft(s.packAt, s.packOk, now) <= 0) return false;
+  if (!s || !s.oripa || !(s.packAt > 0) || packWaitLeft(s.packAt, s.packOk, now, s.packRw) <= 0) return false;
   s.packOk = (Number(s.packOk) || 0) + 1;
   return true;
 }

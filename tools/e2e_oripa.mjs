@@ -576,7 +576,7 @@ await page.click('.oripa-doors [data-go=gate]'); await page.locator('.pop-gate')
   check(`がくしゅうモードの 画面に TCGモード・デッキ・バトル・せいちょう・パック（おためし いがい）の ことばが 出ない（${learnTexts.map((x) => x.where).join('・')}）`, learnTexts.length >= 7 && !bad.length, JSON.stringify(bad)); }
 const kbKeys = await page.locator('.pop-kb [data-key]').evaluateAll((xs) => xs.map((x) => x.dataset.key).join(''));
 const noOsKb = await page.evaluate(() => !document.querySelector('main.pop-gate input, main.pop-gate textarea, main.pop-gate select, main.pop-gate [contenteditable]') && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '') && !document.activeElement?.isContentEditable);
-check('④b 「？？？」を おすと パスワードの 画面：アプリの 中の キーボード（a〜z・1もじ けす）と「けってい」。もどるは 左上の「◀ ホームへ」（第23弾）。入力らん（input など）は ない ので OS の キーボードは 出ない', kbKeys === 'abcdefghijklmnopqrstuvwxyzdel' && noOsKb && await page.locator('#pop-pw').count() === 1 && await page.locator('.pop-gate [data-ok]').count() === 1 && /◀ ホームへ/.test(await text('.pop-gate .nav-row [data-back]')) && await page.locator('.pop-gate [data-back]').count() === 1, kbKeys);
+check('④b 「？？？」を おすと パスワードの 画面：アプリの 中の キーボード（すうじ 0〜9（第40弾：ごほうびの コード）・a〜z・1もじ けす）と「けってい」。もどるは 左上の「◀ ホームへ」（第23弾）。入力らん（input など）は ない ので OS の キーボードは 出ない', kbKeys === '1234567890abcdefghijklmnopqrstuvwxyzdel' && noOsKb && await page.locator('#pop-pw').count() === 1 && await page.locator('.pop-gate [data-ok]').count() === 1 && /◀ ホームへ/.test(await text('.pop-gate .nav-row [data-back]')) && await page.locator('.pop-gate [data-back]').count() === 1, kbKeys);
 await typePw('nozomx'); const t1 = await pwText(); await page.click('.pop-kb [data-key=del]'); const t2 = await pwText(); await typePw('i'); const t3 = await pwText();
 const noOsKb2 = await page.evaluate(() => !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '') && !document.activeElement?.isContentEditable);
 check('④b 打った 文字は その まま 見える。「けす」で 1もじ けせる。打って いる あいだも OS の キーボードは 出ない', t1 === 'nozomx' && t2 === 'nozom' && t3 === 'nozomi' && noOsKb2, `${t1}→${t2}→${t3}`);
@@ -587,6 +587,11 @@ const t4 = await pwText(); await page.click('[data-ok]'); const emptyOk = await 
 await typePw('nozomu'); await page.click('[data-ok]'); await page.locator('.pop-err').waitFor(); await shot('07b_gate_err');
 const errT = await text('.pop-err'), sE = await state();
 check('④b まちがえると やさしい ことばで 出る（へる ものは ない・ひらかない）。からっぽでは なにも おきない', emptyOk && /ちがう みたい/.test(errT) && !sE.tcg && sE.pts === s.pts && sE.gp === s.gp && await page.locator('#pop-pw').count() === 1 && (await pwText()) === '', errT);
+// 第40弾：ごほうびの コード（すうじ 6けた）は 学校の サーバー（GAS 版）だけ。ファイル版では つながって いない ことが わかる ことばを 出す（なにも ふえない）
+await page.evaluate(() => document.querySelectorAll('.pop-gate .pop-err').forEach((e) => e.remove()));
+for (const ch of '123456') await page.click(`.pop-kb [data-key="${ch}"]`); await page.click('[data-ok]'); await page.locator('.pop-err').waitFor();
+{ const e40 = { k: await page.locator('.pop-err').getAttribute('data-err'), t: await text('.pop-err') }, s40 = await state();
+  check('第40弾：サーバーに つながって いない（ファイル版）ときに ごほうびの コードを 入れると「学校の サーバーに つながって いる ときだけ」と わかる（なにも ふえない・ひらかない）', e40.k === 'nogas' && /学校の サーバー/.test(e40.t) && /つながって いない/.test(e40.t) && s40.pts === s.pts && s40.gp === s.gp && !s40.tcg && !s40.rwGot, JSON.stringify(e40)); }
 await page.click('.pop-gate [data-back]'); await page.locator('.oripa-doors').waitFor();
 check('④b まちがえた あとも ホームに もどれる（？？？の まま）', (await gos()) === 'learn,trial,binder,easy,gate');
 // パソコンの キーボード：大文字・くうはくは きにしない（Enter で けってい）

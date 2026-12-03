@@ -46,6 +46,8 @@ var SHEETS = {
   conf: ['せってい', ['こうもく', 'あたい', 'せつめい']],
   admin: ['かんりしゃ', ['メールアドレス', 'メモ']],
   save: ['ひきつぎ', ['ひと', '日時', 'おおきさ', 'データ']],
+  rw: ['ごほうび', ['コード', '発行した 日時', 'しゅるい', 'かず', 'つかえる まで', '発行した 先生（読めない 番号）']], // 第40弾：先生が 発行した ごほうびの コード
+  rwGot: ['ごほうびの うけとり', ['コード', '発行した 日時', 'ひと（読めない 番号）', 'うけとった 日時']], // 第40弾：だれが どの コードを うけとったか（1人 1回）
   game: ['ゲーム本体', ['index', 'cards', 'oripa']] // GitHub から とった さんすうオリパ（3れつめ。45000字ずつ 下へ）。1・2れつめは まえの 版の なごり（つかわない）。さわらない
 };
 // せってい シートの こうもく：[キー, はじめの あたい, せつめい]
@@ -484,6 +486,68 @@ function mtgOripaClass() {
   });
   rows.sort(function (a, b) { var na = typeof a.no === 'number' ? a.no : 1e9, nb = typeof b.no === 'number' ? b.no : 1e9; return na - nb || b.at - a.at; });
   return { rows: rows, at: Date.now() };
+}
+
+// ───── ごほうびの コード（2026-12-03 第40弾。docs/SANSU_ORIPA.md 40章）─────
+// 先生が 先生画面で 発行（mtgRewardIssue）→ 6けたの すうじ。子どもは「？？？」に 入れる（mtgRewardClaim）。
+// ・しゅるい：coin（コイン）・gp（せいちょうポイント）・cut（パックを まつ 時間を はやく する。かず ＝ 分。0 ＝ ぜんぶ）
+// ・つかえるのは 発行から 3じかん（サーバーの 時計で きめる）。1つの コードは 1人（1セーブ）1回。クラス ぜんいんに おなじ コードを 伝えて よい
+// ・コードと 中身・発行した 日時は「ごほうび」シート、うけとった 人は「ごほうびの うけとり」シート（読めない 番号）
+// ・TCGモードの パスワード（アルファベット）とは かたちで わける（こちらは すうじ 6けた）
+var RW_TTL = 3 * 3600 * 1000;
+var RW_MAX = { coin: 1000, gp: 30 }, RW_CUT = [30, 60, 0];
+var RW_TRY = 10, RW_TRY_SEC = 600; // まちがいが 10分に 10回を こえたら しばらく うけつけない（あてずっぽう よけ）
+function rwCode_(c) { c = String(c == null ? '' : c).replace(/[\s\-ー－]/g, '').replace(/[０-９]/g, function (d) { return String.fromCharCode(d.charCodeAt(0) - 0xfee0); }); return /^\d{6}$/.test(c) ? c : ''; }
+function rwItem_(r) { return { c: str_(r[0]), at: ms_(r[1]), k: str_(r[2]), n: num_(r[3]), until: ms_(r[1]) + RW_TTL }; }
+// 発行：q = { k: 'coin'|'gp'|'cut', n } → { c, k, n, at, until }
+function mtgRewardIssue(q) {
+  needAdmin_();
+  var k = String(q && q.k || ''), n = Math.floor(num_(q && q.n));
+  if (k === 'coin' || k === 'gp') { if (!(n >= 1 && n <= RW_MAX[k])) throw new Error((k === 'coin' ? 'コイン' : 'せいちょうポイント') + 'は 1〜' + RW_MAX[k] + ' で えらんで ください'); }
+  else if (k === 'cut') { if (RW_CUT.indexOf(n) < 0) throw new Error('はやく する 時間は 30分・60分・ぜんぶ から えらんで ください'); }
+  else throw new Error('ごほうびの しゅるいが ちがいます');
+  var me = who_();
+  return withLock_(function () {
+    var used = {};
+    rows_('rw').forEach(function (r) { used[str_(r[0])] = 1; }); // いちど つかった コードは もう 出さない（まちがえて ふるい コードを 入れても まざらない）
+    var c = '';
+    for (var t = 0; t < 200 && (!c || used[c]); t++) c = String(100000 + Math.floor(Math.random() * 900000));
+    if (used[c]) throw new Error('コードを つくれませんでした。もう いちど おして ください');
+    var now = Date.now();
+    add_('rw', [c, time_(now), k, n, time_(now + RW_TTL), me]);
+    return { c: c, k: k, n: n, at: ms_(time_(now)), until: ms_(time_(now)) + RW_TTL };
+  });
+}
+// うけとる：q = { c, wait（いま パックを まって いるか）} → { st, k, n, id }
+//   st：ok（うけとった）・mine（もう うけとって いる。id で 2回 ふえない ように する）・nowait（まって いない ので つかえない。うけとった ことに しない）
+//       old（3じかん すぎた）・none（ない）・bad（6けたの すうじ で ない）・many（まちがいが おおい）
+function mtgRewardClaim(q) {
+  var me = oripaWho_(), c = rwCode_(q && q.c), cache = CacheService.getScriptCache(), tk = 'rwtry:' + me, tries = num_(cache.get(tk));
+  if (tries >= RW_TRY) return { st: 'many' };
+  var miss = function (st) { cache.put(tk, String(tries + 1), RW_TRY_SEC); return { st: st }; };
+  if (!c) return miss('bad');
+  return withLock_(function () {
+    var list = rows_('rw'), it = null;
+    for (var i = list.length - 1; i >= 0; i--) if (str_(list[i][0]) === c) { it = rwItem_(list[i]); break; }
+    if (!it) return miss('none');
+    var id = it.c + ':' + it.at, now = Date.now();
+    var got = rows_('rwGot').some(function (r) { return str_(r[0]) === it.c && ms_(r[1]) === it.at && str_(r[2]) === me; });
+    if (now > it.until) return { st: got ? 'used' : 'old' };
+    if (got) return { st: 'mine', k: it.k, n: it.n, id: id };
+    if (it.k === 'cut' && !(q && q.wait)) return { st: 'nowait', k: it.k, n: it.n };
+    add_('rwGot', [it.c, time_(it.at), me, time_(now)]);
+    return { st: 'ok', k: it.k, n: it.n, id: id };
+  });
+}
+// 先生画面：さいきん（24じかん）発行した コードと、うけとった 人数 → { rows: [{ c, k, n, at, until, got }]（あたらしい じゅん）, now }
+function mtgRewardList() {
+  needAdmin_();
+  var now = Date.now(), cnt = {};
+  rows_('rwGot').forEach(function (r) { var key = str_(r[0]) + ':' + ms_(r[1]); cnt[key] = (cnt[key] || 0) + 1; });
+  var rows = rows_('rw').map(rwItem_).filter(function (x) { return x.c && x.at > now - 24 * 3600 * 1000; });
+  rows.forEach(function (x) { x.got = cnt[x.c + ':' + x.at] || 0; });
+  rows.sort(function (a, b) { return b.at - a.at; });
+  return { rows: rows.slice(0, 20), now: now };
 }
 
 // ───── さんすうオリパを 最新に する（GitHub → スプレッドシート）─────
