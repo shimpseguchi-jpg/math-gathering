@@ -8,6 +8,7 @@ import { KK_KATA_WORDS, KK_KANJI_WORDS, KK_KANJI } from '../data/kakikae.js';
 import { judgeCell, cellModel, kataToHira, hiraToKata } from '../engine/kakikae.js';
 import { mult, LEARN_GP, CLEAR_OK } from '../data/learn.js';
 import { addEarn } from '../data/totals.js'; // 第30弾
+import { notePackOk } from '../data/packwait.js'; // 第37弾
 // かきかえの 素点（第17弾：10 → 20コイン。けいさんの たんげんの 素点・だんコインは かえない）
 export const KAKI_COIN = 20;
 // フィーバー（第17弾）：れんぞく せいかいの ばいりつ だけ（5れんぞくで ×2、10れんぞくで ×3。けいさんと おなじ mult）。
@@ -146,6 +147,7 @@ function judge(skip) {
     l.combo = (l.combo || 0) + 1; k.ok++;
     const m = kakiMult(l.combo), g = KAKI_COIN * m;
     S().pts += g; S().earned = (S().earned || 0) + g; addEarn(S(), g);
+    notePackOk(S()); // 第37弾：かきかえの ごうかくも 1もん
     const ch = C.cheer(l.combo), body = `${ch[1]}<small>コイン ＋${g}${m > 1 ? `（${m}ばい！）` : ''}</small>`;
     C.pop(ch[0] ? body : `<span>${body}</span>`, `p${ch[0]}`, [900, 850, 950, 1000][ch[0]]);
     (l.combo >= 5 ? sfx.rare : sfx.uncommon)();

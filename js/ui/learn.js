@@ -5,6 +5,7 @@
 import { UNITS, UNIT_NAME, newQ, mult, cnt, opCh, SF_COMBO, LEARN_COIN, LEARN_GP, CLEAR_OK, rnd, pick, DAN, DAN_MAX, DAN_UP, DAN_DOWN, carries, borrows, exprOk, evalTerms, danCoin, qCoin } from '../data/learn.js';
 import { gxConfettiHTML } from './gacha.js';
 import { addEarn } from '../data/totals.js'; // 第30弾：あつめた コイン・せいちょうポイントの きろく
+import { notePackOk } from '../data/packwait.js'; // 第37弾：まって いる パックが もんだいで はやく なる
 import { sfx, beep } from './sfx.js';
 import { esc } from './view.js';
 import { kakiStart } from './kakikae.js';
@@ -458,7 +459,7 @@ const coinUp = () => { const c = document.getElementById('lq-coin'); if (c) c.te
 function gainSmall(label) { S().pts += LEARN_COIN; S().earned = (S().earned || 0) + LEARN_COIN; addEarn(S(), LEARN_COIN); O.save(); pop(`<span>${label}<small>コイン ＋${LEARN_COIN}</small></span>`, 'p0', 900); coinUp(); }
 function gain() {
   const m = mult(Q, st.combo), g = qCoin(Q, st.combo); // だんべつの きほんの コイン × ばいりつ
-  S().pts += g; S().earned = (S().earned || 0) + g; addEarn(S(), g);
+  S().pts += g; S().earned = (S().earned || 0) + g; addEarn(S(), g); notePackOk(S()); // 1もん せいかい（ぶんしょうもんだいは ③ けいさん まで できた とき）
   const ch = cheer(st.combo);
   const body = `${ch[1]}<small>コイン ＋${g}${m > 1 ? `（${m}ばい！）` : ''}</small>`;
   pop(ch[0] ? body : `<span>${body}</span>`, `p${ch[0]}`, [900, 850, 950, 1000][ch[0]]);
