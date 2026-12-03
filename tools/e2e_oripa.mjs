@@ -1607,6 +1607,7 @@ check('はじめから やりなおす：コイン 200・せいちょうポイ�
   const entry = (await page.locator('main.tcg-menu [data-go=cw]').innerText()).replace(/\s+/g, ' ');
   await page.click('main.tcg-menu [data-go=cw]'); await page.locator('main.cw-menu').waitFor();
   const navOk = (await navCheck(page)).ok;
+  const CW42 = await import(pathToFileURL(join(ROOT, 'js/data/cwspells.js')).href);
   // はじめる：バトルポイントを 1点（TCG の プール）
   await page.evaluate(() => { window.__pbNoBp = false; });
   const bp0 = (await state()).bp?.tcg; await page.click('[data-start]'); await page.locator('main.cw-color').waitFor();
@@ -1619,7 +1620,7 @@ check('はじめから やりなおす：コイン 200・せいちょうポイ�
   // 2. 図書館
   const libN = await page.locator('[data-leg]').count(), libHas = await page.locator(`[data-leg="${LEG}"]`).count();
   // 第41弾（つづき）：えらぶ カードは 効果の 文も 出す（TCGモード）。P/T は 1まいに 1つ
-  const pickUi = (sel) => page.evaluate((q) => [...document.querySelectorAll(q)].map((b) => { const c = b.querySelector('.cw-tc-text')?.cloneNode(true); c?.querySelectorAll('rt').forEach((r) => r.remove()); return { pt: b.querySelectorAll('.cw-tc-pt, .card-pt, .fc-pt').length, ptTxt: b.querySelector('.cw-tc-pt')?.textContent, text: c?.textContent.replace(/\s/g, '') || '', small: b.querySelectorAll('small').length }; }), sel);
+  const pickUi = (sel) => page.evaluate((q) => [...document.querySelectorAll(q)].map((b) => { const c = b.querySelector('.cw-tc-text')?.cloneNode(true); c?.querySelectorAll('rt').forEach((r) => r.remove()); return { pt: b.querySelectorAll('.cw-tc-pt, .card-pt, .fc-pt').length, ptTxt: b.querySelector('.cw-tc-pt')?.textContent, text: c?.textContent.replace(/\s/g, '') || '', small: b.querySelectorAll('small').length, fx: b.querySelectorAll('.cw-fxt').length }; }), sel);
   const libUi = await pickUi('[data-leg]');
   await page.click(`[data-leg="${LEG}"]`);
   // 3. ドラフト × 4
@@ -1636,7 +1637,7 @@ check('はじめから やりなおす：コイン 200・せいちょうポイ�
   const leftOf = () => page.evaluate(() => { const e = document.querySelector('.cw-left'); if (!e) return ''; const c = e.cloneNode(true); c.querySelectorAll('rt').forEach((r) => r.remove()); return c.textContent.replace(/\s/g, ''); });
   const ui41 = { map: await trailOf('#cw-path'), left: await leftOf(), dark: await page.evaluate(() => getComputedStyle(document.body).backgroundColor), ink: await page.evaluate(() => getComputedStyle(document.querySelector('main.cw')).color) };
   const s1 = await state(), run = s1.cw.run;
-  const offerOk = drafts.every((o, i) => o.ids.length === 2 && o.head.includes(`ドラフト ${i + 1} / 4`) && o.ids.every((id) => BY_ID[id].types.includes('creature') && [...BY_ID[id].color].every((c) => 'RG'.includes(c))));
+  const offerOk = drafts.every((o, i) => o.ids.length === 2 && o.head.includes(`ドラフト ${i + 1} / 4`) && o.ids.every((id) => (BY_ID[id].types.includes('creature') || CW42.CW_SPELLS[id]) && [...BY_ID[id].color].every((c) => 'RG'.includes(c)))); // 第42弾：呪文（効果表に ある もの）も まざる
   check('第36弾：色を えらぶ（2色まで。3つめは えらべない）→ 図書館（もって いる レジェンドを かりる）→ 2まいから 1まい × 4（えらんだ 色の クリーチャー）→ デッキ 11まい（はじめの 6・レジェンド 1・ドラフト 4）',
     col.on === 'R,G' && col.ok && libN >= 1 && libHas === 1 && offerOk && run.cols.join() === 'R,G' && run.leg === LEG && run.deck.length === 11 && run.deck.includes(LEG) && drafts.every((o) => run.deck.includes(o.ids[1])) && s1.cards[LEG] === 1 && run.step === 'map' && run.wins === 0,
     JSON.stringify({ col, libN, deck: run.deck.length, drafts: drafts.map((o) => o.head) }));
@@ -1645,12 +1646,12 @@ check('はじめから やりなおす：コイン 200・せいちょうポイ�
   const b0 = await page.evaluate(() => { const s = globalThis.__eb.s; return { hand: s.P.hand.length, life: s.P.life, elife: s.E.life, turns: s.R.turns, deck: s.P.deck.length + s.P.hand.length, turnTxt: document.getElementById('eb-turn').innerText.replace(/\s+/g, '') }; });
   await shot('36_cw_battle');
   ui41.bhead = (await text('.cw-bhead')).replace(/\s/g, ''); ui41.btrail = await trailOf('.cw-bhead .cw-path');
-  ui41.bpt = await page.evaluate(() => [...document.querySelectorAll('#eb-hand .eb-card')].map((c) => [...c.querySelectorAll('.card-pt, .eb-pt')].filter((e) => getComputedStyle(e).display !== 'none').length));
+  ui41.bpt = await page.evaluate(() => [...document.querySelectorAll('#eb-hand .eb-card')].map((c) => [...c.querySelectorAll('.card-pt, .eb-pt, .eb-fx')].filter((e) => getComputedStyle(e).display !== 'none').length)); // 第42弾：呪文は P/T の かわりに みじかい 効果
   const { easyPT } = await import(pathToFileURL(join(ROOT, 'js/engine/easy.js')).href);
   const legText = (await import(pathToFileURL(join(ROOT, 'js/data/texts.js')).href)).CARD_TEXT[LEG]?.text || '';
   check('第41弾：図書館・ドラフトの カードは 効果の 文が 読める（TCGモード）。P/T は 1まいに 1つ（この 森の 数）で、下の「コスト・P/T」の 行は ない。バトルの 手札も P/T は 1つ',
     libUi.length >= 1 && libUi.every((u) => u.pt === 1 && u.small === 0 && u.text.length > 0) && (!legText || libUi.some((u) => u.text.length >= 8)) && libUi.some((u, k) => u.ptTxt === easyPT(BY_ID[LEG]).join('/'))
-    && drafts[0].ui.length === 2 && drafts[0].ui.every((u, k) => u.pt === 1 && u.small === 0 && u.text.length > 0 && u.ptTxt === easyPT(BY_ID[drafts[0].ids[k]]).join('/'))
+    && drafts[0].ui.length === 2 && drafts[0].ui.every((u, k) => u.small === 0 && u.text.length > 0 && (CW42.CW_SPELLS[drafts[0].ids[k]] ? u.pt === 0 && u.fx === 1 : u.pt === 1 && u.ptTxt === easyPT(BY_ID[drafts[0].ids[k]]).join('/'))) // 第42弾：呪文は P/T の かわりに「森の 効果」
     && ui41.bpt.length === 2 && ui41.bpt.every((n) => n === 1), JSON.stringify({ libUi, d0: drafts[0].ui, bpt: ui41.bpt }));
   check('第36弾：バトルは 手札 2まい・じぶんの ライフ 6・あいて 1人目は ライフ 4・10ターン（ターン 1/10）', b0.hand === 2 && b0.life === 6 && b0.elife === 4 && b0.turns === 10 && b0.deck === 11 && b0.turnTxt === 'ターン1/10', JSON.stringify(b0));
   // 勝つ → 2まいから 1まい
@@ -1684,6 +1685,119 @@ check('はじめから やりなおす：コイン 200・せいちょうポイ�
   check('第36弾：ろうそくの森の 入口に ベストが のこり、また はじめられる。TCGモードの メニューに もどれる', best === '1' && startOk === 1 && /ベスト 1\/7/.test(await text('main.tcg-menu [data-go=cw]')));
   await page.click('main.tcg-menu .nav-back'); await page.locator('.oripa-doors').waitFor();
   check('第41弾：森の いろは ろうそくの森の 中 だけ（ホームに もどると いつもの あかるい 背景）', (await page.evaluate(() => getComputedStyle(document.body).backgroundColor)) === 'rgb(255, 248, 238)');
+}
+
+// ---- 第42弾：ろうそくの森 第2段（呪文の 効果・魔力カウンター）----
+{
+  const SP = await import(pathToFileURL(join(ROOT, 'js/data/cwspells.js')).href);
+  const CWD = await import(pathToFileURL(join(ROOT, 'js/data/candlewood.js')).href);
+  const EZ = await import(pathToFileURL(join(ROOT, 'js/engine/easy.js')).href);
+  const ENG = await import(pathToFileURL(join(ROOT, 'js/engine/cwspell.js')).href);
+  // プールの きまり：森に 出る 呪文は ぜんぶ 効果表に ある。図書館・はじめの 6まいは クリーチャー。あいての デッキに 呪文が spells まい
+  const combos = [...CWD.CW_COLS.map((c) => [c]), ...CWD.CW_COLS.flatMap((x, i) => CWD.CW_COLS.slice(i + 1).map((y) => [x, y]))];
+  let r = 7; const rng = () => { r = (r * 16807) % 2147483647; return r / 2147483647; };
+  const offered = new Set(); for (const c of combos) for (let i = 0; i < 300; i++) for (const id of CWD.offer2(c, rng)) offered.add(id);
+  const offSp = [...offered].filter((id) => !EZ.isCreature(BY_ID[id]));
+  const allSp = new Set(combos.flatMap((c) => CWD.cwSpellPool(c).map((d) => d.id)));
+  const libOk = CWD.libraryOf(Object.fromEntries(Object.keys(BY_ID).map((id) => [id, 1]))).every((d) => EZ.isCreature(d));
+  const startOk = CWD.CW_COLS.every((c) => CWD.startDeck([c]).every((id) => EZ.isCreature(BY_ID[id])));
+  const foeSp = CWD.CW_FOES.map((f, n) => CWD.cwFoe(n).deck.filter((id) => SP.CW_SPELLS[id]).length);
+  check('第42弾：森の プール：ドラフト・ごほうびに 呪文も まざり、ぜんぶ 効果表に ある（はたらかない 呪文は 出ない）。図書館と はじめの 6まいは クリーチャー。あいての デッキに 呪文',
+    offSp.length >= 20 && offSp.every((id) => SP.CW_SPELLS[id]) && [...allSp].every((id) => SP.CW_SPELLS[id]) && libOk && startOk && foeSp.every((n, i) => n === CWD.CW_FOES[i].spells) && Object.keys(SP.CW_SPELLS).every((id) => SP.fxText(id)), JSON.stringify({ offSp: offSp.length, foeSp }));
+  // エンジン（ページの 外）：この ターンだけの ＋X/＋X は もどる・青子の マジックガンナー・有珠の 猟犬・CPU の えらびかた
+  {
+    const foe = { deck: ['R12', 'R12', 'R12'], life: 8 };
+    const s = EZ.easyStart([], foe, () => 0.5, { ...CWD.CW_RULES, deck: ['FG33', 'R12', 'R12', 'MY01', 'MY02'], spells: ENG.CW_HOOKS });
+    const mkc = (id, side) => ({ uid: EZ.nextUid(), id, side, cost: BY_ID[id].cost, p: EZ.easyPT(BY_ID[id])[0], t: EZ.easyPT(BY_ID[id])[1], dmg: 0, tapped: false, fresh: false, blocked: false, ...(EZ.isCreature(BY_ID[id]) ? {} : { spell: true }) });
+    const a = mkc('R12', 'P'); s.P.bf = [a]; s.P.mana = 9; const sp = mkc('FG33', 'P'); s.P.hand = [sp];
+    ENG.cast(s, 'P', sp, [a.uid]); const up = a.p; EZ.endTurn(s); const back = a.p;
+    // 青子：こうげきで ダメージ → 魔力 ＋1。3こで あいてに 3
+    const s2 = EZ.easyStart([], foe, () => 0.5, { ...CWD.CW_RULES, deck: ['R12', 'R12'], spells: ENG.CW_HOOKS });
+    const ao = mkc('MY01', 'P'); ao.mp = 2; s2.P.bf = [ao]; s2.E.bf = []; const l0 = s2.E.life; EZ.declare(s2, 'P', ao); EZ.resolve(s2, ao, null);
+    const gun = { mp: ao.mp, dmg: l0 - s2.E.life };
+    // 有珠：トークン 5体で 猟犬
+    const s3 = EZ.easyStart([], foe, () => 0.5, { ...CWD.CW_RULES, deck: ['R12', 'R12'], spells: ENG.CW_HOOKS });
+    const al = mkc('MY02', 'P'); s3.P.bf = [al]; s3.P.mana = 9; const t1 = mkc('R79', 'P'); s3.P.hand = [t1]; ENG.cast(s3, 'P', t1, []);
+    const alice = { mp: al.mp || 0, n: s3.P.bf.length, hound: s3.P.bf.some((x) => x.def?.pow === 4) };
+    al.mp = 4; const t2 = mkc('R01', 'P'); s3.P.mana = 9; s3.P.hand = [t2]; ENG.cast(s3, 'P', t2, []);
+    alice.after = { mp: al.mp, hound: s3.P.bf.filter((x) => x.def?.name === '薔薇の猟犬').length };
+    // CPU：たおせる なかで いちばん 大きい 子に ダメージ。ライフが へって いない ときは かいふく だけの 呪文を つかわない
+    const s4 = EZ.easyStart([], foe, () => 0.5, { ...CWD.CW_RULES, deck: ['R12', 'R12'], spells: ENG.CW_HOOKS });
+    const small = mkc('R76', 'P'), mid = mkc('R12', 'P'), huge = mkc('G29', 'P'); huge.t = 9; s4.P.bf = [small, mid, huge]; s4.who = 'E'; s4.E.mana = 9;
+    const bolt = mkc('R57', 'E'); s4.E.hand = [bolt, mkc('MY37', 'E')]; s4.E.life = 99; const used = ENG.aiSpells(s4, 'E');
+    const cpu = { used: used.map((c) => c.id), dead: !s4.P.bf.includes(mid), small: s4.P.bf.includes(small) };
+    check('第42弾：エンジン：この ターンだけの ＋X/＋0 は ターンの おわりに もどる。青子は ダメージで 魔力 ＋1・3こで あいてに 3ダメージ。有珠は トークンが 出るたび 魔力 ＋1・5こで 4/4 の 猟犬（猟犬も トークン なので また ＋1）。CPU は たおせる いちばん 大きい 子を ねらい、ライフが へって いない ときは かいふくの 呪文を つかわない',
+      up === 5 && back === 2 && gun.mp === 0 && gun.dmg === 2 + 3 && alice.mp === 4 && alice.after.mp === 2 && alice.after.hound === 1 && cpu.used.join() === 'R57' && cpu.dead && cpu.small, JSON.stringify({ up, back, gun, alice, cpu }));
+  }
+  // 画面：効果の しゅるいごとに 唱える（対象を えらぶ ものは 対象えらびまで）
+  await page.setViewportSize({ width: 390, height: 844 });
+  // 第41弾との あわせ：えらぶ カード（呪文は P/T なし・「森の 効果」。クリーチャーは P/T 1つ）・注意書き・くわしく
+  await page.evaluate(([k]) => { const v = JSON.parse(localStorage.getItem(k)); v.tcg = 1; v.cw = { best: 0, runs: 1, clears: 0, run: { step: 'draft', cols: ['R'], drafts: [], wins: 0, leg: null, offer: ['R57', 'R12'] } }; localStorage.setItem(k, JSON.stringify(v)); }, [KEY]);
+  await page.reload(); await page.locator('.oripa-doors').waitFor(); await page.click('.oripa-doors [data-go=tcg]'); await page.locator('main.tcg-menu').waitFor(); await page.click('[data-go=cw]'); await page.click('[data-cont]'); await page.locator('main.cw-draft').waitFor();
+  const noRt = (el) => { if (!el) return ''; const c = el.cloneNode(true); c.querySelectorAll('rt').forEach((r) => r.remove()); return c.textContent.replace(/\s/g, ''); };
+  const pk42 = await page.evaluate((src) => { const noRt = new Function('return ' + src)(); return { cards: [...document.querySelectorAll('[data-take]')].map((b) => ({ id: b.dataset.take, spell: b.classList.contains('spell'), pt: b.querySelectorAll('.cw-tc-pt').length, fx: noRt(b.querySelector('.cw-fxt')), text: noRt(b.querySelector('.cw-tc-text')) })), note: noRt(document.querySelector('.cw-fx')) }; }, noRt.toString());
+  await shot('42_cw_pick');
+  await page.evaluate(([k]) => { const v = JSON.parse(localStorage.getItem(k)); v.cw.run = { step: 'map', cols: ['R'], drafts: [], wins: 0, leg: null, deck: ['R12', 'R12', 'R12', 'R12', 'R12', 'R57'] }; localStorage.setItem(k, JSON.stringify(v)); }, [KEY]);
+  await page.reload(); await page.locator('.oripa-doors').waitFor(); await page.click('.oripa-doors [data-go=tcg]'); await page.locator('main.tcg-menu').waitFor(); await page.click('[data-go=cw]'); await page.click('[data-cont]'); await page.locator('main.cw-map').waitFor();
+  const seeTxt = async (id) => { await page.click(`[data-see="${id}"]`); const sh = page.locator('#sheet:not([hidden])'); await sh.waitFor(); const t = await sh.evaluate((e, src) => { const noRt = new Function('return ' + src)(); return { stat: noRt(e.querySelector('.eb-stat')), pt: e.querySelectorAll('.fc-pt').length }; }, noRt.toString()); await sh.locator('button:has-text("とじる")').click(); await page.waitForTimeout(150); return t; };
+  const see42 = { sp: await seeTxt('R57'), cr: await seeTxt('R12'), dsp: await page.locator('.cw-dcard.spell i').first().innerText() };
+  check('第42弾：第41弾の えらぶ カードと あわせ：呪文は P/T なしで「森の 効果」、クリーチャーは P/T 1つで 森の 効果は なし。注意書きは「呪文は 文の とおり」。くわしくは 呪文＝森の 効果・クリーチャー＝効果は はたらかない',
+    pk42.cards.length === 2 && pk42.cards[0].spell && pk42.cards[0].pt === 0 && /^森の効果/.test(pk42.cards[0].fx) && pk42.cards[0].fx.includes(SP.fxText('R57').replace(/\s/g, '').slice(0, 4)) && pk42.cards[0].text.length > 0
+    && !pk42.cards[1].spell && pk42.cards[1].pt === 1 && pk42.cards[1].fx === '' && /呪文/.test(pk42.note)
+    && /森の効果/.test(see42.sp.stat) && !/はたらかない/.test(see42.sp.stat) && /はたらかない/.test(see42.cr.stat) && see42.cr.pt === 1 && see42.dsp === SP.fxShort('R57'),
+    JSON.stringify({ pk42, see42 }));
+  await page.evaluate(([k]) => { const v = JSON.parse(localStorage.getItem(k)); v.tcg = 1; v.cw = { best: 0, runs: 1, clears: 0, run: { step: 'map', cols: ['R'], drafts: [], wins: 0, leg: null, deck: ['R12', 'R12', 'R12', 'R12', 'R12', 'R12'] } }; localStorage.setItem(k, JSON.stringify(v)); }, [KEY]);
+  await page.reload(); await page.locator('.oripa-doors').waitFor(); await page.click('.oripa-doors [data-go=tcg]'); await page.locator('main.tcg-menu').waitFor(); await page.click('[data-go=cw]'); await page.click('[data-cont]'); await page.locator('main.cw-map').waitFor();
+  await page.click('[data-fight]'); await page.locator('main.eb-battle').waitFor();
+  const C = (id) => { const d = BY_ID[id], [p, t] = EZ.easyPT(d); return { id, cost: d.cost, p, t, spell: !EZ.isCreature(d) }; };
+  const cast42 = async (id, { foes = [], mine = [], pick = [], hand = [] } = {}) => {
+    await page.evaluate(([c, foes, mine, hand]) => {
+      const B = globalThis.__eb, s = B.s; let u = 90000 + s.log.length * 100;
+      const mk = (x, side) => ({ uid: ++u, id: x.id, side, cost: x.cost, p: x.p, t: x.t, dmg: 0, tapped: false, fresh: false, blocked: false, ...(x.spell ? { spell: true } : {}), ...(x.mp ? { mp: x.mp } : {}) });
+      s.over = null; s.who = 'P'; s.P.mana = s.P.max = 10; s.P.hand = [mk(c, 'P'), ...hand.map((h) => mk(h, 'P'))]; s.E.bf = foes.map((f) => mk(f, 'E')); s.P.bf = mine.map((f) => mk(f, 'P')); s.P.life = 6; s.E.life = 8; s.P.deck = [1, 2, 3, 4].map(() => mk({ id: 'R12', cost: 2, p: 2, t: 2 }, 'P')); B.busy = false; B.render();
+    }, [C(id), foes.map(C), mine.map((m) => (typeof m === 'string' ? C(m) : { ...C(m.id), ...m })), hand.map(C)]);
+    await page.click('#eb-hand .eb-card:first-child .eb-main');
+    const asked = [];
+    for (const label of pick) { const sh = page.locator('#sheet:not([hidden])'); await sh.waitFor(); asked.push((await sh.locator('.sheet-title').innerText()).trim()); await sh.locator(`button:has-text("${label}")`).first().click(); await page.waitForTimeout(200); }
+    await page.waitForTimeout(250);
+    return page.evaluate((asked) => { const s = globalThis.__eb.s; return { asked, el: s.E.life, pl: s.P.life, ebf: s.E.bf.map((c) => ({ id: c.id, p: c.p, t: c.t, dmg: c.dmg, tapped: c.tapped })), pbf: s.P.bf.map((c) => ({ id: c.id, p: c.p, t: c.t, ctr: c.ctr || 0, mp: c.mp || 0, tok: !!c.def })), hand: s.P.hand.length, mana: s.P.mana, msg: document.getElementById('eb-msg').innerText.replace(/\s+/g, ' '), fx: document.querySelectorAll('#eb-hand .eb-fx').length }; }, asked);
+  };
+  const R = {};
+  R.dmgC = await cast42('R57', { foes: ['R12', 'G29'], pick: ['あいての'] });
+  R.face = await cast42('SR65', { foes: ['R12'], pick: ['あいて（ライフ'] });
+  R.dmgP = await cast42('R81');
+  R.kill = await cast42('K13', { foes: ['G29'], pick: ['あいての'] });
+  R.weak = await cast42('K05', { foes: ['G29'], pick: ['あいての'] });
+  R.tap = await cast42('W114', { foes: ['R12', 'G29', 'R76'], pick: ['あいての', 'あいての'] });
+  R.pump = await cast42('FG33', { mine: ['R12'], pick: ['じぶんの'] });
+  R.ctr = await cast42('FG18', { mine: ['R12'], pick: ['じぶんの'] });
+  R.token = await cast42('R01');
+  R.heal = await cast42('MY37');
+  R.lose = await cast42('K92');
+  R.redraw = await cast42('U12', { hand: ['R12'] });
+  R.mp = await cast42('MY36', { mine: ['MY01'] });
+  R.cancel = await cast42('R57', { foes: ['R12'], pick: ['やめる'] });
+  R.noTgt = await cast42('R57');
+  await shot('42_cw_spell');
+  check('第42弾：唱える（ダメージ：クリーチャーを えらぶ・あいてを えらぶ・あいてだけ／たおす／−X/−X／タップ 2体まで／＋X/＋X／＋1/＋1カウンター／トークン／かいふく／ライフを うしなう／ひきなおし／魔力カウンター）',
+    R.dmgC.asked.join() === '呪文の 対象' && R.dmgC.ebf.length === 1 && R.dmgC.ebf[0].id === 'G29' && R.dmgC.mana === 10 - BY_ID.R57.cost
+    && R.face.el === 8 - 3 && R.face.ebf.length === 1 && R.dmgP.el === 5 && R.dmgP.asked.length === 0
+    && R.kill.ebf.length === 0 && R.weak.ebf.length === 0
+    && R.tap.ebf.filter((c) => c.tapped).length === 2 && R.tap.asked.length === 2
+    && R.pump.pbf[0].p === EZ.easyPT(BY_ID.R12)[0] + 3 && R.ctr.pbf[0].p === EZ.easyPT(BY_ID.R12)[0] + 2 && R.ctr.pbf[0].ctr === 2
+    && R.token.pbf.length === 2 && R.token.pbf.every((c) => c.tok && c.p === 1 && c.t === 1)
+    && R.heal.pl === 10 && R.heal.hand === 2 && R.lose.pl === 4 && R.lose.el === 6 && R.lose.hand === 2 && R.redraw.hand === 2
+    && R.mp.el === 8 - 3 - 1 && R.mp.pbf[0].mp === 1 && /マジックガンナー/.test(R.mp.msg)
+    && R.cancel.ebf.length === 1 && R.cancel.hand === 1 && R.cancel.mana === 10 && R.noTgt.hand === 1 && R.noTgt.mana === 10,
+    JSON.stringify(R).slice(0, 1500));
+  // CPU も 呪文を つかう（あいての ターン）
+  await page.evaluate(([b]) => { const B = globalThis.__eb, s = B.s; s.over = null; s.who = 'P'; s.turn = 2; s.E.max = 8; s.E.life = 8; s.P.life = 6; s.P.hand = []; s.P.bf = [{ uid: 99901, id: 'R12', side: 'P', cost: 2, p: 2, t: 2, dmg: 0, tapped: false, fresh: false, blocked: false }]; s.E.bf = []; s.E.hand = [{ uid: 99902, id: 'R57', side: 'E', cost: b, p: 0, t: 1, dmg: 0, tapped: false, fresh: false, blocked: false, spell: true }]; s.E.deck = []; B.busy = false; B.render(); }, [BY_ID.R57.cost]);
+  await page.click('[data-end]'); await page.waitForFunction(() => globalThis.__eb?.s?.who === 'P' && !globalThis.__eb.busy, null, { timeout: 15000 });
+  const cpu = await page.evaluate(() => { const s = globalThis.__eb.s; return { cast: s.log.filter((l) => l.k === 'cast' && l.who === 'E').map((l) => l.id), pbf: s.P.bf.length }; });
+  check('第42弾：CPU も じぶんの ターンに 呪文を つかう（たおせる 子に ダメージ）', cpu.cast.join() === 'R57' && cpu.pbf === 0, JSON.stringify(cpu));
+  await page.click('[data-quit]'); await page.locator('#sheet:not([hidden]) button:has-text("やめる")').first().click(); await page.locator('main.cw-end').waitFor();
+  await page.click('[data-menu]'); await page.locator('main.cw-menu').waitFor(); await page.click('[data-back]'); await page.locator('main.tcg-menu').waitFor();
+  await page.click('main.tcg-menu .nav-back'); await page.locator('.oripa-doors').waitFor();
 }
 
 // ---- 第27弾：バトルポイント（かんたんバトル 3点・TCG 5点。30分で 1点 かいふく）----

@@ -2902,6 +2902,15 @@ main.cw-battle .eb-empty { color: #b8b49c; }
 .cw .eb-judge { text-align: center; color: #e5d9bd; }
 @media (max-width: 420px) { .cw-colbtn { min-height: 84px; } .cw-colbtn > span { font-size: 18px; } .cw-picks.cw-two { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 6px; } .cw-steps li { font-size: 12px; gap: 4px; padding: 4px; } .cw-path li > span { font-size: 12px; min-width: 22px; padding: 1px 4px; } }
 @media (prefers-reduced-motion: reduce) { main.cw-in > *, .cw-candle::after, .cw-candle.now::after, .cw-candle.just::after, .cw-candle.out::after { animation: none !important; } .cw-colbtn, .cw-pick, :root[data-theme="pop"] main.pop:is(.cw, .cw-battle) .btn { transition: none; } }
+/* 第42弾：ろうそくの森 第2段（呪文の 森の 効果・魔力カウンター） */
+.cw-fxt { display: block; padding: 6px 8px; border-radius: 9px; background: #fff7e0; color: #3b3355; font-size: 13px; line-height: 1.6; text-align: left; }
+.cw-fxt b { display: block; font-size: 11px; color: #c06000; }
+.cw-pick.spell { box-shadow: 0 6px 0 #060d09, inset 0 0 0 2px #ff9f43; }
+.cw-pick .cw-fxt { margin-top: 2px; }
+.cw-dcard.spell i { max-width: 46%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #ffb35c; font-size: 12px; }
+.eb-fx { position: absolute; left: -4px; right: -4px; bottom: 34px; padding: 1px 4px; border-radius: 8px; background: #ff8a00; color: #fff; font-size: 11px; font-weight: 900; line-height: 1.4; text-align: center; pointer-events: none; }
+.eb-mp { position: absolute; top: -8px; left: -6px; padding: 0 6px; border-radius: 999px; background: #7b2ff7; color: #fff; font-size: 11px; font-style: normal; font-weight: 900; pointer-events: none; }
+.eb-ctr { position: absolute; top: -8px; right: -6px; padding: 0 6px; border-radius: 999px; background: #2bb673; color: #fff; font-size: 11px; font-style: normal; font-weight: 900; pointer-events: none; }
 .pack-short { margin: -4px 0 10px; padding: 8px 12px; border-radius: 12px; background: #eef7ff; color: #24507a; font-size: 14px; font-weight: 700; } .pack-short b { color: #1565c0; } /* 第37弾 */
 
 /* ==== 第38弾：ぜんがめん：やめる ボタン（上の あけた ところの 右はし）と、下スワイプで バウンド・こうしん しない ==== */

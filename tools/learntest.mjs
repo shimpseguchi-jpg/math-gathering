@@ -304,7 +304,8 @@ for (const u of ['add', 'sub', 'mix', 'mul']) {
   const sd1 = CWm.startDeck(['R']), sd2 = CWm.startDeck(['W', 'K']);
   check('第36弾：はじめの カードは 1色なら 3しゅるい×2まいの 6まい・2色なら 3まいずつ（コスト 2 いか の クリーチャー）', sd1.length === 6 && new Set(sd1).size === 3 && sd2.length === 6 && sd2.filter((id) => BY_ID[id].color.includes('W')).length === 3 && [...sd1, ...sd2].every((id) => BY_ID[id].cost <= 2 && BY_ID[id].types.includes('creature')));
   const off = Array.from({ length: 300 }, () => CWm.offer2(['U', 'K']));
-  check('第36弾：ドラフト・ごほうびの 2まいは えらんだ 色の クリーチャー（ちがう 2しゅるい・レジェンドなし・P/T が 数で きまって いる）', off.every((o) => o.length === 2 && o[0] !== o[1] && o.every((id) => { const d = BY_ID[id]; return d.types.includes('creature') && d.rar !== 'L' && [...d.color].every((c) => 'UK'.includes(c)) && E.easyPT(d)[0] > 0; })));
+  const { CW_SPELLS } = await import('../js/data/cwspells.js');
+  check('第36弾：ドラフト・ごほうびの 2まいは えらんだ 色の クリーチャー（ちがう 2しゅるい・レジェンドなし・P/T が 数で きまって いる）。第42弾から 森で はたらく 呪文（効果表に ある もの）も まざる', off.every((o) => o.length === 2 && o[0] !== o[1] && o.every((id) => { const d = BY_ID[id]; return (CW_SPELLS[id] || (d.types.includes('creature') && E.easyPT(d)[0] > 0)) && d.rar !== 'L' && [...d.color].every((c) => 'UK'.includes(c)); })) && off.some((o) => o.some((id) => CW_SPELLS[id])));
   const foes = CWm.CW_FOES.map((_, n) => CWm.cwFoe(n));
   check('第36弾：あいては 7人・ライフ 4→8（4,5,5,6,7,7,8）・デッキは その 色の クリーチャー 10まい（おなじ カードは 2まいまで）', foes.length === 7 && foes.map((f) => f.life).join() === '4,5,5,6,7,7,8' && foes.every((f) => f.deck.length === 10 && f.deck.every((id) => [...BY_ID[id].color].every((c) => f.cols.includes(c)) && f.deck.filter((x) => x === id).length <= 2)), foes.map((f) => f.deck.length).join());
   const lib = CWm.libraryOf({ R26: 1, W10: 3, G01: 0, ...Object.fromEntries(Object.values(BY_ID).filter((d) => d.rar === 'L').slice(0, 30).map((d) => [d.id, 1])) });
