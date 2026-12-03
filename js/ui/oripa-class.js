@@ -3,7 +3,7 @@
 //   セーブ（motg-sansu-oripa:no）に 入り サーバーに のこる。ホームの「ばんごうを かえる」で なおせる。かさなりの チェックは しない（目じるし）
 // ・先生画面：先生（mtgConfig の admin）だけ。ぜんいんの がくしゅうの すすみを 出席番号の じゅんに ならべた 一覧（よむ だけ）
 import { periodSums } from '../data/totals.js'; // 第30弾
-import { classNo, setClassNo, classList, gameUpdate, STATE } from './oripa-gas.js';
+import { classNo, setClassNo, classList, gameUpdate, STATE, rewardIssue, rewardList } from './oripa-gas.js';
 import { sheet, esc } from './view.js';
 
 const MAX_NO = 40;
@@ -52,6 +52,7 @@ export async function teacherView(app, back) {
       <tbody>${body || `<tr><td colspan="${UNITS.length + 9}" class="tv-none">まだ だれも いません</td></tr>`}</tbody>
     </table></div>
     <div class="row-btns"><button type="button" class="btn" data-reload="1">さいしんに する</button></div>
+    ${rwHTML()}
     ${STATE.admin ? `<section class="tv-upd" aria-label="ゲームを 最新に する"><h3>ゲームを 最新に する</h3>
       <p class="zk-note">GitHub から あたらしい さんすうオリパを とって きます（1分ほど）。子どもの セーブは かわりません。先生の アカウント だけ（サーバーでも しらべます）。</p>
       <button type="button" class="btn primary" data-update="1">ゲームを 最新に する</button><p class="tv-upd-msg" id="tv-upd-msg" role="status"></p></section>` : ''}
@@ -61,7 +62,64 @@ export async function teacherView(app, back) {
     if (b.dataset.back) return back();
     if (b.dataset.reload) return teacherView(app, back);
     if (b.dataset.update) return update(b);
+    if (b.dataset.rwk || b.dataset.rwn || b.dataset.rwgo || b.dataset.rwlist) return rwTap(b);
   };
+  app().oninput = (e) => { if (e.target.id === 'rw-free') rwFree(); };
+  rwListLoad();
+}
+
+// ---- 第40弾：ごほうびの コードを 発行する（先生だけ。サーバーでも しらべる）----
+// しゅるい：コイン・せいちょうポイント・パックを はやく。かずは プリセット（＋ じぶんで 入れる）。コードは すうじ 6けた・発行から 3じかん
+// プリセットの めやす：パック 1つ ＝ 100コイン・1もん 10〜50コイン／せいちょうの 枝 1つ ＝ 3〜6ポイント（docs/SANSU_ORIPA.md 40章）
+export const RW_KINDS = {
+  coin: { name: 'コイン', unit: 'コイン', pre: [50, 100, 200, 300], max: 1000 },
+  gp: { name: 'せいちょうポイント', unit: 'ポイント', pre: [1, 3, 5, 10], max: 30 },
+  cut: { name: 'パックを はやく', unit: '', pre: [30, 60, 0], max: 0 },
+};
+const RW = { k: 'coin', n: 100, last: null, msg: '' };
+const rwLabel = (k, n) => (k === 'cut' ? (n > 0 ? `${n}ぷん はやく` : 'ぜんぶ（すぐ あけられる）') : `${n}${RW_KINDS[k].unit}`);
+function rwHTML() {
+  return `<section class="tv-rw" id="tv-rw" aria-label="ごほうび はっこう"><h3>ごほうび はっこう</h3>
+    <p class="zk-note">えらんで「はっこう」を おすと、すうじ 6けたの コードが 出ます。子どもは ホームの「？？？」に 入れて うけとります。つかえるのは 発行から 3じかん・1人 1回（クラス ぜんいんに おなじ コードを つたえて だいじょうぶ）。「パックを はやく」は パックを まって いる 子 だけ うけとれます。</p>
+    <div id="rw-body">${rwBody()}</div><div class="rw-list" id="rw-list"></div></section>`;
+}
+function rwBody() {
+  const K = RW_KINDS[RW.k], free = document.getElementById('rw-free')?.value || '';
+  const n = RW.n || Math.floor(+free) || 0, okN = RW.k === 'cut' ? K.pre.includes(RW.n) : n >= 1 && n <= K.max;
+  return `<div class="rw-row" role="group" aria-label="しゅるい">${Object.entries(RW_KINDS).map(([k, x]) => `<button type="button" class="btn rw-k ${RW.k === k ? 'primary' : ''}" data-rwk="${k}" aria-pressed="${RW.k === k}">${x.name}</button>`).join('')}</div>
+    <div class="rw-row" role="group" aria-label="かず">${K.pre.map((v) => `<button type="button" class="btn rw-n ${RW.n === v ? 'primary' : ''}" data-rwn="${v}" aria-pressed="${RW.n === v}">${rwLabel(RW.k, v)}</button>`).join('')}
+      ${K.max ? `<label class="rw-free">じぶんで <input id="rw-free" type="number" inputmode="numeric" min="1" max="${K.max}" step="1" value="${RW.n ? '' : free}" placeholder="1〜${K.max}"> ${K.unit}</label>` : ''}</div>
+    <div class="rw-row"><button type="button" class="btn primary rw-go" data-rwgo="1" ${okN ? '' : 'disabled'}>はっこう：${okN ? rwLabel(RW.k, n) : 'かずを えらんで ください'}</button></div>
+    ${RW.msg ? `<p class="rw-msg" id="rw-msg" role="status">${esc(RW.msg)}</p>` : ''}
+    ${RW.last ? `<div class="rw-code" id="rw-code" data-code="${RW.last.c}"><p>コード</p><b>${RW.last.c.slice(0, 3)} ${RW.last.c.slice(3)}</b><p>${RW.last.k === 'cut' ? `パックを ${rwLabel('cut', RW.last.n)}` : `${RW_KINDS[RW.last.k].name} ${RW.last.n}`}・${when(RW.last.until)} まで つかえます</p></div>` : ''}`;
+}
+function rwPaint() { const el = document.getElementById('rw-body'); if (el) el.innerHTML = rwBody(); }
+// じぶんで 入れた かず：プリセットの えらびを はずして「はっこう」ボタンだけ かえる（入れて いる とちゅうで 画面を かきかえない）
+function rwFree() {
+  RW.n = 0;
+  for (const x of document.querySelectorAll('.rw-n')) { x.classList.remove('primary'); x.setAttribute('aria-pressed', 'false'); }
+  const go = document.querySelector('[data-rwgo]'), n = Math.floor(+(document.getElementById('rw-free')?.value || 0)), max = RW_KINDS[RW.k].max, ok = n >= 1 && n <= max && String(n) === String(+document.getElementById('rw-free').value);
+  if (go) { go.disabled = !ok; go.textContent = `はっこう：${ok ? rwLabel(RW.k, n) : `1〜${max} の せいすうで 入れて ください`}`; }
+}
+async function rwTap(b) {
+  if (b.dataset.rwk) { RW.k = b.dataset.rwk; RW.n = RW_KINDS[RW.k].pre[RW.k === 'cut' ? 0 : 1]; RW.msg = ''; return rwPaint(); }
+  if (b.dataset.rwn) { RW.n = +b.dataset.rwn; const f = document.getElementById('rw-free'); if (f) f.value = ''; return rwPaint(); }
+  if (b.dataset.rwgo) {
+    const n = RW.k === 'cut' ? RW.n : RW.n || Math.floor(+(document.getElementById('rw-free')?.value || 0));
+    b.disabled = true; b.textContent = 'はっこう して います…';
+    try { RW.last = await rewardIssue(RW.k, n); RW.msg = ''; } catch (e) { RW.msg = `はっこう できませんでした（${e?.message || e}）`; }
+    rwPaint(); return rwListLoad();
+  }
+}
+let rwSeq = 0;
+async function rwListLoad() {
+  const el = document.getElementById('rw-list'); if (!el) return;
+  const my = ++rwSeq;
+  let r = null; try { r = await rewardList(); } catch { /* 一覧が よめなくても 発行は できる */ }
+  if (my !== rwSeq || !document.getElementById('rw-list') || !r?.rows?.length) return;
+  const now = r.now || Date.now();
+  document.getElementById('rw-list').innerHTML = `<h4>さいきん はっこうした コード（24じかん）</h4><table class="tv-table rw-table"><thead><tr><th scope="col">コード</th><th scope="col">ごほうび</th><th scope="col">つかえる まで</th><th scope="col">うけとった 人</th></tr></thead>
+    <tbody>${r.rows.map((x) => `<tr data-rwc="${esc(x.c)}" class="${x.until < now ? 'rw-old' : ''}"><td>${esc(x.c)}</td><td>${esc(x.k === 'cut' ? `パックを ${rwLabel('cut', x.n)}` : `${RW_KINDS[x.k]?.name || x.k} ${x.n}`)}</td><td>${x.until < now ? 'おわり' : when(x.until)}</td><td class="tv-n" data-got="${x.got}">${x.got}人</td></tr>`).join('')}</tbody></table>`;
 }
 // 第32弾：先生画面の「ゲームを 最新に する」。じっこう中・できた・できなかった を 出す。できたら ひらきなおしを たのむ（GAS の 画面は 中から よみこみなおせない ため）
 async function update(b) {

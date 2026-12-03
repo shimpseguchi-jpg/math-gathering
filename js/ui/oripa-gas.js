@@ -82,6 +82,10 @@ export const setClassNo = (n) => { localStorage.setItem(NO_KEY, String(n)); };
 export const classList = () => call('mtgOripaClass', undefined, 30000);
 // 先生：ゲームを 最新に する（第32弾）。サーバーの mtgAdminUpdate（先生か どうかは サーバーでも しらべる）→ { from, at, sha, built }。GitHub から 7MB を とるので まちじかんは ながめ
 export const gameUpdate = () => call('mtgAdminUpdate', undefined, 300000);
+// 第40弾：ごほうびの コード。発行・一覧は 先生だけ（サーバーでも しらべる）。うけとりは ログイン して いる 子ども（サーバーで 照合・1人 1回）
+export const rewardIssue = (k, n) => call('mtgRewardIssue', { k, n }, 30000);
+export const rewardList = () => call('mtgRewardList', undefined, 30000);
+export const rewardClaim = (c, wait) => call('mtgRewardClaim', { c, wait: !!wait }, 30000);
 // いまの セーブで おわらせる（テスト・「はじめから やりなおす」の あとなど）
 export const oripaFlush = flush;
 

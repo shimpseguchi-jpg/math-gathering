@@ -2796,3 +2796,16 @@ main.tv .pb-guide { max-width: none; }
 .lq-board.tier .lq-story.pick .lq-tok, .lq-board.tier .lq-story.nums .lq-tok.num { color: #1a1436; }
 .lq-board.tier .lq-story:not(.pick) .lq-tok.found:not(.num) .kw { color: #ff6b3d; } /* みつけた ことば：くらい わくの 上では 明るい 赤（4.39 → 4.5 いじょう） */
 .lq-board.tier .lq-note { color: #ffd23c; }
+/* ==== 第40弾：ごほうびの コード（先生画面の 発行・子どもの「？？？」）==== */
+.tv-rw { margin: 18px 0; padding: 14px 16px; border-radius: 18px; background: #fffdf5; border: 2px solid #f0c869; }
+.tv-rw h3 { margin: 0 0 6px; } .tv-rw h4 { margin: 14px 0 6px; font-size: 16px; }
+.rw-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 10px 0; }
+.rw-free { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; }
+.rw-free input { width: 7em; font: inherit; font-size: 18px; padding: 6px 10px; border-radius: 10px; border: 2px solid #c9bfae; }
+.rw-code { margin: 10px 0; padding: 12px 16px; border-radius: 16px; background: #fff; border: 3px solid #ff8a5c; text-align: center; }
+.rw-code p { margin: 2px 0; font-weight: 700; color: #5b4bd6; }
+.rw-code b { display: block; font-size: clamp(40px, 9vw, 64px); letter-spacing: 0.12em; color: var(--ink); font-variant-numeric: tabular-nums; }
+.rw-msg { margin: 6px 0; color: #d6336c; font-weight: 700; }
+.rw-table .rw-old td { color: #8c7bb5; }
+.pop-rw .rw-now { font-size: 20px; } .pop-rw .rw-now b { font-size: 28px; color: #e8360c; }
+.tv-rw .btn { width: auto; }
