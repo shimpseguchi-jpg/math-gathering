@@ -32,6 +32,8 @@ function oripaPage_() {
 var CARDS = /*CARDS*/{};
 var SERVER_VER = /*SERVER*/'';   // サーバーの しくみの 版（tools/gas_Code.gs の ハッシュ）。oripa.html と あって いないと 最新に できない
 var ORIPA_BUILT = /*ORIPA_BUILT*/0; // oripa.html を つくった 時刻（build_gas.mjs）
+var LEARN_CARDS = /*LEARN*/[]; // 第43弾：がくしゅうモードで あつめられる カード（おためしパックの プール ＋ とくべつ枠の レジェンド。がくしゅうモードの バインダーと おなじ はんい。build_gas.mjs）
+var TCG_CARDS = /*TCG*/[]; // 第43弾：オリパで あつめられる カード（ぜんぶの パック ＋ おためしの プール。本編 だけの カードは 入れない。build_gas.mjs）
 var NAME_A = 20, NAME_B = 20; // なまえの 定型語の 数（js/ui/online.js の NAME_A・NAME_B）
 var DECK_SIZE = 20, CAPACITY = 30, CAP_MAX = 40; // デッキの きまり（リアルタイムたいせん）
 var POINTS = { w: 2, d: 1, l: -1 };  // リアルタイムたいせんの けっかの しゅるい（かち・ひきわけ・まけ）
@@ -471,9 +473,13 @@ function oripaProgress_(data) {
   var tt = m.tot && typeof m.tot === 'object' ? m.tot : { c: m.pts, g: m.gp }, days = {}, d0 = new Date(Date.now() - 45 * 864e5);
   var from = d0.getFullYear() + '-' + ('0' + (d0.getMonth() + 1)).slice(-2) + '-' + ('0' + d0.getDate()).slice(-2);
   if (m.days && typeof m.days === 'object') Object.keys(m.days).forEach(function (key) { var v = m.days[key]; if (/^\d{4}-\d\d-\d\d$/.test(key) && key >= from && Array.isArray(v)) days[key] = [pos(v[0]), pos(v[1])]; });
-  return { no: no >= 1 && no <= 99 ? no : '未登録', units: units, kaki: { ok: Math.max(0, Math.floor(num_(k.ok))), clear: k.clear ? 1 : 0 }, pts: Math.floor(num_(m.pts)), gp: Math.floor(num_(m.gp)), tot: { c: pos(tt.c), g: pos(tt.g) }, days: days };
+  // カードの 収集率（第43弾）：もって いる しゅるいの かず と 分母だけ（どの カードか は かえさない）。learn：がくしゅうモードの はんい・tcg：オリパで あつめられる カード
+  var cs = m.cards && typeof m.cards === 'object' ? m.cards : {};
+  var have = function (ids) { var n = 0; ids.forEach(function (id) { if (num_(cs[id]) > 0) n++; }); return n; };
+  var col = { learn: [have(LEARN_CARDS), LEARN_CARDS.length], tcg: [have(TCG_CARDS), TCG_CARDS.length] };
+  return { no: no >= 1 && no <= 99 ? no : '未登録', units: units, kaki: { ok: Math.max(0, Math.floor(num_(k.ok))), clear: k.clear ? 1 : 0 }, pts: Math.floor(num_(m.pts)), gp: Math.floor(num_(m.gp)), tot: { c: pos(tt.c), g: pos(tt.g) }, days: days, col: col };
 }
-// → { rows: [{ no（数 か「未登録」）, at（さいごに あずけた 時刻 ミリ秒）, units, kaki, pts, gp }]（出席番号の じゅん・未登録は さいご）, at }
+// → { rows: [{ no（数 か「未登録」）, at（さいごに あずけた 時刻 ミリ秒）, units, kaki, pts, gp, tot, days, col（第43弾：{ learn: [もって いる しゅるい, 分母], tcg: [同] }） }]（出席番号の じゅん・未登録は さいご）, at }
 function mtgOripaClass() {
   needAdmin_();
   var rows = [];

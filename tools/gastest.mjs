@@ -345,7 +345,7 @@ const OG = (u, o = {}) => makeGas0(u, o); // gas/Code.gs
   const t = rs[1];
   ok(t.units.add.dan === 4 && t.units.add.ok === 31 && t.units.add.clear === 1 && t.units.sub.dan === 1 && t.units.sub.ok === 3 && t.units.sub.clear === 0 && t.units.word.clear === 1 && t.units.mix.ok === 0 && t.units.mul.dan === 1 && t.kaki.ok === 11 && t.kaki.clear === 1 && t.pts === 410 && t.gp === 9 && t.at > 0,
     `先生画面：セーブから 単元ごとの だん・せいかい数・初クリア、かきかえの 合格数、コイン・GP を ぬきだす ${JSON.stringify(t)}`);
-  ok(Object.keys(t).sort().join() === 'at,days,gp,kaki,no,pts,tot,units' && !JSON.stringify(cl).includes('W10') && !JSON.stringify(cl).includes('decks'), '先生画面：カード・デッキは かえさない（がくしゅうの すすみ だけ）');
+  ok(Object.keys(t).sort().join() === 'at,col,days,gp,kaki,no,pts,tot,units' && !JSON.stringify(cl).includes('W10') && !JSON.stringify(cl).includes('decks'), '先生画面：カード・デッキは かえさない（がくしゅうの すすみ だけ）');
   ok(t.tot.c === 1234 && t.tot.g === 21 && Object.keys(t.days).sort().join() === [dk(3), dk(1), dk(0)].sort().join() && t.days[dk(0)].join() === '40,2' && t.days[dk(1)].join() === '7,0'
     && rs[0].tot.c === 120 && rs[0].tot.g === 0 && !Object.keys(rs[0].days).length && rs[2].tot.c === 200,
     `第30弾 先生画面：あつめた きろく（ぜんぶ の コイン・GP と さいきん 45日の 日べつ）を わたす。へんな 日・ふるい 日は わたさない。tot が ない セーブは いまの コイン・GP を ぜんぶ と する ${JSON.stringify({ tot: t.tot, days: t.days, h: rs[0].tot })}`);
@@ -353,7 +353,22 @@ const OG = (u, o = {}) => makeGas0(u, o); // gas/Code.gs
   m.setUser('ume@school.ed.jp'); O.mtgOripaSave('{"motg-sansu-oripa-v1":"こわれた"}');
   m.setUser(OWNER); ok(O.mtgOripaClass().rows.length === 3, '先生画面：こわれた セーブは とばす（ほかの 子は 出る）');
   m.book.sheets['かんりしゃ'].sh.cells[1] = ['Tanaka@school.ed.jp ', '2組']; m.setUser('tanaka@school.ed.jp'); // オリパ専用には 開発モードが ない：先生は シートに じかに 書く
-  ok(O.mtgOripaClass().rows.length === 3, '先生画面：かんりしゃ シートに 書いた 先生も よべる'); }
+  ok(O.mtgOripaClass().rows.length === 3, '先生画面：かんりしゃ シートに 書いた 先生も よべる');
+  // 第43弾：カードの 収集率（けいさんモード＝がくしゅうモードの はんい 264しゅるい・TCGモード＝オリパで あつめられる カード 1365しゅるい）。しゅるいの かず だけ（どの カードか は かえさない）
+  { const { trialPack, TRIAL_LEGENDS, packsFor } = await import(join(ROOT, 'js/data/packbattle.js'));
+    const LRN = new Set([...trialPack().ids, ...TRIAL_LEGENDS]), TCG = new Set([...packsFor().flatMap((p) => p.ids), ...LRN].filter((id) => BY_ID[id])), ALL = TCG.size;
+    // W10・G01（プール）・FG02（とくべつ枠の レジェンド。プールの そと）・SR01（TCG だけ）・CM01（本編 だけ：どちらにも かぞえない）・R26 は 0まい・U150 は ない カード・XX は へんな 数
+    const cards = { W10: 3, G01: 1, FG02: 1, CM01: 2, SR01: 1, R26: 0, U150: 4, W02: 'x', W03: -1 };
+    m.setUser('kiku@school.ed.jp'); O.mtgOripaSave(JSON.stringify({ 'motg-sansu-oripa-v1': JSON.stringify({ pts: 1, gp: 0, cards, learn: {} }), 'motg-sansu-oripa:no': '30' }));
+    m.setUser('nashi@school.ed.jp'); O.mtgOripaSave(JSON.stringify({ 'motg-sansu-oripa-v1': JSON.stringify({ pts: 1, cards: 'こわれ' }), 'motg-sansu-oripa:no': '31' }));
+    m.setUser('tanaka@school.ed.jp'); const rr = O.mtgOripaClass().rows, k = rr.find((r) => r.no === 30), n = rr.find((r) => r.no === 31), tz = rr.find((r) => r.no === 12);
+    const want = (ids) => ids.filter((id) => (typeof cards[id] === 'number' && cards[id] > 0)).length;
+    const wl = want(Object.keys(cards).filter((id) => LRN.has(id))), wt = want(Object.keys(cards).filter((id) => TCG.has(id)));
+    ok(LRN.size === 264 && k.col.learn.join() === `${wl},264` && wl === 3 && k.col.tcg.join() === `${wt},${ALL}` && wt === 4 && ALL === 1365 && Object.keys(BY_ID).length > ALL && n.col.learn.join() === '0,264' && n.col.tcg.join() === `0,${ALL}`
+      && tz.col.learn.join() === '2,264' && tz.col.tcg.join() === `2,${ALL}` && Object.keys(k.col).sort().join() === 'learn,tcg' && !JSON.stringify(k).includes('FG02') && !JSON.stringify(k).includes('CM01'),
+      `第43弾 先生画面：カードの 収集率（もって いる しゅるい / 分母）。けいさんモードは がくしゅうモードの はんい（264）、TCGモードは オリパで あつめられる カード（ぜんぶの パック ＋ おためしの プール ＝ ${ALL}。本編 だけの カードは 入れない）。0まい・ない カード・へんな 数は かぞえない。カードの id は かえさない ${JSON.stringify({ k: k.col, n: n.col, t: tz.col })}`);
+  }
+}
 
 
 // ---- 第40弾：ごほうびの コード（先生が 発行・子どもが うけとる。1人 1回・発行から 3じかん）----
