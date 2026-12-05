@@ -1903,6 +1903,91 @@ check('はじめから やりなおす：コイン 200・せいちょうポイ�
   await pg.close();
 }
 
+// ---- 第44弾：けいさんクロス（まぜまぜ Z4〜Z10。docs/SANSU_ORIPA.md 44章）----
+// テスト用に __oripaTest.cross(1) で かならず クロスを 出す（ふだんは 2わり）。Z7 で d が 〜30 まで ひろがる
+{
+  const { tapOverlaps, navCheck } = await import(pathToFileURL(join(ROOT, 'tools/tapcheck.mjs')).href);
+  const pg = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true });
+  await pg.addInitScript(() => { window.__pbNoWait = true; window.__pbNoBp = true; });
+  pg.on('pageerror', (e) => errors.push(e.message));
+  pg.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  await pg.goto(url); await pg.evaluate(() => localStorage.clear()); await pg.reload(); await pg.locator('.oripa-doors').waitFor();
+  await pg.evaluate((k) => { const v = JSON.parse(localStorage.getItem(k)); v.lgate = { ...(v.lgate || {}), mix: 1 }; v.learn.units.mix = { ...(v.learn.units.mix || {}), dan: 7, ok: 30, clear: 1, tri: 1 }; localStorage.setItem(k, JSON.stringify(v)); }, KEY);
+  await pg.reload(); await pg.locator('.oripa-doors').waitFor();
+  await pg.evaluate(() => window.__oripaTest.cross(1));
+  const peek = () => pg.evaluate(() => window.__oripaTest.peek());
+  const st = () => pg.evaluate((k) => JSON.parse(localStorage.getItem(k)), KEY);
+  const ready = async () => { for (let i = 0; i < 200; i++) { if (await pg.locator('#lq-ask').count()) await pg.click('#lq-ask [data-v="0"]'); if (await pg.locator('#lq-up').count()) await pg.click('#lq-up', { force: true }); const q = await peek(); if (q && !q.busy && !q.spin && !(await pg.locator('#lq-ask, #lq-up').count())) return q; await pg.waitForTimeout(60); } return peek(); };
+  const cells = () => pg.evaluate(() => Object.fromEntries([...document.querySelectorAll('[data-xcell]')].map((b) => [b.dataset.xcell, { t: b.textContent.trim(), c: b.className }])));
+  const put = async (k, v) => { await pg.click(`[data-xcell=${k}]`); await pg.click('[data-del]'); for (const ch of String(v)) await pg.click(`[data-key="${ch}"]`); };
+  const tapsOk = async () => { const r = await tapOverlaps(pg); const n = await navCheck(pg); return { pairs: r.pairs.map((x) => `${x.a}×${x.b}`), near: r.near.map((x) => `${x.a}×${x.b}`), nav: n.ok ? '' : n.why }; };
+  await pg.click('.oripa-doors [data-go=learn]'); await pg.click('[data-unit=mix]');
+  let q = await ready(); const x = q.cross || {};
+  // ひょうじ：空きマス 4・黒マス 1・あたえる かず 4（A・C・D・E）・「こたえあわせ」ボタン（＝ ボタンの かわり）
+  const g = await pg.evaluate(() => { const gr = document.querySelector('#lx-grid'); const n = [...document.querySelectorAll('#lx-grid .lx-n')].map((e) => +e.textContent); return gr && { x: gr.querySelectorAll('.lx-x').length, blk: gr.querySelectorAll('.lx-blk').length, n, eq: gr.querySelectorAll('.lx-eq').length, op: gr.querySelectorAll('.lx-op').length, chk: document.querySelectorAll('[data-xchk]').length, ent: document.querySelectorAll('[data-ent]').length, keys: document.querySelectorAll('.lq-side [data-key]').length, bot: Math.round(document.querySelector('[data-xchk]').getBoundingClientRect().bottom) <= innerHeight }; });
+  const eqOk = (x.eqs || []).every(([l, o, r, e]) => (o === '+' ? l + r : l - r) === e);
+  check('第44弾 クロス：まぜまぜ Z7 で けいさんクロスが 出る（4つの 式が なりたつ・d は 〜30・1もんと して かぞえる）', !!q.cross && q.dan === 7 && x.wide && eqOk && x.d <= 30 && [x.a, x.b, x.c].every((v) => v >= 1 && v <= 20), JSON.stringify(x));
+  check('第44弾 クロス：空きマス 4・中央の 黒マス 1・あたえる かず 4（A C D E）・式の きごう 4・＝ 4。テンキーの「＝」は「こたえあわせ」に（スマホ たてで 画面の 中）',
+    g && g.x === 4 && g.blk === 1 && g.n.slice().sort((a, b) => a - b).join() === [x.A, x.C, x.D, x.E].sort((a, b) => a - b).join() && g.op === 4 && g.eq === 4 && g.chk === 1 && g.ent === 0 && g.keys === 10 && g.bot, JSON.stringify(g));
+  await pg.screenshot({ path: `${out}/oripa_44_cross.png` });
+  // 入力：はじめは a を えらんで いる。2けたまで・けす で けせる・タップで えらびなおし
+  const sel0 = q.cross.sel;
+  for (const ch of '123') await pg.click(`[data-key="${ch}"]`);
+  const i1 = (await peek()).cross.inp.a; await pg.click('[data-del]'); const i2 = (await peek()).cross.inp.a;
+  await pg.click('[data-xcell=c]'); await pg.click('[data-key="7"]'); const q3 = await peek(), c3 = await cells();
+  check('第44弾 クロス：空きマスを タップで えらぶ → テンキーで 入る（2けたまで）・「けす」で けせる',
+    sel0 === 'a' && i1 === '12' && i2 === '' && q3.cross.sel === 'c' && q3.cross.inp.c === '7' && /sel/.test(c3.c.c) && c3.c.t === '7' && !/sel/.test(c3.a.c), JSON.stringify({ sel0, i1, i2, sel: q3.cross.sel, c: c3.c }));
+  // あいて いる ますが あると はんてい しない
+  const s0 = await st();
+  await put('a', x.a); await put('c', x.c); await pg.click('[data-xchk]'); await pg.waitForTimeout(150);
+  const q4 = await peek();
+  check('第44弾 クロス：あいて いる ますが あると はんてい しない（その ますを えらぶ・まちがい あつかい に しない）', q4.miss === 0 && !Object.keys(q4.cross.fix).length && ['b', 'd'].includes(q4.cross.sel), JSON.stringify({ miss: q4.miss, sel: q4.cross.sel }));
+  // 1つ まちがえて こたえあわせ：あって いる ますは こてい・まちがいは あかく・なおせる
+  const wb = x.b === 20 ? 19 : x.b + 1;
+  await put('b', wb); await put('d', x.d); await pg.click('[data-xchk]'); await pg.waitForTimeout(250);
+  const q5 = await peek(), c5 = await cells(), s5 = await st();
+  check('第44弾 クロス：1マス まちがえて「こたえあわせ」→ あって いる 3マスは こてい（みどり）・まちがいの マスは あかく 分かる・まちがいの マスを えらぶ。コインは まだ ふえない',
+    q5.miss === 1 && !q5.done && q5.cross.fix.a && q5.cross.fix.c && q5.cross.fix.d && !q5.cross.fix.b && q5.cross.ng.b && q5.cross.sel === 'b' && /ok/.test(c5.a.c) && /ok/.test(c5.d.c) && /ng/.test(c5.b.c) && s5.pts === s0.pts && s5.learn.units.mix.ok === s0.learn.units.mix.ok,
+    JSON.stringify({ fix: q5.cross.fix, ng: q5.cross.ng, b: c5.b }));
+  await pg.click('[data-xcell=a]'); await pg.click('[data-key="9"]'); const q6 = await peek();
+  check('第44弾 クロス：こてい した マスは えらべない・かわらない（えらんで いる まちがいの マス b に 入る）', q6.cross.sel === 'b' && q6.cross.inp.a === String(x.a) && q6.cross.inp.b === (String(wb).length < 2 ? `${wb}9` : String(wb)) && !q6.cross.ng.b, JSON.stringify(q6.cross.inp));
+  // メモ（第29弾と おなじ）：ひらける・かける・まちがえても のこる
+  const memo = () => pg.evaluate(() => window.__oripaTest.memo());
+  const m0 = { btn: await pg.locator('.lq-side [data-memo]').count() };
+  await pg.click('[data-memo]'); await pg.waitForTimeout(150);
+  const mb = (await memo()).box; await pg.mouse.move(mb.x + 30, mb.y + 30); await pg.mouse.down(); for (let i = 1; i <= 12; i++) await pg.mouse.move(mb.x + 30 + i * 12, mb.y + 30 + (i % 3) * 8); await pg.mouse.up(); await pg.waitForTimeout(50);
+  const m1 = await memo(); const tpm = await tapsOk();
+  await pg.click('[data-xcell=b]'); await pg.click('[data-key="1"]'); const m2 = await memo();
+  check('第44弾 クロス：メモ ボタンで メモ欄が ひらく・かける。マスに 入力しても メモは のこる', m0.btn === 1 && m1.open && m1.shown && m1.n === 1 && m1.ink > 50 && m2.shown && m2.n === 1, JSON.stringify({ m0, m1: [m1.open, m1.n, m1.ink], m2: [m2.shown, m2.n] }));
+  check('第44弾 クロス：メモを ひらいても タップの かさなり なし・「もどる」は 左上に 1つ', !tpm.pairs.length && !tpm.near.length && !tpm.nav, JSON.stringify(tpm));
+  await pg.click('[data-memox]'); await pg.waitForTimeout(80);
+  const tp = await tapsOk();
+  check('第44弾 クロス：スマホ たて：マス・テンキー・こたえあわせ の タップの かさなり なし', !tp.pairs.length && !tp.near.length && !tp.nav, JSON.stringify(tp));
+  // なおして ぜんぶ せいかい → クリア（まぜまぜの 1もん：ok ＋1・コインは だんの コイン × ばいりつ）
+  await put('b', x.b); await pg.click('[data-xchk]'); await pg.waitForTimeout(250);
+  const q7 = await peek(), c7 = await cells(), s7 = await st(), gr7 = await pg.evaluate(() => document.querySelector('#lx-grid')?.className || '');
+  const want = danCoin(7) * multOf(q7, 0);
+  check('第44弾 クロス：まちがいを なおして 4マス ぜんぶ あうと クリア（ぜんぶ みどり）・まぜまぜ ok ＋1・コインは だんの コイン×ばいりつ（いちど まちがえたので れんぞくは 0）',
+    q7.done && Object.keys(q7.cross.fix).length === 4 && Object.values(c7).every((c) => /ok/.test(c.c)) && /done/.test(gr7) && s7.learn.units.mix.ok === s0.learn.units.mix.ok + 1 && s7.pts - s0.pts === want && s7.learn.combo === 0,
+    `コイン +${s7.pts - s0.pts}（めやす ${want}）・ok ${s0.learn.units.mix.ok}→${s7.learn.units.mix.ok}`);
+  // 1かいで ぜんぶ せいかい → れんぞく ＋1・つぎの もんだいへ
+  q = await ready(); const y = q.cross;
+  for (const k of ['a', 'b', 'c', 'd']) await put(k, y[k]);
+  await pg.click('[data-memo]'); await pg.waitForTimeout(100); { const b = (await memo()).box; await pg.mouse.move(b.x + 30, b.y + 30); await pg.mouse.down(); await pg.mouse.move(b.x + 150, b.y + 60); await pg.mouse.up(); } await pg.click('[data-memox]'); await pg.waitForTimeout(80);
+  const s8 = await st(); await pg.click('[data-xchk]'); await pg.waitForTimeout(250);
+  const q9 = await peek(), s9 = await st();
+  check('第44弾 クロス：1かいで 4マス ぜんぶ せいかい → クリア・れんぞく ＋1・コイン ＋ だんの コイン×ばいりつ', !!y && q9.done && q9.miss === 0 && s9.learn.combo === 1 && s9.pts - s8.pts === danCoin(7) * multOf(q9, 1) && s9.learn.units.mix.ok === s8.learn.units.mix.ok + 1, `コイン +${s9.pts - s8.pts}`);
+  q = await ready(); const m10 = await memo();
+  check('第44弾 クロス：つぎの もんだいでは マスも メモも まっさら', !!q.cross && Object.values(q.cross.inp).every((v) => v === '') && !Object.keys(q.cross.fix).length && q.cross.sel === 'a' && q.qSeen === q9.qSeen + 1 && m10.n === 0 && m10.ink === 0, JSON.stringify({ inp: q.cross?.inp, qs: [q9.qSeen, q.qSeen], memo: [m10.n, m10.ink] }));
+  // iPad よこ：はみださない・タップの かさなり なし
+  await pg.setViewportSize({ width: 1180, height: 820 }); await pg.waitForTimeout(200);
+  const tpi = await tapsOk(), ov = await pg.evaluate(() => { const b = document.querySelector('.lq-board').getBoundingClientRect(), gr = document.querySelector('#lx-grid').getBoundingClientRect(); return gr.left >= b.left && gr.right <= b.right && gr.bottom <= b.bottom && document.scrollingElement.scrollHeight <= innerHeight + 1; });
+  await pg.screenshot({ path: `${out}/oripa_44_cross_ipad.png` });
+  check('第44弾 クロス：iPad よこ：盤面が わくの 中・スクロール なし・タップの かさなり なし', ov && !tpi.pairs.length && !tpi.near.length && !tpi.nav, JSON.stringify({ ov, tpi }));
+  await pg.evaluate(() => window.__oripaTest.cross(null));
+  await pg.close();
+}
+
 // ---- 第45弾：とけない もんだい（tokenai）と ② の「わからない」ボタン（B10。docs/SANSU_ORIPA.md 45章）----
 {
   const { tapOverlaps, navCheck } = await import(pathToFileURL(join(ROOT, 'tools/tapcheck.mjs')).href);

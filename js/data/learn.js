@@ -307,6 +307,40 @@ export function danGen(unit, dan, force = '') {
   const { fb, ...gg } = g; // eslint-disable-line no-unused-vars
   return { ...gg, r: e.r, mids: e.mids, blank, ans: blank < 0 ? e.r : g.terms[blank], dan, unit };
 }
+// ==== 第44弾：けいさんクロス（けいさんの クロスワード。まぜまぜ Z4〜Z10 に まぜる。docs/SANSU_ORIPA.md 44章）====
+// 十字の かたち：空きマス 4つ（a・b・c・d）・まんなかに 黒マス 1つ。A・C・D・E は あたえる かず。4つの 式が いっしょに なりたつ：
+//   よこ1：A op1 a ＝ b ／ たて1：C op2 b ＝ c ／ たて2：a op3 D ＝ E ／ よこ2：D op4 c ＝ d
+// A型＝たしざん だけ／B型＝ひきざん まじり（くりさがりが ある ものも まぜる）。共有の マス（a・b・c）と d を さきに きめて、あたえる かずを ぎゃくに もとめる
+// どの かずも 1〜20（Z7 から d だけ 30まで）。とちゅうの かずは 0より 下に ならない
+export const CROSS_RATE = 0.2, CROSS_FROM = 4; // まぜまぜの Z4〜Z10 で 2わり
+export const CROSS_B = { 4: 0.5, 5: 0.5, 6: 0.5, 7: 0.7, 8: 0.7, 9: 0.7, 10: 0.7 }; // B型（ひきざん まじり）の わりあい
+export const CROSS_BORROW = 0.6; // B型で くりさがりの ある ステップを かならず ふくめる わりあい
+const xop = (x, o, y) => (o === '+' ? x + y : x - y);
+const xBorrow = (x, y) => x >= 10 && x % 10 < y % 10; // ひく ステップの くりさがり（10だい − 1けた など）
+// 4つの 式（[左, きごう, 右, こたえ]）。node の テストでも つかう
+export const crossEqs = (x) => [[x.A, x.ops[0], x.a, x.b], [x.C, x.ops[1], x.b, x.c], [x.a, x.ops[2], x.D, x.E], [x.D, x.ops[3], x.c, x.d]];
+export function crossGen(type = 'A', wide = false) {
+  const dMax = wide ? 30 : 20, ok = (v) => v >= 1 && v <= 20, needB = type === 'B' && Math.random() < CROSS_BORROW;
+  for (;;) {
+    const ops = type === 'A' ? ['+', '+', '+', '+'] : [0, 1, 2, 3].map(() => pick(['+', '-']));
+    if (type === 'B' && !ops.includes('-')) continue;
+    const a = rnd(1, 19), b = rnd(1, 20), c = rnd(1, 20), d = rnd(1, dMax); // こたえ（空きマス）を さきに
+    const A = ops[0] === '+' ? b - a : b + a, C = ops[1] === '+' ? c - b : c + b, D = ops[3] === '+' ? d - c : d + c, E = xop(a, ops[2], D); // あたえる かずを ぎゃくに
+    if (![A, C, D, E].every(ok)) continue;
+    const x = { type, wide, ops, a, b, c, d, A, C, D, E };
+    if (needB && !crossEqs(x).some(([l, o, rr]) => o === '-' && xBorrow(l, rr))) continue;
+    return x;
+  }
+}
+function crossQ(st, d) {
+  const x = crossGen(Math.random() < (CROSS_B[d] ?? 0.5) ? 'B' : 'A', d >= 7);
+  const Q = { mode: st.mode, unit: st.mode, dan: d, cross: x, terms: [], ops: [], mids: [], blank: -1, r: null, ans: null, a: null, b: null, c: null, op: null,
+    inp: { a: '', b: '', c: '', d: '' }, fix: {}, ng: {}, sel: 'a', input: '', miss: 0, done: false, word: false, tri: false, pt: 0, tier: 0, jump: 0, zoro: false };
+  Q.lucky = Math.random() < LUCKY_RATE;
+  st.qSeen++; Q.open3 = true; st.prev = Q;
+  return Q;
+}
+
 // だんの ある たんげんの つぎの もんだい。st.dan：いまの だん
 function danQ(st) {
   const m = st.mode, prev = st.prev || {}, cur = Math.max(1, Math.min(DAN_MAX[m], st.dan || 1));
@@ -316,6 +350,7 @@ function danQ(st) {
   const top = Math.min(DAN_MAX[m], st.cap || DAN_MAX[m]);
   if (st.hell && Math.random() < SF_RATE) { jump = pick(SF_JUMP); d = Math.min(top, cur + jump); if (top < DAN_MAX[m] && d - cur < jump) { jump = Math.max(0, d - cur); if (!jump) d = cur; } }
   if (m === 'word') return wordQ(st, d, jump);
+  if (m === 'mix' && !jump && d >= CROSS_FROM && Math.random() < (st.xr ?? CROSS_RATE)) return crossQ(st, d); // 第44弾：けいさんクロス（st.xr：テスト用）
   let g;
   do g = danGen(m, d); while (g.terms.join() === (prev.terms || []).join() && g.blank === prev.blank);
   const Q = { mode: m, ...g, a: g.terms[0], b: g.terms[1], c: g.terms[2], op: g.ops[0], o1: g.ops[0], o2: g.ops[1], mid: g.mids[0], input: '', miss: 0, done: false, word: false, tri: false, pt: 0, tier: jump ? 1 : 0, jump };

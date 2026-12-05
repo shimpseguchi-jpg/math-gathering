@@ -2956,6 +2956,24 @@ main.cw-battle .eb-empty { color: #b8b49c; }
 /* バトル：カードの 中の P/T を かくし、右下の いまの P/T（ダメージ つき）1つに */
 main.cw-battle .eb-card .card-pt { display: none; }
 
+/* ==== 第44弾：けいさんクロス（まぜまぜ Z4〜Z10。js/ui/learn.js の crossHTML）==== */
+.lq-board.lx { padding: 22px 8px 12px; }
+/* 演算子・＝・黒マスの列と行（奇数番目）は 0.72 倍に詰めて、縦長スマホでもテンキーまで1画面に収める */
+.lx-grid { --s: clamp(34px, min(13vw, 4.8vh), 62px); display: grid; --t: calc(var(--s) * 0.72); grid-template-columns: var(--s) var(--t) var(--s) var(--t) var(--s) var(--t) var(--s); grid-template-rows: var(--s) var(--t) var(--s) var(--t) var(--s) var(--t) var(--s); gap: 4px; justify-content: center; font-family: 'Hiragino Maru Gothic ProN', 'Zen Maru Gothic', system-ui, sans-serif; animation: lq-in 0.3s ease-out; }
+.lx-c { display: grid; place-items: center; border-radius: 10px; font-weight: 900; font-size: calc(var(--s) * 0.5); line-height: 1; color: #1a1436; }
+.lx-n { background: #fff; border: 2px solid #c9bfe8; }
+.lx-op .lq-op, .lx-eq { font-size: calc(var(--s) * 0.56); }
+.lx-blk { background: #1a1436; border-radius: 8px; }
+.lx-x { padding: 0; font: inherit; font-weight: 900; font-size: calc(var(--s) * 0.5); background: #fff; border: 3px dashed #8c7bb5; color: #1a1436; cursor: pointer; touch-action: manipulation; }
+.lx-x.sel { border: 3px solid #ff8a00; background: #fff4d6; box-shadow: 0 0 0 3px rgba(255, 138, 0, 0.35); }
+.lx-x.ok { border: 3px solid #12b35f; background: #d9ffe9; color: #0c7a40; cursor: default; }
+.lx-x.ng { border: 3px solid #e5484d; background: #ffe3e3; color: #b3141a; animation: lq-soft 0.5s; }
+.lx-x.ng.sel { box-shadow: 0 0 0 3px rgba(229, 72, 77, 0.35); }
+.lx-grid.done .lx-x { animation: lx-ok 0.5s ease-out; }
+@keyframes lx-ok { 50% { transform: scale(1.12); } }
+@media (orientation: landscape) and (min-width: 900px) { .lx-grid { --s: clamp(40px, min(5.6vw, 7.4vh), 66px); } } /* iPad よこ：盤面に よゆうが あるので 大きく */
+@media (prefers-reduced-motion: reduce) { .lx-grid, .lx-x.ng, .lx-grid.done .lx-x { animation: none; } }
+
 /* ==== 第45弾：ぶんしょうもんだい ② の「わからない」ボタン（とけない もんだい tokenai で せいかい）==== */
 .lq-bact .btn { white-space: nowrap; padding-left: 6px; padding-right: 6px; font-size: clamp(14px, 3.9vw, 18px); } /* 3つ ならぶ ので 1ぎょうに */
 .lq-bact .lq-unk { font-weight: 900; font-size: clamp(15px, 4vw, 19px); background: #f3efff; color: #4a2fa0; border: 2px dashed #8c7bb5; touch-action: manipulation; }

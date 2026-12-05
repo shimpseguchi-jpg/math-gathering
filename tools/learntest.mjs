@@ -1,6 +1,6 @@
 // がくしゅう（合体版「さんすうオリパ」）の もんだいづくりの テスト：node tools/learntest.mjs
 // たくさん つくって、きまり（docs/SANSU_ORIPA.md 2章 ＝ けいさんオリパと おなじ）を まもって いるか しらべる
-import { newQ, mult, SF_COMBO,  SF_RATE, SF_MULT, UNITS, LEARN_GP, CLEAR_OK, LEARN_COIN, DAN, DAN_MAX, DAN_UP, DAN_DOWN, BLANK_RATE, danGen, evalTerms, carries, borrows, wordGen, WORD_DAN, exprOk, danCoin, qCoin, DAN_GATE, danCap, crossCount, TRI3_CROSS } from '../js/data/learn.js';
+import { newQ, mult, SF_COMBO,  SF_RATE, SF_MULT, UNITS, LEARN_GP, CLEAR_OK, LEARN_COIN, DAN, DAN_MAX, DAN_UP, DAN_DOWN, BLANK_RATE, danGen, evalTerms, carries, borrows, wordGen, WORD_DAN, exprOk, danCoin, qCoin, DAN_GATE, danCap, crossGen, crossEqs, CROSS_RATE, CROSS_FROM, CROSS_B, crossCount, TRI3_CROSS } from '../js/data/learn.js';
 import { PB, PB_TREE, PB_TREE_LEARN, learnUnitOpen, migrateLearnTree, packsFor, ORIPA_NAME, TRIAL_LEGENDS, TRIAL, trialPick, trialPack, TRIAL_FROM, packOpen } from '../js/data/packbattle.js';
 import { BY_ID } from '../js/data/cards.js';
 import { BP, bpState, bpUse, bpDots } from '../js/ui/bp.js';
@@ -355,6 +355,37 @@ for (const u of ['add', 'sub', 'mix', 'mul']) {
   check('BP：へんな セーブ（n が 数で ない・上限より 多い）は まんたん／上限に', st({ n: 'x', at: 0 }, 3, T).n === 3 && st({ n: 99, at: T }, 3, T).n === 3 && bpDots(1, 3) === '●○○');
 }
 
+// ---- けいさんクロス（第44弾。docs/SANSU_ORIPA.md 44章）：ランダム 1000件で 全式成立・負数なし・はんい内 ----
+{
+  const xs = Array.from({ length: 1000 }, (_, i) => crossGen(i % 2 ? 'B' : 'A', i % 4 >= 2));
+  const calc = (l, o, r) => (o === '+' ? l + r : l - r);
+  const eqOk = (x) => crossEqs(x).every(([l, o, r, e]) => calc(l, o, r) === e);
+  const nonNeg = (x) => ['a', 'b', 'c', 'd', 'A', 'C', 'D', 'E'].every((k) => Number.isInteger(x[k]) && x[k] >= 0);
+  const inRange = (x) => ['a', 'b', 'c'].every((k) => x[k] >= 0 && x[k] <= 20) && x.d >= 0 && x.d <= (x.wide ? 30 : 20) && ['A', 'C', 'D', 'E'].every((k) => x[k] >= 0 && x[k] <= 20);
+  const ex = (f) => { const x = xs.find((v) => !f(v)); return x ? JSON.stringify(x) : ''; };
+  check('クロス：1000件 すべて 4つの 式が なりたつ（A op a＝b・C op b＝c・a op D＝E・D op c＝d）', xs.every(eqOk), ex(eqOk));
+  check('クロス：1000件 すべて 負の かずが ない（空きマス・あたえる かず とも）', xs.every(nonNeg), ex(nonNeg));
+  check('クロス：1000件 すべて はんい内（こたえ 0〜20。Z7いこうの d だけ 〜30。あたえる かずも 〜20）', xs.every(inRange), ex(inRange));
+  const As = xs.filter((x) => x.type === 'A'), Bs = xs.filter((x) => x.type === 'B');
+  check('クロス：A型は たし算だけ・B型は ひき算を ふくむ', As.every((x) => x.ops.every((o) => o === '+')) && Bs.every((x) => x.ops.includes('-')));
+  const brw = Bs.filter((x) => crossEqs(x).some(([l, o, r]) => o === '-' && borrows(l, r))).length;
+  check('クロス：B型に くり下がりの ある もんだいが まざる（6わり いじょう）', brw >= Bs.length * 0.6, `${brw}/${Bs.length}`);
+  const w = xs.filter((x) => x.wide), dBig = w.filter((x) => x.d > 20).length;
+  check('クロス：Z7いこう（wide）は d が 21〜30 に なる ことも ある・それ いがいは 20まで', dBig > 0 && xs.filter((x) => !x.wide).every((x) => x.d <= 20), `d>20：${dBig}/${w.length}`);
+  // まぜまぜの もんだいミックス：Z1〜Z3 は 0・Z4〜Z10 は 2わり めやす・スーパーフィーバーの とびだしでは でない
+  const mk = (d, o = {}) => ({ mode: 'mix', qSeen: 0, okSeen: 0, combo: 0, hell: false, prev: null, dan: d, ...o });
+  const rate = (d) => { const s = mk(d); let k = 0; for (let i = 0; i < 4000; i++) if (newQ(s).cross) k++; return k / 4000; };
+  const low = [1, 2, 3].map(rate), mid = [4, 5, 6, 7, 8, 9, 10].map(rate);
+  check(`クロス：Z1〜Z3 には でない・Z4〜Z10 は ${CROSS_RATE * 100}% めやす（${CROSS_FROM}だんから）`, low.every((r) => r === 0) && mid.every((r) => Math.abs(r - CROSS_RATE) < 0.035), `${[...low, ...mid].map((r) => Math.round(r * 100)).join('/')}%`);
+  const s7 = mk(7), q7 = Array.from({ length: 3000 }, () => newQ(s7)).filter((q) => q.cross);
+  check('クロス：Z7いこうは wide（d 〜30）・B型の わりあい 7わり めやす', q7.every((q) => q.cross.wide && q.dan === 7) && Math.abs(q7.filter((q) => q.cross.type === 'B').length / q7.length - CROSS_B[7]) < 0.08, `${q7.filter((q) => q.cross.type === 'B').length}/${q7.length}`);
+  const s4 = mk(4), q4 = Array.from({ length: 2000 }, () => newQ(s4)).filter((q) => q.cross);
+  check('クロス：Z4〜Z6 は d も 20まで（wide で ない）', q4.length > 0 && q4.every((q) => !q.cross.wide && q.cross.d <= 20));
+  const sh = mk(4), qh = Array.from({ length: 3000 }, () => { sh.hell = true; sh.combo = 6; return newQ(sh); });
+  check('クロス：スーパーフィーバーの とびだし もんだい（tier）は クロスに ならない', qh.every((q) => !(q.cross && q.jump)) && qh.some((q) => q.jump));
+  const s0 = mk(5, { xr: 1 }), q0 = newQ(s0);
+  check('クロス：1もんと して かぞえる（qSeen が 1 ふえる）・こたえ入れの はじめは a を えらぶ', !!q0.cross && s0.qSeen === 1 && q0.sel === 'a' && Object.values(q0.inp).every((v) => v === ''));
+}
 // ---- 第45弾：ぶんしょうもんだいの テンプレート ふやし・tri3 の くりあがり せいげん・とけない もんだい（tokenai）・B10 の わりあい ----
 {
   const many = (d, k) => Array.from({ length: k }, () => wordGen(d));
