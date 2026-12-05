@@ -376,7 +376,7 @@ const WT = {
     (R) => { const [a, b] = pair('sub', R.sub), r = a - b; return { t: `えんぴつが なんぼんか ありました。 ${C(b, 'ほん')} [あげると] ${C(r, 'ほん')}に なりました。 [はじめは] なんぼん ありましたか。`, u: 'ほん', sol: T([r, b], ['+']) }; },
   ],
   // 3つの かず（まえからの テンプレート。かずは まぜまぜの だんの はんい）
-  // 第45弾：B8 は くりあがり・くりさがりが あわせて 1回 まで（TRI3_CROSS）。2回 いじょうは B10 の ミックスに tri3 が まざる とき だけ
+  // 第45弾：B8 は くりあがり・くりさがりが あわせて 1回 まで（TRI3_CROSS）。2回 いじょうは B10 の ミックス（tri3 5%）で だけ 出る
   tri3: [
     (R, dan) => { let g; do g = danGen('mix', pick([1, 2, 4, 5, 6]), 'plain'); while (!WP3[g.ops.join('')] || g.terms.some((x) => x < 2) || (dan < 10 && crossCount(g.terms, g.ops) > TRI3_CROSS)); const [t, u] = pick(WP3[g.ops.join('')])(...g.terms); return { t, u, sol: T(g.terms, g.ops) }; },
   ],
@@ -431,8 +431,8 @@ export const WORD_DAN = [
   { types: ['gappei', 'zoka', 'kyuzan'], R: SMALL }, { types: ['kyusa'], R: SMALL }, { types: ['gappei', 'zoka', 'kyuzan', 'kyusa'], R: WIDE1 },
   { types: ['bubun'], R: SMALL, wide: WIDE1 }, { types: ['henka'], R: SMALL, wide: WIDE1 }, { types: ['gappei', 'zoka', 'kyuzan', 'kyusa', 'bubun', 'henka'], R: WIDE2 },
   { types: ['shoko'], R: SMALL, wide: WIDE1 }, { types: ['tri3'], R: SMALL }, { types: ['kake', 'okane'], R: SMALL },
-  // B10（第45弾）：yobun 30%・gyaku 30%・tokenai 20%・まえからの かた（bubun・henka・shoko）あわせて 20%
-  { types: ['yobun', 'gyaku', 'tokenai', 'bubun', 'henka', 'shoko'], w: [30, 30, 20, 20 / 3, 20 / 3, 20 / 3], R: SMALL, wide: WIDE1 },
+  // B10（第45弾）：yobun 30%・gyaku 30%・tokenai 20%・まえからの かた（bubun・henka・shoko・tri3）5%ずつ。B10 の tri3 は くりあがり・くりさがり 2回 いじょうも 出る
+  { types: ['yobun', 'gyaku', 'tokenai', 'bubun', 'henka', 'shoko', 'tri3'], w: [30, 30, 20, 5, 5, 5, 5], R: SMALL, wide: WIDE1 },
 ];
 const wpick = (xs, w) => { let r = Math.random() * w.reduce((a, b) => a + b, 0); for (let i = 0; i < xs.length; i++) if ((r -= w[i]) < 0) return xs[i]; return xs[xs.length - 1]; };
 export const WIDE_RATE = 0.3; // 「かずを ひろげる」だんで 大きい かずに なる わりあい

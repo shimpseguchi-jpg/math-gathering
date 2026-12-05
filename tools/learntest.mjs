@@ -129,7 +129,7 @@ for (const u of ['add', 'sub', 'mix', 'mul']) {
   const W = {}; for (let d = 1; d <= 10; d++) W[d] = Array.from({ length: 1500 }, () => wordGen(d));
   const typesOf = (d) => [...new Set(W[d].map((g) => g.type))].sort().join();
   check('word：だんの かず 10・だんごとの かたち（B1 あわせて／ふえる／のこり・B2 ちがい・B4 ぜんぶ−そのうち・B5 ふえた／へった かずは？・B7 はじめは？・B8 3つ・B9 かけざん／おかいもの・B10 いろいろ）',
-    DAN.word.length === 10 && typesOf(1) === 'gappei,kyuzan,zoka' && typesOf(2) === 'kyusa' && typesOf(3) === 'gappei,kyusa,kyuzan,zoka' && typesOf(4) === 'bubun' && typesOf(5) === 'henka' && typesOf(6) === 'bubun,gappei,henka,kyusa,kyuzan,zoka' && typesOf(7) === 'shoko' && typesOf(8) === 'tri3' && typesOf(9) === 'kake,okane' && typesOf(10) === 'bubun,gyaku,henka,shoko,tokenai,yobun',
+    DAN.word.length === 10 && typesOf(1) === 'gappei,kyuzan,zoka' && typesOf(2) === 'kyusa' && typesOf(3) === 'gappei,kyusa,kyuzan,zoka' && typesOf(4) === 'bubun' && typesOf(5) === 'henka' && typesOf(6) === 'bubun,gappei,henka,kyusa,kyuzan,zoka' && typesOf(7) === 'shoko' && typesOf(8) === 'tri3' && typesOf(9) === 'kake,okane' && typesOf(10) === 'bubun,gyaku,henka,shoko,tokenai,tri3,yobun',
     [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(typesOf).join(' / '));
   const allW = Object.values(W).flat().filter((g) => !g.none); // とけない もんだい（第45弾）は べつに しらべる
   check('word：どの もんだいも だいじな ことば（[ ]）が 1つ いじょう・とく 式の かずは ぜんぶ 文の 中に ある・とちゅうも こたえも マイナス なし・おなじ かずは 2かい 出ない', allW.every((g) => g.toks.some((t) => t.k) && g.sol.terms.every((x) => g.nums.includes(x)) && evalTerms(g.sol.terms, g.sol.ops).mids.every((x) => x >= 0) && g.ans >= 0 && new Set(g.nums).size === g.nums.length && !/[\[\]]/.test(g.toks.map((t) => t.t).join(''))));
@@ -367,9 +367,11 @@ for (const u of ['add', 'sub', 'mix', 'mul']) {
   check(`第45弾 B8：くりあがり・くりさがりは あわせて ${TRI3_CROSS}回 まで（2回 いじょうは 出ない）・0回も 1回も 出る`, cc.every((c) => c <= TRI3_CROSS) && cc.includes(0) && cc.includes(1), `0回 ${cc.filter((c) => c === 0).length}・1回 ${cc.filter((c) => c === 1).length}`);
   check('第45弾：くりあがり・くりさがりの かぞえかた（8＋5−7 は 2回・14−6＋1 は 1回・23＋4−5 は 0回）', crossCount([8, 5, 7], ['+', '-']) === 2 && crossCount([14, 6, 1], ['-', '+']) === 1 && crossCount([23, 4, 5], ['+', '-']) === 0);
   const b10 = many(10, 20000), cnt10 = (t) => b10.filter((g) => g.type === t).length / b10.length;
-  const r = { yobun: cnt10('yobun'), gyaku: cnt10('gyaku'), tokenai: cnt10('tokenai'), old: cnt10('bubun') + cnt10('henka') + cnt10('shoko') };
-  check('第45弾 B10：わりあい yobun 30%・gyaku 30%・tokenai 20%・まえからの かた（bubun・henka・shoko）20%（±2.5%）', Math.abs(r.yobun - 0.3) < 0.025 && Math.abs(r.gyaku - 0.3) < 0.025 && Math.abs(r.tokenai - 0.2) < 0.025 && Math.abs(r.old - 0.2) < 0.025 && ['bubun', 'henka', 'shoko'].every((t) => cnt10(t) > 0.04), Object.entries(r).map(([k, v]) => `${k} ${(v * 100).toFixed(1)}%`).join('・'));
-  const big = b10.filter((g) => !g.none && Math.max(...g.sol.terms) >= 20).length / b10.filter((g) => !g.none).length;
+  const r = { yobun: cnt10('yobun'), gyaku: cnt10('gyaku'), tokenai: cnt10('tokenai'), bubun: cnt10('bubun'), henka: cnt10('henka'), shoko: cnt10('shoko'), tri3: cnt10('tri3') };
+  check('第45弾 B10：わりあい yobun 30%・gyaku 30%・tokenai 20%（±2.5%）・まえからの かた bubun／henka／shoko／tri3 5%ずつ（±1%）', Math.abs(r.yobun - 0.3) < 0.025 && Math.abs(r.gyaku - 0.3) < 0.025 && Math.abs(r.tokenai - 0.2) < 0.025 && ['bubun', 'henka', 'shoko', 'tri3'].every((t) => Math.abs(r[t] - 0.05) < 0.01), Object.entries(r).map(([k, v]) => `${k} ${(v * 100).toFixed(1)}%`).join('・'));
+  const t10 = b10.filter((g) => g.type === 'tri3'), c10 = t10.map((g) => crossCount(g.sol.terms, g.sol.ops));
+  check('第45弾 B10 tri3：くりあがり・くりさがり あわせて 2回 いじょうの くみあわせも 出る（0回・1回も 出る）・3つの かず・こたえは 文の とおり', c10.some((c) => c >= 2) && c10.includes(0) && c10.includes(1) && t10.every((g) => g.sol.terms.length === 3 && g.ans === evalTerms(g.sol.terms, g.sol.ops).r && g.ans >= 0), `0回 ${c10.filter((c) => c === 0).length}・1回 ${c10.filter((c) => c === 1).length}・2回いじょう ${c10.filter((c) => c >= 2).length} / ${t10.length}`);
+  const hk = b10.filter((g) => ['yobun', 'gyaku', 'tokenai'].includes(g.type) && !g.none), big = hk.filter((g) => Math.max(...g.sol.terms) >= 20).length / hk.length; // ひっかけ系（yobun・gyaku）の けいさん
   check('第45弾 B10：ひっかけの けいさんは 小さい かず 中心（大きい かずは 3わり くらい まで）', big < 0.35, `${(big * 100).toFixed(1)}%`);
   const yob = b10.filter((g) => g.type === 'yobun'), gy = b10.filter((g) => g.type === 'gyaku');
   const TY = [/おさらが \d+まい/, /けしゴムが \d+こ/, /ボールは \d+こ/];
