@@ -301,7 +301,7 @@ function buildHTML() {
   const cells = Q.build.map((x, i) => (i % 2
     ? `<button type="button" class="lq-bslot op ${x ? 'on' : ''}" data-bslot="${i}">${x ? opCh(x) : '？'}</button>`
     : `<button type="button" class="lq-bslot n ${x ? 'on' : ''}" data-bslot="${i}">${x ? x.v : '□'}</button>`)).join('');
-  return `<div class="lq-build" id="lq-build">${cells}<span class="lq-is">＝</span><span class="lq-ans q">？</span></div>${Q.bbad >= 2 ? `<p class="lq-hint" id="lq-hint">つかう かずは ${Q.sol.terms.map((x) => `<b>${x}</b>`).join('・')}。どれと どれを どう する？</p>` : ''}`;
+  return `<div class="lq-build" id="lq-build">${cells}<span class="lq-is">＝</span><span class="lq-ans q">？</span></div>${Q.bbad >= 2 ? `<p class="lq-hint" id="lq-hint">${Q.none ? 'ぶんを よく よもう。こたえを だすのに ひつような かずは ぜんぶ かいて ある？' : `つかう かずは ${Q.sol.terms.map((x) => `<b>${x}</b>`).join('・')}。どれと どれを どう する？`}</p>` : ''}`;
 }
 function buildTap(d) {
   if (d.tok != null) { // かずを 入れる（つかった かずは もう つかえない）
@@ -312,6 +312,11 @@ function buildTap(d) {
   if (d.bop) { const k = Q.build.findIndex((x, i) => i % 2 && !x); if (k < 0) return; Q.build[k] = d.bop; sfx.tap(); return render(); }
   if (d.bslot != null) { Q.build[+d.bslot] = null; sfx.tap(); return render(); }
   if (d.breset) { Q.build = Q.build.map(() => null); sfx.tap(); return render(); }
+  // 第45弾「わからない」：とけない もんだい（tokenai）なら せいかい（③ けいさん なしで クリア）。ふつうの もんだいでは まちがい
+  if (d.unk) {
+    if (Q.none) { Q.step = 2; return win(); }
+    Q.bad++; Q.bbad = (Q.bbad || 0) + 1; st.combo = 0; danNg(); keep(); render(); return oops();
+  }
   if (d.bok) {
     if (!Q.build.every((x) => x)) return;
     const terms = Q.build.filter((x, i) => !(i % 2)).map((x) => x.v), ops = Q.build.filter((x, i) => i % 2);
@@ -323,6 +328,8 @@ function buildTap(d) {
     Q.bad++; Q.bbad = (Q.bbad || 0) + 1; st.combo = 0; danNg(); keep(); render(); return oops();
   }
 }
+// ② の「わからない」ボタン（いつも 出す）
+const unkHTML = () => '<button type="button" class="btn lq-unk" data-unk="1">わからない</button>';
 const padHTML = () => `<div class="lq-pad">${[7, 8, 9, 4, 5, 6, 1, 2, 3, 0].map((n) => `<button type="button" class="lq-key" data-key="${n}">${n}</button>`).join('')}<button type="button" class="lq-key del" data-del="1">けす</button><button type="button" class="lq-key go" data-ent="1">こたえる</button></div>`;
 function render() {
   memoFor(Q); // つぎの もんだいでは メモは まっさら
@@ -340,7 +347,7 @@ function render() {
     side = memoBtn() + padHTML();
   } else {
     const s = Q.step;
-    h += `<div class="lq-steps"><span class="${s === 0 ? 'on' : 'done'}">① ことばを みつける</span><span class="${s === 1 ? 'on' : s > 1 ? 'done' : ''}">② しきを つくる</span><span class="${s === 2 ? 'on' : ''}">③ けいさん</span></div>`;
+    h += `<div class="lq-steps"><span class="${s === 0 ? 'on' : 'done'}">① ことばを みつける</span><span class="${s === 1 ? 'on' : s > 1 ? 'done' : ''}">② しきを つくる</span><span class="${s === 2 ? 'on' : ''}">③ ${Q.none && s === 2 ? 'わからない！' : 'けいさん'}</span></div>`;
     let sn = 0; // はじめ だけ、ばめん → とい の じゅんに 1文ずつ あらわれる
     const used = new Set(Q.build.filter((x, i) => !(i % 2) && x).map((x) => x.ti)), need = s === 1 && Q.bbad >= 2 ? Q.sol.terms : null;
     h += `<div class="lq-story ${s === 0 ? 'pick' : s === 1 ? 'nums' : ''}" id="lq-story">${Q.toks.map((t, i) => {
@@ -352,11 +359,13 @@ function render() {
     }).join(' ')}</div>`;
     if (Q.intro) { Q.intro = false; for (let k = 0; k < sn; k++) beep(520 + k * 130, 0.09, k * 0.35, 'triangle', 0.06); }
     if (s === 1) h += buildHTML();
-    if (s === 2) h += `<p class="lq-note">しきが できたね！ けいさん しよう。</p>${eqHTML(true)}${Q.miss ? `<div class="lq-hint" id="lq-hint">${danHint()}</div>` : ''}`;
+    if (s === 2 && Q.none) h += `<p class="lq-note unk" id="lq-unk">そう！ ${Q.why}ね。<br>この もんだいは こたえが <b>わからない</b>！</p>`;
+    else if (s === 2) h += `<p class="lq-note">しきが できたね！ けいさん しよう。</p>${eqHTML(true)}${Q.miss ? `<div class="lq-hint" id="lq-hint">${danHint()}</div>` : ''}`;
     if (s === 0) side = '<p class="lq-guide">どんな おはなしかが わかる<br>「だいじな ことば」を おそう！</p>';
     else if (s === 1) side = `<p class="lq-guide">ぶんの 中の <b>かず</b>を タップして<br>とくための <b>しき</b>を つくろう！${Q.extra.length ? '<br><small>つかわない かずも あるよ</small>' : ''}</p>
       <div class="lq-ops">${Q.opsAvail.map((o) => `<button type="button" class="lq-opb ${o === '+' ? 'add' : o === '-' ? 'sub' : 'mul'}" data-bop="${o}"><span>${opCh(o)}</span>${o === '+' ? 'たす' : o === '-' ? 'ひく' : 'かける'}</button>`).join('')}</div>
-      <div class="lq-bact"><button type="button" class="btn ghost" data-breset="1">やりなおす</button><button type="button" class="btn primary" data-bok="1" ${Q.build.every((x) => x) ? '' : 'disabled'}>できた！</button></div>`;
+      <div class="lq-bact"><button type="button" class="btn ghost" data-breset="1">やりなおす</button>${unkHTML()}<button type="button" class="btn primary" data-bok="1" ${Q.build.every((x) => x) ? '' : 'disabled'}>できた！</button></div>`;
+    else if (Q.none) side = ''; // とけない もんだいを みぬいた（③ は ない）
     else side = memoBtn() + padHTML(); // ③ けいさん
   }
   const flames = sf || Q.tier ? `<div class="lq-flames" aria-hidden="true">${Array.from({ length: 14 }, (_, i) => `<i style="animation-delay:-${(i * 137) % 500}ms"></i>`).join('')}</div>` : '';
@@ -383,7 +392,7 @@ function click(e) {
   if (Q.word && Q.step === 1) return buildTap(d);
   if (d.tok != null) {
     if (!Q.word || Q.step !== 0) return;
-    if (Q.toks[+d.tok].k) { Q.step = 1; Q.build = Array(Q.sol.terms.length * 2 - 1).fill(null); sfx.uncommon(); render(); return gainSmall('みつけた！'); }
+    if (Q.toks[+d.tok].k) { Q.step = 1; Q.build = Array((Q.none ? 2 : Q.sol.terms.length) * 2 - 1).fill(null); /* とけない もんだいも ふつうと おなじ 2つの ます */ sfx.uncommon(); render(); return gainSmall('みつけた！'); }
     Q.bad++; st.combo = 0; danNg(); keep();
     if (Q.bad === 2) render(); else { b.classList.add('ng'); setTimeout(() => b.classList.remove('ng'), 400); }
     return oops();
@@ -467,27 +476,31 @@ function gain() {
 }
 function answer() {
   if (busy || Q.done || Q.spin || !Q.input) return;
-  if (+Q.input === Q.ans) {
-    Q.done = true; busy = true; st.okSeen++;
-    st.combo = Q.miss || Q.bad ? 0 : st.combo + 1;
-    if (!Q.miss && !Q.bad) danOk();
-    starsUp();
-    if (st.combo < SF_COMBO) sfAsked = false; // フィーバーが きれたら、つぎの フィーバーで また きいて よい
-    L().units[st.mode].ok++; L().combo = st.combo;
-    (st.combo >= 5 ? sfx.rare : sfx.uncommon)(); document.getElementById('lq-ans')?.classList.add('ok');
-    const mode = st.mode, q = Q;
-    gain(); reward(); O.save();
-    setTimeout(async () => {
-      if (Q !== q || !st || st.mode !== mode) { busy = false; return; }
-      // フィーバーに なったら 1回 だけ きく（式の もんだい だけ。「はいらない」なら この フィーバーの あいだは もう きかない）
-      if (upWait) await upWait; // だんアップの えんしゅつが おわってから
-      if (!st.hell && !sfAsked && st.combo >= SF_COMBO) { sfAsked = true; if (await askHell()) await enterHell(); }
-      busy = false; next(); render();
-    }, 1300);
-  } else {
+  if (+Q.input === Q.ans) win();
+  else {
     Q.miss++; Q.input = ''; st.combo = 0; danNg(); keep(); render();
     document.getElementById('lq-ans')?.classList.add('soft'); oops();
   }
+}
+// せいかい：コイン・だん・れんぞく → すこし まって つぎの もんだい
+function win() {
+  Q.done = true; busy = true; st.okSeen++;
+  st.combo = Q.miss || Q.bad ? 0 : st.combo + 1;
+  if (!Q.miss && !Q.bad) danOk();
+  starsUp();
+  if (st.combo < SF_COMBO) sfAsked = false; // フィーバーが きれたら、つぎの フィーバーで また きいて よい
+  L().units[st.mode].ok++; L().combo = st.combo;
+  (st.combo >= 5 ? sfx.rare : sfx.uncommon)(); document.getElementById('lq-ans')?.classList.add('ok');
+  if (Q.none) render(); // とけない もんだい：「わからない」で せいかいの ひとこと
+  const mode = st.mode, q = Q;
+  gain(); reward(); O.save();
+  setTimeout(async () => {
+    if (Q !== q || !st || st.mode !== mode) { busy = false; return; }
+    // フィーバーに なったら 1回 だけ きく（式の もんだい だけ。「はいらない」なら この フィーバーの あいだは もう きかない）
+    if (upWait) await upWait; // だんアップの えんしゅつが おわってから
+    if (!st.hell && !sfAsked && st.combo >= SF_COMBO) { sfAsked = true; if (await askHell()) await enterHell(); }
+    busy = false; next(); render();
+  }, Q.none ? 2200 : 1300); // とけない もんだいは わけを よむ じかんを すこし ながく
 }
 // フィーバーに なった とき：スーパーフィーバーに 入るか じぶんで えらぶ（おちついた 画面。うごく えんしゅつは 出さない）
 function askHell() {
@@ -516,7 +529,7 @@ async function enterHell() {
   if (first) { sfx.unlock(); pop(`<span>せいちょうポイント ＋${LEARN_GP.sf}<small>はじめての スーパーフィーバー</small></span>`, 'gp', 2200); }
 }
 // テスト用（tools/e2e_oripa.mjs）：いまの もんだいと ようす
-export const learnPeek = () => (Q ? { type: Q.type || '', text: Q.text || '', cur: st.dan, dan: Q.dan || 0, blank: Q.blank ?? -1, terms: Q.terms || null, ops: Q.ops || null, r: Q.r, jump: Q.jump || 0, pm: Q.pm || '', mode: st.mode, a: Q.a, b: Q.b, c: Q.c, op: Q.op, o1: Q.o1, o2: Q.o2, ans: Q.ans, tri: !!Q.tri, tier: Q.tier || 0, lucky: !!Q.lucky, word: !!Q.word, step: Q.step, spin: !!Q.spin, pres: Q.pres || '', kw: Q.toks ? Q.toks.map((t, i) => (t.k ? i : -1)).filter((i) => i >= 0) : [], sol: Q.sol || null, numToks: Q.toks ? Q.toks.map((t, i) => (t.n != null ? [i, t.n] : null)).filter(Boolean) : [], extra: Q.extra || [], bad: Q.bad || 0, combo: st.combo, hell: st.hell, qSeen: st.qSeen, okSeen: st.okSeen, busy } : null);
+export const learnPeek = () => (Q ? { type: Q.type || '', text: Q.text || '', cur: st.dan, dan: Q.dan || 0, blank: Q.blank ?? -1, terms: Q.terms || null, ops: Q.ops || null, r: Q.r, jump: Q.jump || 0, pm: Q.pm || '', mode: st.mode, a: Q.a, b: Q.b, c: Q.c, op: Q.op, o1: Q.o1, o2: Q.o2, ans: Q.ans, tri: !!Q.tri, tier: Q.tier || 0, lucky: !!Q.lucky, word: !!Q.word, step: Q.step, spin: !!Q.spin, pres: Q.pres || '', kw: Q.toks ? Q.toks.map((t, i) => (t.k ? i : -1)).filter((i) => i >= 0) : [], sol: Q.sol || null, numToks: Q.toks ? Q.toks.map((t, i) => (t.n != null ? [i, t.n] : null)).filter(Boolean) : [], extra: Q.extra || [], none: !!Q.none, why: Q.why || '', bad: Q.bad || 0, combo: st.combo, hell: st.hell, qSeen: st.qSeen, okSeen: st.okSeen, busy } : null);
 export const learnPoke = (o) => { if (st) Object.assign(st, o); }; // テスト用：れんぞく などを きめる
 export const learnUps = () => upCount; // テスト用：じどうで だんが あがった 回数
 export { memoPeek }; // テスト用：メモ欄（第29弾）

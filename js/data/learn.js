@@ -70,6 +70,10 @@ const WP3 = { '++': [
   (a, b, c) => [`こうえんに こどもが ${cnt(a, 'にん')} います。 ${cnt(b, 'にん')} [きました]。 また ${cnt(c, 'にん')} [きました]。 みんなで なんにんに なりましたか。`, 'にん'],
   (a, b, c) => { const p = pick([['シール', 'まい'], ['どんぐり', 'こ'], ['カード', 'まい'], ['あめ', 'こ']]), u = p[1];
     return [`${p[0]}を ${cnt(a, u)} もって います。 ${cnt(b, u)} [もらいました]。 さらに ${cnt(c, u)} [もらいました]。 ぜんぶで ${NAN[u]}に なりましたか。`, u]; },
+  // 第45弾：ぜんぶ たす 型
+  (a, b, c) => [`あめが ${cnt(a, 'こ')}、 ガムが ${cnt(b, 'こ')}、 チョコが ${cnt(c, 'こ')} あります。 おかしは [ぜんぶで] なんこですか。`, 'こ'],
+  (a, b, c) => [`こうえんに はとが ${cnt(a, 'わ')}、 すずめが ${cnt(b, 'わ')}、 からすが ${cnt(c, 'わ')} います。 とりは [ぜんぶで] なんわですか。`, 'わ'],
+  (a, b, c) => [`あかい いろがみが ${cnt(a, 'まい')}、 あおい いろがみが ${cnt(b, 'まい')}、 きいろい いろがみが ${cnt(c, 'まい')} あります。 [ぜんぶで] なんまいですか。`, 'まい'],
 ], '+-': [
   (a, b, c) => { const p = pick([['シール', 'まい', 'つかいました'], ['あめ', 'こ', 'たべました'], ['いろがみ', 'まい', 'つかいました'], ['どんぐり', 'こ', 'あげました']]), u = p[1];
     return [`${p[0]}を ${cnt(a, u)} もって います。 ${cnt(b, u)} [もらいました]。 その あと ${cnt(c, u)} [${p[2]}]。 のこりは ${NAN[u]}ですか。`, u]; },
@@ -78,12 +82,19 @@ const WP3 = { '++': [
   (a, b, c) => { const p = pick([['シール', 'まい', 'つかいました'], ['あめ', 'こ', 'たべました'], ['いろがみ', 'まい', 'つかいました'], ['クッキー', 'まい', 'たべました']]), u = p[1];
     return [`${p[0]}が ${cnt(a, u)} あります。 ${cnt(b, u)} [${p[2]}]。 その あと ${cnt(c, u)} [もらいました]。 ${NAN[u]}に なりましたか。`, u]; },
   (a, b, c) => [`バスに ${cnt(a, 'にん')} のって います。 ${cnt(b, 'にん')} [おりました]。 つぎに ${cnt(c, 'にん')} [のりました]。 バスには なんにん いますか。`, 'にん'],
+  // 第45弾：ふえたり へったり（−＋）
+  (a, b, c) => [`バスに ${cnt(a, 'にん')} のって います。 ${cnt(b, 'にん')} [おりて]、 ${cnt(c, 'にん')} [のってきました]。 いま なんにんですか。`, 'にん'],
+  (a, b, c) => [`あめを ${cnt(a, 'こ')} かいました。 ${cnt(b, 'こ')} [たべて]、 また ${cnt(c, 'こ')} [かいました]。 いま なんこですか。`, 'こ'],
+  (a, b, c) => [`シールを ${cnt(a, 'まい')} もって います。 ${cnt(b, 'まい')} [あげて]、 ${cnt(c, 'まい')} [もらいました]。 いま なんまいですか。`, 'まい'],
 ], '--': [
   (a, b, c) => { const p = pick([['あめ', 'こ', 'たべました'], ['クッキー', 'まい', 'たべました'], ['いろがみ', 'まい', 'つかいました']]), u = p[1];
     return [`${p[0]}が ${cnt(a, u)} あります。 ${cnt(b, u)} [${p[2]}]。 さらに ${cnt(c, u)} [${p[2]}]。 のこりは ${NAN[u]}ですか。`, u]; },
   (a, b, c) => { const p = pick([['どんぐり', 'こ'], ['シール', 'まい'], ['カード', 'まい']]), u = p[1];
     return [`${p[0]}を ${cnt(a, u)} もって います。 おとうとに ${cnt(b, u)} [あげました]。 さらに いもうとに ${cnt(c, u)} [あげました]。 のこりは ${NAN[u]}ですか。`, u]; },
   (a, b, c) => [`バスに ${cnt(a, 'にん')} のって います。 ${cnt(b, 'にん')} [おりました]。 また ${cnt(c, 'にん')} [おりました]。 バスには なんにん いますか。`, 'にん'],
+  // 第45弾：へって へる（−−）
+  (a, b, c) => [`クッキーが ${cnt(a, 'まい')} ありました。 ${cnt(b, 'まい')} [たべて]、 ${cnt(c, 'まい')} [あげました]。 [のこりは] なんまいですか。`, 'まい'],
+  (a, b, c) => [`どんぐりを ${cnt(a, 'こ')} ひろいました。 ${cnt(b, 'こ')} [なくして]、 ${cnt(c, 'こ')} [あげました]。 [のこりは] なんこですか。`, 'こ'],
 ] };
 
 // つぎの もんだいを つくる。st：{ mode, qSeen：その たんげんで 出した 数, okSeen：せいかいした 数, combo：れんぞく せいかい, hell：スーパーフィーバー中, prev：まえの もんだい }
@@ -365,8 +376,9 @@ const WT = {
     (R) => { const [a, b] = pair('sub', R.sub), r = a - b; return { t: `えんぴつが なんぼんか ありました。 ${C(b, 'ほん')} [あげると] ${C(r, 'ほん')}に なりました。 [はじめは] なんぼん ありましたか。`, u: 'ほん', sol: T([r, b], ['+']) }; },
   ],
   // 3つの かず（まえからの テンプレート。かずは まぜまぜの だんの はんい）
+  // 第45弾：B8 は くりあがり・くりさがりが あわせて 1回 まで（TRI3_CROSS）。2回 いじょうは B10 の ミックスに tri3 が まざる とき だけ
   tri3: [
-    () => { let g; do g = danGen('mix', pick([1, 2, 4, 5, 6]), 'plain'); while (!WP3[g.ops.join('')] || g.terms.some((x) => x < 2)); const [t, u] = pick(WP3[g.ops.join('')])(...g.terms); return { t, u, sol: T(g.terms, g.ops) }; },
+    (R, dan) => { let g; do g = danGen('mix', pick([1, 2, 4, 5, 6]), 'plain'); while (!WP3[g.ops.join('')] || g.terms.some((x) => x < 2) || (dan < 10 && crossCount(g.terms, g.ops) > TRI3_CROSS)); const [t, u] = pick(WP3[g.ops.join('')])(...g.terms); return { t, u, sol: T(g.terms, g.ops) }; },
   ],
   // かけざん（1つぶん × いくつぶん）
   kake: [
@@ -386,14 +398,32 @@ const WT = {
     (R) => { const [a, b] = pair('add', R.add), x = extra(a, b); return { t: `あかい はなが ${C(a, 'ほん')}、 しろい はなが ${C(b, 'ほん')}、 きいろい はなが ${C(x, 'ほん')} あります。 あかと しろを [あわせると] なんぼんですか。`, u: 'ほん', sol: T([a, b], ['+']), extra: [x] }; },
     (R) => { const [a, b] = pair('sub', R.sub), x = extra(a, b); return { t: `りんごが ${C(a, 'こ')}、 みかんが ${C(x, 'こ')} あります。 りんごを ${C(b, 'こ')} たべました。 りんごの [のこりは] なんこですか。`, u: 'こ', sol: T([a, b], ['-']), extra: [x] }; },
     (R) => { const [a, b] = pair('add', R.add), x = extra(a, b); return { t: `ねこが ${C(a, 'ひき')}、 いぬが ${C(x, 'ひき')} います。 ねこが ${C(b, 'ひき')} [きました]。 ねこは [ぜんぶで] なんびきですか。`, u: 'ひき', sol: T([a, b], ['+']), extra: [x] }; },
+    // 第45弾：たんいの ちがう かずが わな
+    (R) => { const [a, b] = pair('sub', R.sub), x = extra(a, b); return { t: `みかんが ${C(a, 'こ')} あります。 おさらが ${C(x, 'まい')} あります。 みかんを ${C(b, 'こ')} たべました。 [のこりは] なんこですか。`, u: 'こ', sol: T([a, b], ['-']), extra: [x] }; },
+    (R) => { const [a, b] = pair('add', R.add), x = extra(a, b); return { t: `えんぴつが ${C(a, 'ほん')}、 けしゴムが ${C(x, 'こ')} あります。 えんぴつを ${C(b, 'ほん')} [もらいました]。 えんぴつは [ぜんぶで] なんぼんですか。`, u: 'ほん', sol: T([a, b], ['+']), extra: [x] }; },
+    (R) => { const [a, b] = pair('add', R.add), x = extra(a, b); return { t: `おとこのこが ${C(a, 'にん')}、 おんなのこが ${C(b, 'にん')} います。 ボールは ${C(x, 'こ')} あります。 こどもは [ぜんぶで] なんにんですか。`, u: 'にん', sol: T([a, b], ['+']), extra: [x] }; },
   ],
   // ぎゃくむきの ことば（おおい なのに ひく・すくない なのに たす）
   gyaku: [
     (R) => { const [a, b] = pair('sub', R.sub); return { t: `おにいさんは あめを ${C(a, 'こ')} もって います。 おにいさんは おとうとより ${C(b, 'こ')} [おおい]です。 おとうとは なんこ もって いますか。`, u: 'こ', sol: T([a, b], ['-']) }; },
     (R) => { const [a, b] = pair('add', R.add); return { t: `いもうとは シールを ${C(a, 'まい')} もって います。 いもうとは おねえさんより ${C(b, 'まい')} [すくない]です。 おねえさんは なんまい もって いますか。`, u: 'まい', sol: T([a, b], ['+']) }; },
     (R) => { const [a, b] = pair('add', R.add); return { t: `くろい ねこは ${C(a, 'ひき')} います。 くろい ねこは しろい ねこより ${C(b, 'ひき')} [すくない]です。 しろい ねこは なんびき いますか。`, u: 'ひき', sol: T([a, b], ['+']) }; },
+    // 第45弾：ながさ・としの くらべっこ
+    (R) => { const [a, b] = pair('sub', R.sub); return { t: `あかい リボンは ${C(a, 'センチ')} です。 あかい リボンは あおい リボンより ${C(b, 'センチ')} [ながい] です。 あおい リボンは なんセンチですか。`, u: 'センチ', sol: T([a, b], ['-']) }; },
+    () => { const [a, b] = pair('sub', SMALL.sub); return { t: `おねえさんは ${C(a, 'さい')} です。 おねえさんは わたしより ${C(b, 'さい')} [おおい] です。 わたしは なんさいですか。`, u: 'さい', sol: T([a, b], ['-']) }; }, // としは いつも 小さい かず
+    (R) => { const [a, b] = pair('add', R.add); return { t: `たろうの つみきは ${C(a, 'こ')} です。 たろうは はなこより ${C(b, 'こ')} [すくない] です。 はなこは なんこですか。`, u: 'こ', sol: T([a, b], ['+']) }; },
+  ],
+  // 第45弾：とけない もんだい（こたえが「わからない」）。sol は からっぽ（どんな 式も まちがい）。why：わからない わけ
+  tokenai: [
+    (R) => { const [, b] = pair('sub', R.sub); return { t: `あめが いくつか ありました。 ${C(b, 'こ')} たべました。 [のこりは] いくつですか。`, u: 'こ', sol: T([], []), why: 'はじめに あめが いくつ あったか かいて いない' }; },
+    (R) => { const [a] = pair('add', R.add); return { t: `シールが ${C(a, 'まい')} ありました。 なんまいか [もらいました]。 いま なんまいですか。`, u: 'まい', sol: T([], []), why: 'なんまい もらったか かいて いない' }; },
+    (R) => { const [a, b] = pair('add', R.add); return { t: `りんごが ${C(a, 'こ')}、 みかんが ${C(b, 'こ')} あります。 [バナナは] なんこですか。`, u: 'こ', sol: T([], []), why: 'バナナの ことは ぶんに かいて いない' }; },
+    (R) => { const [a] = pair('sub', R.sub); return { t: `あかぐみは ${C(a, 'にん')} です。 しろぐみは なんにんか わかりません。 [ちがいは] なんにんですか。`, u: 'にん', sol: T([], []), why: 'しろぐみが なんにんか わからない' }; },
   ],
 };
+// くりあがり・くりさがりの かず（ステップ ごとの あわせて）
+export function crossCount(t, o) { let v = t[0], c = 0; for (let i = 0; i < o.length; i++) { c += o[i] === '+' ? carries(v, t[i + 1]) : o[i] === '-' ? borrows(v, t[i + 1]) : 0; v = step(v, o[i], t[i + 1]); } return c; }
+export const TRI3_CROSS = 1; // B8 の 3つの かずの ぶんしょうもんだい：くりあがり・くりさがり あわせて 1回 まで
 // つかわない かず：式の かず・こたえと かぶらない
 function extra(a, b) { let x; do x = rnd(2, Math.max(9, Math.min(30, a))); while (x === a || x === b || x === a + b || x === Math.abs(a - b)); return x; }
 // だんごとの かたちと かずの はんい
@@ -401,18 +431,20 @@ export const WORD_DAN = [
   { types: ['gappei', 'zoka', 'kyuzan'], R: SMALL }, { types: ['kyusa'], R: SMALL }, { types: ['gappei', 'zoka', 'kyuzan', 'kyusa'], R: WIDE1 },
   { types: ['bubun'], R: SMALL, wide: WIDE1 }, { types: ['henka'], R: SMALL, wide: WIDE1 }, { types: ['gappei', 'zoka', 'kyuzan', 'kyusa', 'bubun', 'henka'], R: WIDE2 },
   { types: ['shoko'], R: SMALL, wide: WIDE1 }, { types: ['tri3'], R: SMALL }, { types: ['kake', 'okane'], R: SMALL },
-  { types: ['yobun', 'gyaku', 'bubun', 'henka', 'shoko'], R: SMALL, wide: WIDE1 },
+  // B10（第45弾）：yobun 30%・gyaku 30%・tokenai 20%・まえからの かた（bubun・henka・shoko）あわせて 20%
+  { types: ['yobun', 'gyaku', 'tokenai', 'bubun', 'henka', 'shoko'], w: [30, 30, 20, 20 / 3, 20 / 3, 20 / 3], R: SMALL, wide: WIDE1 },
 ];
+const wpick = (xs, w) => { let r = Math.random() * w.reduce((a, b) => a + b, 0); for (let i = 0; i < xs.length; i++) if ((r -= w[i]) < 0) return xs[i]; return xs[xs.length - 1]; };
 export const WIDE_RATE = 0.3; // 「かずを ひろげる」だんで 大きい かずに なる わりあい
 // ぶんしょうもんだいを 1つ つくる（node で テストできる）
 export function wordGen(dan) {
-  const D = WORD_DAN[dan - 1], type = pick(D.types), R = D.wide && Math.random() < WIDE_RATE ? D.wide : D.R;
+  const D = WORD_DAN[dan - 1], type = D.w ? wpick(D.types, D.w) : pick(D.types), R = D.wide && Math.random() < WIDE_RATE ? D.wide : D.R;
   for (;;) {
-    const w = pick(WT[type])(R), e = evalTerms(w.sol.terms, w.sol.ops);
+    const w = pick(WT[type])(R, dan), none = !w.sol.terms.length, e = none ? { r: null, mids: [] } : evalTerms(w.sol.terms, w.sol.ops);
     if (e.mids.some((x) => x < 0)) continue;
     const toks = tokenize(w.t), nums = toks.filter((x) => x.n != null).map((x) => x.n);
     if (new Set(nums).size !== nums.length) continue; // おなじ かずが 2つ ある 文は わかりにくいので つくりなおす
-    return { type, dan, text: w.t, u: w.u, sol: { terms: w.sol.terms, ops: w.sol.ops }, ans: e.r, mids: e.mids, extra: w.extra || [], toks, nums, opsAvail: dan === 9 || w.sol.ops.includes('×') ? ['+', '-', '×'] : ['+', '-'] }; // B9 は いつも × も えらべる
+    return { type, dan, text: w.t, u: w.u, sol: { terms: w.sol.terms, ops: w.sol.ops }, ans: e.r, mids: e.mids, extra: w.extra || [], none, why: w.why || '', toks, nums, opsAvail: dan === 9 || w.sol.ops.includes('×') ? ['+', '-', '×'] : ['+', '-'] }; // B9 は いつも × も えらべる
   }
 }
 // 文を ことばに わける：[ことば] は「だいじな ことば」（ki）、かずの ある ことばは タップで しきに つかえる（n）
@@ -441,7 +473,7 @@ function wordQ(st, d, jump) {
   const tri = g.sol.terms.length === 3;
   const Q = { mode: 'word', unit: 'word', dan: d, word: true, tri, text: g.text, type: g.type, sol: g.sol, ans: g.ans, mids: g.mids, extra: g.extra, nums: g.nums, opsAvail: g.opsAvail, u: g.u,
     terms: g.sol.terms, ops: g.sol.ops, r: g.ans, blank: -1, a: g.sol.terms[0], b: g.sol.terms[1], c: g.sol.terms[2], op: g.sol.ops[0], o1: g.sol.ops[0], o2: g.sol.ops[1], mid: g.mids[0],
-    input: '', miss: 0, done: false, pt: 0, tier: jump ? 1 : 0, jump, step: 0, bad: 0, build: [], zoro: false };
+    input: '', miss: 0, done: false, pt: 0, tier: jump ? 1 : 0, jump, step: 0, bad: 0, build: [], zoro: false, none: g.none, why: g.why };
   Q.kw = []; Q.toks = g.toks.map((t) => { if (t.k) Q.kw.push(t.k); return t; });
   Q.lucky = !jump && Math.random() < LUCKY_RATE;
   st.qSeen++;
