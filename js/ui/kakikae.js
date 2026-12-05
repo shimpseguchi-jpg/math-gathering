@@ -4,27 +4,31 @@
 // 1. ひらがな語 → カタカナ：ことばの もじの 数だけ マス。2. ひらがな語 → 漢字：みじかい 文の 中で、その ことばだけ ひらがな → 漢字で かく
 // 判定は その場で。合格で 20コイン（第17弾。れんぞく・フィーバーの ばいりつは ほかの たんげんと おなじ。もんだいは むずかしく しない）。不合格は しからない ことばで、正しい 字の お手本を 見せる
 // 「ひょう」：五十音の ひょう（漢字の もんだいでは 1年の 漢字）。見るだけ（ひらいた 回数などは きろく しない）
+// スーパーフィーバー（第47弾）：5れんぞくで「はいる？」を 1回 きく（けいさんと おなじ。「つぎへ」を おした とき）。はいると 漢字の もんだいが 2年の 漢字（手書き・くみたて）に かわる。
+//   カタカナは いつもどおり。コインは いつもの フィーバーの ばいりつ だけ（4ばい などは ない）。まちがい・「わからない」・「ふつうに もどる」・たんげんを でると おわり（つぎから 1年）
 import { KK_KATA_WORDS, KK_KANJI_WORDS, KK_KANJI } from '../data/kakikae.js';
+import { KK2_KANJI_WORDS, KK2_KANJI } from '../data/kakikae2.js'; // 第47弾：2年漢字（スーパーフィーバー中 だけ）
 import { judgeCell, cellModel, kataToHira, hiraToKata } from '../engine/kakikae.js';
-import { KUMI_RATE, KUMI_WORDS, kumiTiles, kumiOk, fitStrokes } from '../engine/kumitate.js'; // 第46弾：くみたて
-import { mult, LEARN_GP, CLEAR_OK } from '../data/learn.js';
+import { KUMI_RATE, KUMI_WORDS, KUMI_WORDS2, kumiTiles, kumiOk, fitStrokes } from '../engine/kumitate.js'; // 第46弾：くみたて
+import { mult, LEARN_GP, CLEAR_OK, SF_COMBO } from '../data/learn.js';
 import { addEarn } from '../data/totals.js'; // 第30弾
 import { notePackOk } from '../data/packwait.js'; // 第37弾
 // かきかえの 素点（第17弾：10 → 20コイン。けいさんの たんげんの 素点・だんコインは かえない）
 export const KAKI_COIN = 20;
 // フィーバー（第17弾）：れんぞく せいかいの ばいりつ だけ（5れんぞくで ×2、10れんぞくで ×3。けいさんと おなじ mult）。
-// もんだいは むずかしく しない（フィーバー中も おなじ ことばの リストから おなじ 出しかた）。スーパーフィーバー（はんいの そとの もんだい）と その さそいは 出さない
+// もんだいは むずかしく しない（フィーバー中も おなじ ことばの リストから おなじ 出しかた）。2年の 漢字は スーパーフィーバー（じぶんで「はいる」を えらんだ とき）だけ（第47弾）
 const kakiMult = (combo) => mult({}, combo);
 import { esc, sheet, toast } from './view.js';
 import { sfx } from './sfx.js';
 
-let C = null, Q = null, recent = [], lastForm = '';
+let C = null, Q = null, recent = [], lastForm = '', sfAsked = false, asking = false;
 const S = () => C.get(), L = () => S().learn;
 const app = () => C.app();
 const K = () => { const l = L(); l.kaki ||= { ok: 0, clear: 0 }; return l.kaki; };
 
 // ctx：{ app, get, save, back（がくしゅうの メニューへ）, gp(n, why), pop(html, cls, ms), cheer(combo) }
-export function kakiStart(ctx) { C = ctx; Q = null; next(); render(); }
+export function kakiStart(ctx) { C = ctx; Q = null; sfAsked = false; asking = false; next(); render(); }
+const hell = () => !!C.hell?.(); // スーパーフィーバー中（第47弾）
 
 // くみたての わりあい：テスト（#dbg）の ときだけ かえられる。sessionStorage の kk-kumi（0：出さない・1：漢字は いつも くみたて・auto：ほんとうの きまり）が なければ window.__kkKumi
 const kumiRate = () => { if (!/dbg/.test(location.hash)) return KUMI_RATE; const v = sessionStorage.getItem('kk-kumi') ?? (window.__kkKumi != null ? String(window.__kkKumi) : null); return v != null && v !== '' && v !== 'auto' ? +v : KUMI_RATE; };
@@ -35,9 +39,9 @@ function next() {
   lastForm = form;
   if (form === 'kata') { const w = pickFresh(KK_KATA_WORDS, (x) => x); Q = { form, word: w, prompt: kataToHira(w), cells: [...w] }; }
   else if (Math.random() < kumiRate()) { // 第46弾：くみたて（漢字の もんだいの やく 3わり。部品に 分けられる 字だけ）
-    const it = pickFresh(KUMI_WORDS, (x) => `${x.c}:${x.pre}${x.yomi}${x.post}`);
-    Q = { form, kumi: true, item: it, cells: [it.c], tiles: kumiTiles(it.c), slots: [] };
-  } else { const it = pickFresh(KK_KANJI_WORDS, (x) => `${x.c}:${x.pre}${x.yomi}${x.post}`); Q = { form, item: it, cells: [it.c] }; }
+    const g2 = hell(), it = pickFresh(g2 ? KUMI_WORDS2 : KUMI_WORDS, (x) => `${x.c}:${x.pre}${x.yomi}${x.post}`);
+    Q = { form, g2, kumi: true, item: it, cells: [it.c], tiles: kumiTiles(it.c), slots: [] };
+  } else { const g2 = hell(), it = pickFresh(g2 ? KK2_KANJI_WORDS : KK_KANJI_WORDS, (x) => `${x.c}:${x.pre}${x.yomi}${x.post}`); Q = { form, g2, item: it, cells: [it.c] }; } // 第47弾：スーパーフィーバー中は 2年
   Q.pads = Q.cells.map(() => []); Q.done = false; Q.result = ''; Q.ok = [];
 }
 
@@ -53,9 +57,10 @@ function render() {
   const fb = !Q.done ? '' : Q.result === 'pass'
     ? `<div class="kk-fb good" id="kk-fb" data-res="pass"><b>できた！</b> ${Q.kumi ? 'ぶひんで くみたてられたね。' : 'おもいだして かけたね。'}</div>`
     : `<div class="kk-fb" id="kk-fb" data-res="${Q.result}"><b>こたえ：${esc(Q.cells.join(''))}</b><span>${Q.result === 'skip' ? 'だいじょうぶ。' : 'おしい！ '}${Q.kumi ? `わくの 字が こたえだよ（${Q.tiles.filter((t) => t.ok).map((t) => esc(t.el)).join(' と ')}）` : 'あかい うすい 字が お手本だよ'}。つぎも ちょうせん しよう</span></div>`;
-  app().innerHTML = `<main class="zukan construct pb lq pop kk ${c >= 10 ? 'fv10' : c >= 5 ? 'fv' : ''}" data-unit="kaki" data-form="${Q.form}">
-    <div class="lq-top"><button type="button" class="btn ghost nav-back" data-menu="1">◀ もどる</button><h2>かきかえ <i class="lq-dan-chip kk-kind">${Q.form === 'kata' ? 'カタカナ' : 'かんじ'}</i></h2><span class="lq-coin">コイン <b id="lq-coin">${S().pts}</b></span></div>
-    <div class="lq-bar">${cb}<span class="lq-dcoin" id="kk-coin">かけると <b>${KAKI_COIN * m}</b>コイン${m > 1 ? `<small>（${KAKI_COIN}×${m}ばい）</small>` : ''}</span></div>
+  const sf = hell();
+  app().innerHTML = `<main class="zukan construct pb lq pop kk ${sf ? 'hell' : ''} ${c >= 10 ? 'fv10' : c >= 5 ? 'fv' : ''}" data-unit="kaki" data-form="${Q.form}" data-g="${Q.g2 ? 2 : 1}">
+    <div class="lq-top"><button type="button" class="btn ghost nav-back" data-menu="1">◀ もどる</button><h2>${sf ? 'スーパーフィーバー！' : 'かきかえ'} <i class="lq-dan-chip kk-kind ${Q.g2 ? 'g2' : ''}" id="kk-kind">${Q.form === 'kata' ? 'カタカナ' : Q.g2 ? 'かんじ 2ねん' : 'かんじ'}</i></h2><span class="lq-coin">コイン <b id="lq-coin">${S().pts}</b></span></div>
+    <div class="lq-bar">${cb}${sf ? '<button type="button" class="btn" data-unhell="1">ふつうに もどる</button>' : ''}<span class="lq-dcoin" id="kk-coin">かけると <b>${KAKI_COIN * m}</b>コイン${m > 1 ? `<small>（${KAKI_COIN}×${m}ばい）</small>` : ''}</span></div>
     <div class="lq-board kk-board" id="kk-board">${prompt}${Q.kumi ? kumiHTML() : `<div class="kk-pads" id="kk-pads" style="--n:${Q.cells.length}">${pads}</div>`}${fb}</div>
     <div class="lq-side kk-side">
       ${Q.kumi && !Q.done ? kumiTilesHTML() : ''}
@@ -193,7 +198,8 @@ function judge(skip) {
     if (!k.clear && k.ok >= CLEAR_OK) { k.clear = 1; C.gp(LEARN_GP.clear, `かきかえを ${CLEAR_OK}もん クリア`); }
     if (!l.s20 && l.combo >= 20) { l.s20 = 1; C.gp(LEARN_GP.s20, '20もん れんぞく せいかい'); }
     if (l.combo > (l.best || 0)) l.best = l.combo;
-  } else { l.combo = 0; sfx.tap(); }
+  } else { l.combo = 0; sfx.tap(); if (hell()) C.unhell(); } // 第47弾：まちがい・わからない で スーパーフィーバーは おわり（つぎから 1年）
+  if (l.combo < SF_COMBO) sfAsked = false; // フィーバーが きれたら、つぎの フィーバーで また きいて よい
   C.save(); render();
 }
 function click(e) {
@@ -205,8 +211,18 @@ function click(e) {
   if (d.clear != null) { if (Q.done) return; Q.pads[+d.clear] = []; drawPad(+d.clear); return; }
   if (d.done) return judge(false);
   if (d.skip) return judge(true);
-  if (d.next) { sfx.tap(); next(); return render(); }
+  if (d.next) { sfx.tap(); return goNext(); }
+  if (d.unhell) { sfx.tap(); C.unhell(); sfAsked = true; next(); return render(); } // じぶんで やめる：この フィーバーの あいだは もう きかない（けいさんと おなじ）
   if (d.hyo) return hyo();
+}
+// つぎへ：フィーバー（5れんぞく）に なって いたら 1回 だけ「スーパーフィーバー はいる？」（第47弾。けいさんと おなじ。「はいらない」なら この フィーバーの あいだは もう きかない）
+async function goNext() {
+  if (asking) return;
+  if (Q.result === 'pass' && !hell() && !sfAsked && L().combo >= SF_COMBO && C.askHell) {
+    sfAsked = true; asking = true;
+    try { if (await C.askHell()) await C.enterHell(); } finally { asking = false; }
+  }
+  next(); render();
 }
 // 「ひょう」：カタカナの もんだいは 五十音（うえ ひらがな・した カタカナ）、漢字の もんだいは 1年の 漢字 80字。見ている あいだは かけない（シートが 前に 出る）
 const ROWS = ['あいうえお', 'かきくけこ', 'さしすせそ', 'たちつてと', 'なにぬねの', 'はひふへほ', 'まみむめも', 'や　ゆ　よ', 'らりるれろ', 'わ　　　を', 'ん'];
@@ -218,12 +234,12 @@ function hyo() {
     ? `<div class="kk-hy" id="kk-hykana">${ROWS.map((r) => { const cs = [...r]; while (cs.length < 5) cs.push('　'); return cs.map(cell).join(''); }).join('')}</div>
       <h4 class="kk-hyh">てんてん・まる</h4><div class="kk-hy">${DAKU.map((r) => [...r].map(cell).join('')).join('')}</div>
       <p class="zk-note">うえが ひらがな、したが カタカナ。ちいさい「ゃ・ゅ・ょ・っ」は「ャ・ュ・ョ・ッ」、のばす おとは「ー」。</p>`
-    : `<div class="kk-hyk" id="kk-hykanji">${KK_KANJI.map(([c, y]) => `<span>${esc(c)}<small>${esc(y)}</small></span>`).join('')}</div>`;
-  return sheet(`${body}<p class="zk-note kk-credit">はんていの 字の かたちは KanjiVG（CC BY-SA 3.0）を もとに しています。</p>`, [{ label: 'とじる', value: 0, kind: 'primary' }], { title: Q.form === 'kata' ? 'ひらがな・カタカナの ひょう' : '1ねんせいの かんじ', cls: 'kk-sheet' });
+    : `<div class="kk-hyk" id="kk-hykanji">${(Q.g2 ? KK2_KANJI : KK_KANJI).map(([c, y]) => `<span>${esc(c)}<small>${esc(y)}</small></span>`).join('')}</div>`;
+  return sheet(`${body}<p class="zk-note kk-credit">はんていの 字の かたちは KanjiVG（CC BY-SA 3.0）を もとに しています。</p>`, [{ label: 'とじる', value: 0, kind: 'primary' }], { title: Q.form === 'kata' ? 'ひらがな・カタカナの ひょう' : Q.g2 ? '2ねんせいの かんじ' : '1ねんせいの かんじ', cls: 'kk-sheet' });
 }
 
 // テスト用（e2e_oripa）：いまの もんだい・マスに 画を かきこむ・お手本の 画
-export const kakiPeek = () => (Q ? { form: Q.form, kumi: !!Q.kumi, tiles: Q.tiles ? Q.tiles.map((t) => ({ id: t.id, el: t.el, c: t.c, ok: t.ok, n: t.strokes.length })) : null, slots: Q.slots ? Q.slots.slice() : null, cells: Q.cells.join(''), prompt: Q.form === 'kata' ? Q.prompt : `${Q.item.pre}「${Q.item.yomi}」${Q.item.post}`, done: Q.done, result: Q.result, ok: Q.ok, pads: Q.pads.map((p) => p.length), combo: L().combo } : null);
+export const kakiPeek = () => (Q ? { form: Q.form, g2: !!Q.g2, hell: hell(), kumi: !!Q.kumi, tiles: Q.tiles ? Q.tiles.map((t) => ({ id: t.id, el: t.el, c: t.c, ok: t.ok, n: t.strokes.length })) : null, slots: Q.slots ? Q.slots.slice() : null, cells: Q.cells.join(''), prompt: Q.form === 'kata' ? Q.prompt : `${Q.item.pre}「${Q.item.yomi}」${Q.item.post}`, done: Q.done, result: Q.result, ok: Q.ok, pads: Q.pads.map((p) => p.length), combo: L().combo } : null);
 export const kakiWrite = (i, strokes) => { if (!Q || Q.done) return; Q.pads[i] = strokes.map((s) => s.map((p) => p.slice())); drawPad(i); };
 export const kakiModel = (c) => cellModel(c).strokes;
 // テスト用：マスの 画面の 位置と canvas の 画素（そろって いるか）

@@ -5,10 +5,11 @@
 //   ③ どの 画も、子どもの 画の 点（32点）の うち お手本の 画から コリドー いないに ある わりあいが 90% いじょう
 //   ちいさい「ッ・ャ・ュ・ョ」などは マスの 中の 位置・大きさを そろえてから 見る（fitTo）。のばす 音「ー」は よこぼう 1ぽん
 import { KK_STROKES, KK_STRICT } from '../data/kakikae.js';
+import { KK2_STROKES } from '../data/kakikae2.js'; // 第47弾：2年漢字（スーパーフィーバー中 だけ。きびしさは 1：コリドー 16）
 
 export function decStrokes(s) { return s.split(',').map((st) => { const a = []; for (let i = 0; i < st.length; i += 4) a.push([+st.substr(i, 2), +st.substr(i + 2, 2)]); return a; }); }
 const tf = (strokes, sx, sy, ox, oy) => strokes.map((st) => st.map((p) => [Math.round((p[0] * sx + ox) * 10) / 10, Math.round((p[1] * sy + oy) * 10) / 10]));
-const BASE = {}; for (const k of Object.keys(KK_STROKES)) BASE[k] = decStrokes(KK_STROKES[k]);
+const BASE = {}; for (const T of [KK_STROKES, KK2_STROKES]) for (const k of Object.keys(T)) BASE[k] = decStrokes(T[k]);
 const DAKUTEN = [[[79, 6], [87, 17]], [[89, 3], [97, 13]]];
 const HANDAKU = [(() => { const a = []; for (let i = 0; i <= 12; i++) { const t = Math.PI / 2 + (i * Math.PI) / 6; a.push([Math.round((89 + 7 * Math.cos(t)) * 10) / 10, Math.round((11 + 7 * Math.sin(t)) * 10) / 10]); } return a; })()];
 const SMALL = 'ッャュョァィゥェォ';
