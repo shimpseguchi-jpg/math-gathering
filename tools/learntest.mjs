@@ -456,5 +456,45 @@ for (const u of ['add', 'sub', 'mix', 'mul']) {
   check('第46弾 くみたて：タイルの 絵は 0〜100 の 中に おさまる', fs.every(([x, y]) => x >= 0 && x <= 100 && y >= 0 && y <= 100));
 }
 
+// ---- 第47弾：かきかえの 2年漢字（スーパーフィーバー中 だけ）：字形・ことば・くみたて ----
+{
+  const { KK2_STROKES, KK2_KANJI, KK2_KANJI_WORDS } = await import('../js/data/kakikae2.js');
+  const { KK_KANJI, KK_KANJI_WORDS } = await import('../js/data/kakikae.js');
+  const { KM_PARTS, KM_PARTS2 } = await import('../js/data/kumitate.js');
+  const { judgeCell, cellModel } = await import('../js/engine/kakikae.js');
+  const { KUMI_WORDS, KUMI_WORDS2, partsOf, kumiTiles, kumiOk } = await import('../js/engine/kumitate.js');
+  const G2 = '引羽雲園遠何科夏家歌画回会海絵外角楽活間丸岩顔汽記帰弓牛魚京強教近兄形計元言原戸古午後語工公広交光考行高黄合谷国黒今才細作算止市矢姉思紙寺自時室社弱首秋週春書少場色食心新親図数西声星晴切雪船線前組走多太体台地池知茶昼長鳥朝直通弟店点電刀冬当東答頭同道読内南肉馬売買麦半番父風分聞米歩母方北毎妹万明鳴毛門夜野友用曜来里理話';
+  const g2 = KK2_KANJI.map((k) => k[0]), g1 = KK_KANJI.map((k) => k[0]);
+  check('第47弾 2年漢字：160字（配当表どおり・かさなり なし・1年と かぶらない）・ひょうの よみ つき', g2.length === 160 && g2.join('') === G2 && new Set(g2).size === 160 && !g2.some((c) => g1.includes(c)) && KK2_KANJI.every(([, y]) => /^[ぁ-ん]+$/.test(y)));
+  // 画数（文部科学省の 配当表の 画数）＝ 字形データの 画数
+  const KAKU = { 2: '刀', 3: '丸弓工才万', 4: '引牛元戸午公今止少心切太内父分方毛友', 5: '外兄古広市矢台冬半母北用', 6: '羽回会交光考行合寺自色西多地池当同肉米毎', 7: '何角汽近形言谷作社図声走体弟売麦来里', 8: '画岩京国姉知長直店東歩妹明門夜', 9: '科海活計後思室首秋春食星前茶昼点南風', 10: '夏家記帰原高紙時弱書通馬', 11: '魚強教黄黒細週雪船組鳥野理', 12: '雲絵間場晴朝答道買番', 13: '園遠楽新数電話', 14: '歌語算読聞鳴', 15: '線', 16: '親頭', 18: '顔曜' };
+  const kaku = {}; for (const [n, cs] of Object.entries(KAKU)) for (const c of cs) kaku[c] = +n;
+  const badK = g2.filter((c) => !KK2_STROKES[c] || KK2_STROKES[c].split(',').length !== kaku[c] || cellModel(c).strokes.length !== kaku[c]);
+  check('第47弾 2年漢字：160字 ぜんぶ 字形が ある・画数が 配当表の 画数と おなじ', Object.keys(kaku).length === 160 && badK.length === 0 && Object.keys(KK2_STROKES).length === 160, badK.join(''));
+  const badF = g2.filter((c) => KK2_STROKES[c].split(',').some((st) => !/^(\d{4}){2,}$/.test(st)));
+  check('第47弾 2年漢字：字形は 1年と おなじ かたち（1画 ＝ "xxyy" が 2てん いじょう・画は ","・0〜99）', badF.length === 0, badF.join(''));
+  // 手書きの はんてい：お手本どおりは ごうかく・画数の おなじ べつの 字は ふごうかく
+  const badJ = g2.filter((c) => !judgeCell(c, cellModel(c).strokes));
+  // べつの 字：いまの はんてい（かきとり ゆずり）は 形が ほとんど おなじ 字を 見わけない（1年でも 貝←見・七←十・八←入）。2年は 牛⇔午・兄←矢 の 3くみ だけ
+  const wrong = [], KNOWN = '牛←午 兄←矢 午←牛'; let tried = 0; for (const c of g2) for (const o of g2) if (o !== c && kaku[o] === kaku[c]) { tried++; if (judgeCell(c, cellModel(o).strokes)) wrong.push(`${c}←${o}`); }
+  check('第47弾 2年漢字：お手本どおりに かくと 160字 ぜんぶ ごうかく・画数が おなじ べつの 字は ごうかく しない（形が ほとんど おなじ 牛⇔午・兄←矢 だけ べつ）', badJ.length === 0 && tried > 1000 && wrong.join(' ') === KNOWN, `${badJ.join('')} べつの 字 ${wrong.length}/${tried}：${wrong.join(' ')}`);
+  // ことば：160字 ぜんぶに 1つ いじょう・ひらがな（カタカナ）だけ・よみ あり
+  const noW = g2.filter((c) => !KK2_KANJI_WORDS.some((w) => w.c === c));
+  check('第47弾 2年漢字の ことば：160字 ぜんぶに「ことば＋よみ」が 1つ いじょう（ひらがな・カタカナ だけ）', noW.length === 0 && KK2_KANJI_WORDS.every((w) => g2.includes(w.c) && w.yomi && /^[ぁ-んァ-ヶー？ 。]*$/.test(w.pre + w.yomi + w.post)), `${noW.join('')}（${KK2_KANJI_WORDS.length}）`);
+  check('第47弾 2年漢字：1年の ことば・1年の くみたてには 2年の 字が 入らない（ふだんは 出ない）', !KK_KANJI_WORDS.some((w) => g2.includes(w.c)) && !KUMI_WORDS.some((w) => g2.includes(w.c)) && Object.keys(KM_PARTS).every((c) => g1.includes(c)) && Object.keys(KM_PARTS).length === 35);
+  // くみたて：2年漢字の うち 2〜3部品に 分けられる 字
+  const LIST2 = '引羽雲園遠何科家画回会海絵外活間丸岩顔汽記帰教近兄形計元原古語公広交光考黄国黒細作市姉思紙寺時室社秋週春書少場色図数星晴切雪船線組走多太体台地池知昼朝通店点冬当東答頭同道読内買麦番分聞歩毎妹明鳴野友曜理話';
+  const k2 = Object.keys(KM_PARTS2);
+  check(`第47弾 くみたて：2年漢字の 対象は ${k2.length}字（${LIST2}）`, k2.length === 102 && k2.join('') === LIST2 && k2.every((c) => g2.includes(c)), k2.join(''));
+  const bad2 = k2.filter((c) => {
+    const all = KK2_STROKES[c].split(','), idx = KM_PARTS2[c].flatMap(([, s]) => s).sort((a, b) => a - b);
+    return idx.join() !== all.map((_, i) => i).join() || idx.map((i) => all[i]).join(',') !== KK2_STROKES[c] || partsOf(c).reduce((n, p) => n + p.strokes.length, 0) !== all.length || KM_PARTS2[c].length < 2 || KM_PARTS2[c].length > 3 || KM_PARTS2[c].some(([el, s]) => !el || !s.length);
+  });
+  check('第47弾 くみたて：2年の 対象 102字 ぜんぶ 部品の 画を あわせると もとの 字形と 一致（画が ちょうど 1かいずつ）・部品は 2〜3こ・なまえ あり', bad2.length === 0, bad2.join(''));
+  check('第47弾 くみたて：2年の くみたての ことばは 102字 ぜんぶに ある・ほかの 字は 入らない', k2.every((c) => KUMI_WORDS2.some((w) => w.c === c)) && KUMI_WORDS2.every((w) => KM_PARTS2[w.c]));
+  let ok2 = true; for (let i = 0; i < 2000; i++) { const c = k2[i % k2.length], t = kumiTiles(c), good = t.filter((x) => x.ok), dec = t.filter((x) => !x.ok); if (good.length !== KM_PARTS2[c].length || dec.length < 1 || dec.length > 2 || dec.some((x) => !k2.includes(x.c) || x.c === c) || !kumiOk(t, good.map((x) => x.id)) || kumiOk(t, [...good.slice(1), dec[0]].map((x) => x.id))) ok2 = false; }
+  check('第47弾 くみたて：2年の タイルは 正しい 部品 ＋ おとり（2年の 字の 部品）・はんていは 1年と おなじ', ok2);
+}
+
 console.log(fails ? `FAILED: ${fails} / ${n}` : `ALL OK（${n}）`);
 process.exit(fails ? 1 : 0);

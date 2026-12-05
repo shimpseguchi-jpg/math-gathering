@@ -135,7 +135,8 @@ function kakiRow(i) {
 }
 function kaki() {
   st = { mode: 'kaki', hell: false, combo: L().combo }; Q = null;
-  kakiStart({ app, get: () => S(), save: () => O.save(), back: () => learnMenu(), gp, pop, cheer });
+  // 第47弾：かきかえの スーパーフィーバー（2年漢字）。さそい・入口の えんしゅつ・はじめての ＋2 は けいさんと おなじ（st.hell を つかう）
+  kakiStart({ app, get: () => S(), save: () => O.save(), back: () => learnMenu(), gp, pop, cheer, hell: () => st.hell, unhell: () => { st.hell = false; }, askHell: () => askHell(KAKI_SF), enterHell });
 }
 // だんを えらぶ（じぶんで えらんだ だんが いまの だんに なる）
 function danPick(u) {
@@ -545,12 +546,15 @@ function win() {
   }, Q.none ? 2200 : 1300); // とけない もんだいは わけを よむ じかんを すこし ながく
 }
 // フィーバーに なった とき：スーパーフィーバーに 入るか じぶんで えらぶ（おちついた 画面。うごく えんしゅつは 出さない）
-function askHell() {
+// かきかえ（第47弾）の さそいの ことば：2年の 漢字に かわる（コインは いつもの フィーバーの ばいりつ だけ）
+const KAKI_SF = '<b>かんじの もんだいが 2ねんせいの かんじ</b>に なるよ（カタカナは いつもどおり）。<br>まちがえたり「わからない」に すると おわるよ。';
+function askHell(msg) {
   return new Promise((res) => {
     clearFx();
     const ov = document.createElement('div'); ov.id = 'lq-ask'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true');
+    if (msg) ov.setAttribute('data-nofull', '1'); // かきかえ（第47弾）：ぜんがめん「いつも」でも この まどの タップでは 入らない（かきかえの 画面と おなじ。マスが うごかない ように）
     ov.innerHTML = `<div class="lq-ask-in"><h3>スーパーフィーバーモード はいる？</h3>
-      <p>ときどき <b>むずかしい もんだい</b>（いまの だんより 2〜3だん 上）が でるよ。<br>せいかいすると コインが <b>4ばい いじょう</b>！ まちがえると おわるよ。</p>
+      <p>${msg || 'ときどき <b>むずかしい もんだい</b>（いまの だんより 2〜3だん 上）が でるよ。<br>せいかいすると コインが <b>4ばい いじょう</b>！ まちがえると おわるよ。'}</p>
       <div class="lq-ask-btns"><button type="button" class="btn primary" data-v="1">はいる</button><button type="button" class="btn" data-v="0">はいらない</button></div></div>`;
     document.body.appendChild(ov);
     ov.onclick = (e) => { const b = e.target.closest('button'); if (!b) return; sfx.tap(); ov.remove(); res(b.dataset.v === '1'); };
