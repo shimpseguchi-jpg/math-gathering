@@ -2955,3 +2955,10 @@ main.cw-battle .eb-empty { color: #b8b49c; }
 .cw-fx { margin: -4px 0 12px; text-align: center; font-size: 13px; color: #cfc6a8; }
 /* バトル：カードの 中の P/T を かくし、右下の いまの P/T（ダメージ つき）1つに */
 main.cw-battle .eb-card .card-pt { display: none; }
+
+/* ==== 第45弾：ぶんしょうもんだい ② の「わからない」ボタン（とけない もんだい tokenai で せいかい）==== */
+.lq-bact .btn { white-space: nowrap; padding-left: 6px; padding-right: 6px; font-size: clamp(14px, 3.9vw, 18px); } /* 3つ ならぶ ので 1ぎょうに */
+.lq-bact .lq-unk { font-weight: 900; font-size: clamp(15px, 4vw, 19px); background: #f3efff; color: #4a2fa0; border: 2px dashed #8c7bb5; touch-action: manipulation; }
+.lq-note.unk { padding: 8px 14px; border-radius: 12px; background: #e9fff2; color: #0c6b38; border: 3px solid #12b35f; line-height: 1.6; animation: lq-in 0.3s ease-out; }
+.lq-board.tier .lq-note.unk { background: #0f3a22; color: #c9ffe0; border-color: #3fe08a; }
+@media (prefers-reduced-motion: reduce) { .lq-note.unk { animation: none; } }
