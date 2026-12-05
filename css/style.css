@@ -2743,13 +2743,14 @@ main.tv, :root.oripa main.pb.oripa.tv { display: block; max-width: none; width: 
 :root.oripa main.pb.oripa.tv > * { margin: 0 0 12px; }
 :root.oripa main.pb.oripa.tv > .nav-row { margin-bottom: 4px; }
 main.tv .pb-guide { max-width: none; }
-.tv-table { min-width: 1120px; font-size: 15px; }
+.tv-table { min-width: 1320px; font-size: 15px; } /* 第43弾：カードの 収集率 2れつ ぶん ひろく */
 .tv-table th, .tv-table td { padding: 10px 12px; line-height: 1.35; }
 .tv-table thead th { font-size: 14px; padding-block: 8px; }
 .tv-u b { font-size: 16px; } .tv-u small { font-size: 13px; } .tv-ok { font-size: 12px; }
 .tv-n { font-size: 16px; } .tv-at { font-size: 13px; }
 .tv-table .tv-no { min-width: 52px; font-size: 20px; box-shadow: 2px 0 0 #ece8f7; } /* ばんごう：よこに スクロールしても 左に のこる（sticky） */
 .tv-table tbody tr:nth-child(even) td, .tv-table tbody tr:nth-child(even) .tv-no { background-color: #faf8ff; }
+.tv-table .tv-col { background-color: rgba(91, 75, 214, 0.07); } .tv-col b { display: block; font-size: 16px; } .tv-col small { font-size: 12px; font-weight: 700; opacity: 0.8; } /* 第43弾：カードの 収集率（率 ＋ 内わけ） */
 .tv-table tbody tr:nth-child(even) .tv-u.clr { background-color: #e2f4e9; }
 @media (max-width: 520px) { .tv-table { min-width: 1040px; font-size: 14px; } .tv-table th, .tv-table td { padding: 8px 10px; } .tv-table .tv-no { min-width: 44px; font-size: 18px; } }
 @media (max-width: 520px) { main.tv .pb-guide { font-size: 14px; } }
