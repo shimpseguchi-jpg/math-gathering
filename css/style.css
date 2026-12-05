@@ -2980,3 +2980,32 @@ main.cw-battle .eb-card .card-pt { display: none; }
 .lq-note.unk { padding: 8px 14px; border-radius: 12px; background: #e9fff2; color: #0c6b38; border: 3px solid #12b35f; line-height: 1.6; animation: lq-in 0.3s ease-out; }
 .lq-board.tier .lq-note.unk { background: #0f3a22; color: #c9ffe0; border-color: #3fe08a; }
 @media (prefers-reduced-motion: reduce) { .lq-note.unk { animation: none; } }
+
+/* ==== 第46弾：かきかえ の くみたて（部品タイルを えらんで 漢字を くみたてる。js/ui/kakikae.js の kumiHTML）==== */
+main.kk .kk-kumi { display: flex; flex-direction: column; align-items: center; gap: 10px; width: 100%; }
+main.kk .kk-frame { width: min(100%, 300px, max(160px, 100svh - 580px)); aspect-ratio: 1; border-radius: 12px; background: #fffdf6; box-shadow: 0 3px 10px rgba(90, 70, 160, 0.18); outline: 2px solid rgba(80, 70, 130, 0.55); outline-offset: -2px; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+main.kk .kk-frame .kk-kg { stroke: rgba(120, 110, 160, 0.22); stroke-width: 0.6; stroke-dasharray: 3 3; }
+main.kk .kk-frame .kk-kp { stroke: #2f2b40; stroke-width: 4.2; }
+main.kk .kk-frame .kk-kp.new { animation: kk-in 0.25s ease-out; }
+main.kk .kk-frame .kk-kp.ng { stroke: #e5484d; stroke-dasharray: 6 4; }
+main.kk .kk-frame .kk-kf { stroke-width: 4.2; animation: kk-in 0.35s ease-out; }
+main.kk .kk-frame .kk-kf.ok { stroke: #1b5e3a; }
+main.kk .kk-frame .kk-kf.ans { stroke: #d1495b; }
+main.kk .kk-frame.pass { box-shadow: 0 0 0 4px #52b788; }
+main.kk .kk-frame.fail, main.kk .kk-frame.skip { box-shadow: 0 0 0 4px #f4a261; }
+main.kk .kk-kslots { display: flex; gap: 10px; justify-content: center; }
+main.kk .kk-kslot, main.kk .kk-ktile { position: relative; display: grid; place-items: center; padding: 4px; border-radius: 12px; background: #fff; border: 3px dashed #b9add9; touch-action: manipulation; cursor: pointer; }
+main.kk .kk-kslot { width: 64px; height: 64px; color: #8c7bb5; font-weight: 900; font-size: 22px; }
+main.kk .kk-kslot.on { border-style: solid; border-color: #6a3fd6; }
+main.kk .kk-kslot.ng, main.kk .kk-ktile.ng { border: 3px solid #e5484d; background: #ffe3e3; }
+main.kk .kk-kslot:disabled { cursor: default; opacity: 1; color: #8c7bb5; }
+main.kk .kk-kt { width: 100%; height: 100%; fill: none; stroke: #2f2b40; stroke-linecap: round; stroke-linejoin: round; }
+main.kk .kk-x { position: absolute; top: -10px; right: -8px; width: 26px; height: 26px; border-radius: 50%; background: #e5484d; color: #fff; font-style: normal; font-weight: 900; font-size: 18px; line-height: 26px; text-align: center; }
+main.kk .kk-kguide { margin: 0; font-size: 15px; font-weight: 700; text-align: center; color: #4a2fa0; }
+main.kk .kk-ktiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(72px, 1fr)); gap: 10px; }
+@media (orientation: portrait), (max-width: 700px) { main.kk .kk-ktile { aspect-ratio: auto; height: 76px; } main.kk .kk-kguide { font-size: 14px; } }
+main.kk .kk-ktile { aspect-ratio: 1; min-height: 72px; border-style: solid; border-color: #c9bfe8; box-shadow: 0 3px 0 #c9bfe8; }
+main.kk .kk-ktile.used { opacity: 0.45; box-shadow: none; transform: translateY(2px); }
+main.kk .kk-ktile.used.ng { opacity: 1; }
+@keyframes kk-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { main.kk .kk-frame .kk-kp.new, main.kk .kk-frame .kk-kf { animation: none; } }

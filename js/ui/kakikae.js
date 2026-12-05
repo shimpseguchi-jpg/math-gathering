@@ -6,6 +6,7 @@
 // 「ひょう」：五十音の ひょう（漢字の もんだいでは 1年の 漢字）。見るだけ（ひらいた 回数などは きろく しない）
 import { KK_KATA_WORDS, KK_KANJI_WORDS, KK_KANJI } from '../data/kakikae.js';
 import { judgeCell, cellModel, kataToHira, hiraToKata } from '../engine/kakikae.js';
+import { KUMI_RATE, KUMI_WORDS, kumiTiles, kumiOk, fitStrokes } from '../engine/kumitate.js'; // 第46弾：くみたて
 import { mult, LEARN_GP, CLEAR_OK } from '../data/learn.js';
 import { addEarn } from '../data/totals.js'; // 第30弾
 import { notePackOk } from '../data/packwait.js'; // 第37弾
@@ -25,13 +26,18 @@ const K = () => { const l = L(); l.kaki ||= { ok: 0, clear: 0 }; return l.kaki; 
 // ctx：{ app, get, save, back（がくしゅうの メニューへ）, gp(n, why), pop(html, cls, ms), cheer(combo) }
 export function kakiStart(ctx) { C = ctx; Q = null; next(); render(); }
 
+// くみたての わりあい：テスト（#dbg）の ときだけ かえられる。sessionStorage の kk-kumi（0：出さない・1：漢字は いつも くみたて・auto：ほんとうの きまり）が なければ window.__kkKumi
+const kumiRate = () => { if (!/dbg/.test(location.hash)) return KUMI_RATE; const v = sessionStorage.getItem('kk-kumi') ?? (window.__kkKumi != null ? String(window.__kkKumi) : null); return v != null && v !== '' && v !== 'auto' ? +v : KUMI_RATE; };
 const pickFresh = (list, key) => { const a = list.filter((x) => !recent.includes(key(x))); const x = a[Math.floor(Math.random() * a.length)] || list[0]; recent = [...recent.slice(-11), key(x)]; return x; };
 function next() {
   // 2しゅるいを まぜる（おなじ しゅるいが 3かい つづかない ていど）
   const form = lastForm && Math.random() < 0.35 ? lastForm : lastForm === 'kata' ? 'kanji' : lastForm === 'kanji' ? 'kata' : Math.random() < 0.5 ? 'kata' : 'kanji';
   lastForm = form;
   if (form === 'kata') { const w = pickFresh(KK_KATA_WORDS, (x) => x); Q = { form, word: w, prompt: kataToHira(w), cells: [...w] }; }
-  else { const it = pickFresh(KK_KANJI_WORDS, (x) => `${x.c}:${x.pre}${x.yomi}${x.post}`); Q = { form, item: it, cells: [it.c] }; }
+  else if (Math.random() < kumiRate()) { // 第46弾：くみたて（漢字の もんだいの やく 3わり。部品に 分けられる 字だけ）
+    const it = pickFresh(KUMI_WORDS, (x) => `${x.c}:${x.pre}${x.yomi}${x.post}`);
+    Q = { form, kumi: true, item: it, cells: [it.c], tiles: kumiTiles(it.c), slots: [] };
+  } else { const it = pickFresh(KK_KANJI_WORDS, (x) => `${x.c}:${x.pre}${x.yomi}${x.post}`); Q = { form, item: it, cells: [it.c] }; }
   Q.pads = Q.cells.map(() => []); Q.done = false; Q.result = ''; Q.ok = [];
 }
 
@@ -42,23 +48,55 @@ function render() {
   const one = Q.cells.length === 1;
   const prompt = Q.form === 'kata'
     ? `<p class="kk-sub">この ことばを、<b>カタカナ</b>で かこう（1マスに 1もじ）。</p><div class="kk-big" id="kk-prompt">${esc(Q.prompt)}</div>`
-    : `<p class="kk-sub">「　」の ことばを、<b>かんじ</b>で かこう。</p><div class="kk-big s" id="kk-prompt">${esc(Q.item.pre)}<em>「${esc(Q.item.yomi)}」</em>${esc(Q.item.post)}</div>`;
+    : `<p class="kk-sub">「　」の ことばを、<b>かんじ</b>で ${Q.kumi ? 'くみたてよう（ぶひんを えらんでね）' : 'かこう'}。</p><div class="kk-big s" id="kk-prompt">${esc(Q.item.pre)}<em>「${esc(Q.item.yomi)}」</em>${esc(Q.item.post)}</div>`;
   const pads = Q.cells.map((ch, i) => `<div class="kk-padw ${one ? 'one' : ''} ${Q.done ? (Q.ok[i] ? 'okc' : 'ngc') : ''}"><canvas class="kk-pad" data-i="${i}"></canvas>${Q.done ? `<div class="kk-ans">${esc(ch)}</div>` : `<button type="button" class="btn kk-clear" data-clear="${i}">けす</button>`}</div>`).join('');
   const fb = !Q.done ? '' : Q.result === 'pass'
-    ? `<div class="kk-fb good" id="kk-fb" data-res="pass"><b>できた！</b> おもいだして かけたね。</div>`
-    : `<div class="kk-fb" id="kk-fb" data-res="${Q.result}"><b>こたえ：${esc(Q.cells.join(''))}</b><span>${Q.result === 'skip' ? 'だいじょうぶ。' : 'おしい！ '}あかい うすい 字が お手本だよ。つぎも ちょうせん しよう</span></div>`;
+    ? `<div class="kk-fb good" id="kk-fb" data-res="pass"><b>できた！</b> ${Q.kumi ? 'ぶひんで くみたてられたね。' : 'おもいだして かけたね。'}</div>`
+    : `<div class="kk-fb" id="kk-fb" data-res="${Q.result}"><b>こたえ：${esc(Q.cells.join(''))}</b><span>${Q.result === 'skip' ? 'だいじょうぶ。' : 'おしい！ '}${Q.kumi ? `わくの 字が こたえだよ（${Q.tiles.filter((t) => t.ok).map((t) => esc(t.el)).join(' と ')}）` : 'あかい うすい 字が お手本だよ'}。つぎも ちょうせん しよう</span></div>`;
   app().innerHTML = `<main class="zukan construct pb lq pop kk ${c >= 10 ? 'fv10' : c >= 5 ? 'fv' : ''}" data-unit="kaki" data-form="${Q.form}">
     <div class="lq-top"><button type="button" class="btn ghost nav-back" data-menu="1">◀ もどる</button><h2>かきかえ <i class="lq-dan-chip kk-kind">${Q.form === 'kata' ? 'カタカナ' : 'かんじ'}</i></h2><span class="lq-coin">コイン <b id="lq-coin">${S().pts}</b></span></div>
     <div class="lq-bar">${cb}<span class="lq-dcoin" id="kk-coin">かけると <b>${KAKI_COIN * m}</b>コイン${m > 1 ? `<small>（${KAKI_COIN}×${m}ばい）</small>` : ''}</span></div>
-    <div class="lq-board kk-board" id="kk-board">${prompt}<div class="kk-pads" id="kk-pads" style="--n:${Q.cells.length}">${pads}</div>${fb}</div>
+    <div class="lq-board kk-board" id="kk-board">${prompt}${Q.kumi ? kumiHTML() : `<div class="kk-pads" id="kk-pads" style="--n:${Q.cells.length}">${pads}</div>`}${fb}</div>
     <div class="lq-side kk-side">
+      ${Q.kumi && !Q.done ? kumiTilesHTML() : ''}
       ${Q.done ? '<button type="button" class="btn primary kk-next" data-next="1">つぎへ ▶</button>'
-        : '<button type="button" class="btn primary kk-done" data-done="1">できた！</button><button type="button" class="btn ghost kk-skip" data-skip="1">わからない</button>'}
+        : `<button type="button" class="btn primary kk-done" data-done="1" ${Q.kumi && Q.slots.length < Q.tiles.filter((t) => t.ok).length ? 'disabled' : ''}>できた！</button><button type="button" class="btn ghost kk-skip" data-skip="1">わからない</button>`}
       <button type="button" class="btn kk-hyo" data-hyo="1">ひょう</button>
     </div>
   </main>`;
   app().onclick = click;
   initPads();
+}
+// ---- くみたて（第46弾）：うえの わく に えらんだ 部品が くみあがる。できたら 本物の 字形で 出す ----
+const pathD = (strokes) => strokes.map((st) => `M${st.map((p) => p.join(' ')).join('L')}`).join('');
+const svgOf = (strokes, cls, w) => `<svg viewBox="0 0 100 100" class="${cls}" aria-hidden="true"><path d="${pathD(strokes)}" stroke-width="${w}"/></svg>`;
+const GRID = '<path class="kk-kg" d="M50 0V100M0 50H100"/>';
+function kumiHTML() {
+  const need = Q.tiles.filter((t) => t.ok).length, full = cellModel(Q.cells[0]).strokes;
+  // わく：できる まえは えらんだ 部品を もとの 字の 中の 位置に（まちがいの 部品は あかく）。こたえあわせの あとは 本物の 字形
+  const body = Q.done ? `<path class="kk-kf ${Q.result === 'pass' ? 'ok' : 'ans'}" d="${pathD(full)}"/>`
+    : Q.slots.map((id, i) => { const t = Q.tiles[id]; return `<path class="kk-kp ${t.ok ? '' : 'ng'} ${i === Q.slots.length - 1 && id === Q.last ? 'new' : ''}" d="${pathD(t.strokes)}"/>`; }).join(''); // うごきは いま えらんだ 部品 だけ
+  const slots = Array.from({ length: need }, (_, i) => {
+    const id = Q.slots[i], t = id == null ? null : Q.tiles[id];
+    return `<button type="button" class="kk-kslot ${t ? (t.ok ? 'on' : 'on ng') : ''}" data-kslot="${i}" ${Q.done || !t ? 'disabled' : ''} aria-label="${i + 1}こめ${t ? '' : '（あき）'}">${t ? svgOf(fitStrokes(t.strokes), 'kk-kt', 7) : `<span>${i + 1}</span>`}${t && !t.ok ? '<i class="kk-x">×</i>' : ''}</button>`;
+  }).join('');
+  return `<div class="kk-kumi" id="kk-kumi"><svg viewBox="0 0 100 100" class="kk-frame ${Q.done ? Q.result : ''}" id="kk-frame" data-n="${Q.slots.length}">${GRID}${body}</svg>
+    <div class="kk-kslots" id="kk-kslots">${slots}</div></div>`;
+}
+// 部品タイル（えらんだ タイルは うすく。もう いちど おすと はずす。おとりは その場で ×）
+function kumiTilesHTML() {
+  return `<p class="kk-kguide">ぶひんを えらぶと うえの わくに くみあがるよ。<br><small>ちがう ぶひんは タップで はずせる</small></p><div class="kk-ktiles" id="kk-ktiles">${Q.tiles.map((t) => {
+    const used = Q.slots.includes(t.id);
+    return `<button type="button" class="kk-ktile ${used ? 'used' : ''} ${used && !t.ok ? 'ng' : ''}" data-ktile="${t.id}" aria-label="ぶひん ${t.id + 1}${used ? '（えらんだ）' : ''}">${svgOf(fitStrokes(t.strokes), 'kk-kt', 7)}${used && !t.ok ? '<i class="kk-x">×</i>' : ''}</button>`;
+  }).join('')}</div>`;
+}
+// タイルを おす：あいて いる わくへ（えらんだ じゅん）。えらんだ タイルを もう いちど おすと はずす。ちがう 部品は その場で ×（ミスは こたえあわせの ときだけ かぞえる）
+function kumiTap(id) {
+  if (Q.done) return;
+  const k = Q.slots.indexOf(id);
+  if (k >= 0) { Q.slots.splice(k, 1); sfx.tap(); return render(); }
+  if (Q.slots.length >= Q.tiles.filter((t) => t.ok).length) return toast('わくが いっぱい だよ。はずす ときは えらんだ ぶひんを タップしてね');
+  Q.slots.push(id); Q.last = id; sfx.tap(); render(); Q.last = null;
 }
 
 // ---- マス（canvas）：かきとりの kkInitPads・kkDrawPad の うつし ----
@@ -138,8 +176,9 @@ function initPads() {
 // ---- こたえあわせ ----
 function judge(skip) {
   if (Q.done) return;
-  if (!skip && !Q.pads.every((p) => p.length)) return toast(Q.cells.length > 1 ? 'ぜんぶの マスに かいてね。わからない ときは「わからない」で だいじょうぶ' : 'かいてから おしてね。わからない ときは「わからない」で だいじょうぶ');
-  Q.ok = Q.cells.map((c, i) => !skip && judgeCell(c, Q.pads[i]));
+  if (Q.kumi && !skip && Q.slots.length < Q.tiles.filter((t) => t.ok).length) return toast('ぶひんを ぜんぶ えらんでね。わからない ときは「わからない」で だいじょうぶ');
+  if (!Q.kumi && !skip && !Q.pads.every((p) => p.length)) return toast(Q.cells.length > 1 ? 'ぜんぶの マスに かいてね。わからない ときは「わからない」で だいじょうぶ' : 'かいてから おしてね。わからない ときは「わからない」で だいじょうぶ');
+  Q.ok = Q.kumi ? [!skip && kumiOk(Q.tiles, Q.slots)] : Q.cells.map((c, i) => !skip && judgeCell(c, Q.pads[i]));
   Q.result = skip ? 'skip' : Q.ok.every(Boolean) ? 'pass' : 'fail';
   Q.done = true;
   const l = L(), k = K();
@@ -161,6 +200,8 @@ function click(e) {
   const b = e.target.closest('button'); if (!b || b.disabled) return;
   const d = b.dataset;
   if (d.menu) { sfx.tap(); Q = null; return C.back(); }
+  if (d.ktile != null) return kumiTap(+d.ktile);
+  if (d.kslot != null) { const id = Q.slots[+d.kslot]; return id == null ? undefined : kumiTap(id); }
   if (d.clear != null) { if (Q.done) return; Q.pads[+d.clear] = []; drawPad(+d.clear); return; }
   if (d.done) return judge(false);
   if (d.skip) return judge(true);
@@ -182,7 +223,7 @@ function hyo() {
 }
 
 // テスト用（e2e_oripa）：いまの もんだい・マスに 画を かきこむ・お手本の 画
-export const kakiPeek = () => (Q ? { form: Q.form, cells: Q.cells.join(''), prompt: Q.form === 'kata' ? Q.prompt : `${Q.item.pre}「${Q.item.yomi}」${Q.item.post}`, done: Q.done, result: Q.result, ok: Q.ok, pads: Q.pads.map((p) => p.length), combo: L().combo } : null);
+export const kakiPeek = () => (Q ? { form: Q.form, kumi: !!Q.kumi, tiles: Q.tiles ? Q.tiles.map((t) => ({ id: t.id, el: t.el, c: t.c, ok: t.ok, n: t.strokes.length })) : null, slots: Q.slots ? Q.slots.slice() : null, cells: Q.cells.join(''), prompt: Q.form === 'kata' ? Q.prompt : `${Q.item.pre}「${Q.item.yomi}」${Q.item.post}`, done: Q.done, result: Q.result, ok: Q.ok, pads: Q.pads.map((p) => p.length), combo: L().combo } : null);
 export const kakiWrite = (i, strokes) => { if (!Q || Q.done) return; Q.pads[i] = strokes.map((s) => s.map((p) => p.slice())); drawPad(i); };
 export const kakiModel = (c) => cellModel(c).strokes;
 // テスト用：マスの 画面の 位置と canvas の 画素（そろって いるか）

@@ -420,5 +420,41 @@ for (const u of ['add', 'sub', 'mix', 'mul']) {
   check('第45弾 tokenai：B10 の もんだい（newQ）に まざり、none・why を もつ（ふつうの もんだいは none なし）', qt.length > 40 && qt.every((q) => q.word && q.why && q.ans === null && q.type === 'tokenai') && qs.filter((q) => !q.none).every((q) => q.ans != null && !q.why));
 }
 
+// ---- 第46弾：かきかえの くみたて（部品テーブル・タイル・はんてい）----
+{
+  const { KM_PARTS } = await import('../js/data/kumitate.js');
+  const { KK_STROKES, KK_KANJI, KK_KANJI_WORDS } = await import('../js/data/kakikae.js');
+  const { KUMI_RATE, KUMI_WORDS, partsOf, kumiTiles, kumiOk, decoysOf, fitStrokes } = await import('../js/engine/kumitate.js');
+  const LIST = '右音下花貝気九休玉空犬見校四字七出上森正青千早草足村男中町天百文名林六';
+  const ks = Object.keys(KM_PARTS), g1 = KK_KANJI.map((k) => k[0]);
+  check(`第46弾 くみたて：対象は 1年漢字 ${g1.length}字の うち ${ks.length}字（${LIST}）`, ks.length === 35 && ks.join('') === LIST && ks.every((c) => g1.includes(c)), ks.join(''));
+  // 部品の 画を あわせると もとの 字形と 一致：画の 番号が ちょうど 1かいずつ・その じゅんに ならべた 画の 文字列 ＝ KK_STROKES
+  const bad = ks.filter((c) => {
+    const all = KK_STROKES[c].split(','), idx = KM_PARTS[c].flatMap(([, s]) => s).sort((a, b) => a - b);
+    return idx.join() !== all.map((_, i) => i).join() || idx.map((i) => all[i]).join(',') !== KK_STROKES[c] || partsOf(c).reduce((n, p) => n + p.strokes.length, 0) !== all.length;
+  });
+  check('第46弾 くみたて：どの 字も 部品の 画を あわせると もとの 字形と 一致（画が ちょうど 1かいずつ・もれ なし・かさなり なし）', bad.length === 0, bad.join(''));
+  check('第46弾 くみたて：部品は 2〜3こ・どれも なまえ（KanjiVG の 要素）が ある・1つの 部品に 画が 1つ いじょう', ks.every((c) => KM_PARTS[c].length >= 2 && KM_PARTS[c].length <= 3 && KM_PARTS[c].every(([el, s]) => el && s.length >= 1)));
+  const out = g1.filter((c) => !KM_PARTS[c]);
+  check(`第46弾 くみたて：分けられない 字（${out.length}字）は 対象外（いままで どおり 手書きだけ）`, out.length === g1.length - ks.length && out.every((c) => !KUMI_WORDS.some((w) => w.c === c)), out.join(''));
+  check('第46弾 くみたて：くみたての ことばは 対象の 字の ことば だけ・35字 ぜんぶに ことばが ある', KUMI_WORDS.every((w) => KM_PARTS[w.c]) && ks.every((c) => KUMI_WORDS.some((w) => w.c === c)) && KUMI_WORDS.length === KK_KANJI_WORDS.filter((w) => KM_PARTS[w.c]).length, `${KUMI_WORDS.length}もん`);
+  check('第46弾 くみたて：漢字の もんだいの 3わり（KUMI_RATE 0.3）', KUMI_RATE === 0.3);
+  // タイル：正しい 部品 ぜんぶ ＋ おとり 1〜2こ（なまえが ちがう）・ならびは まぜる
+  let okT = true, n1 = 0, n2 = 0, first = new Set();
+  for (let i = 0; i < 3000; i++) {
+    const c = ks[i % ks.length], t = kumiTiles(c), good = t.filter((x) => x.ok), dec = t.filter((x) => !x.ok), own = new Set(good.map((x) => x.el));
+    if (good.length !== KM_PARTS[c].length || good.some((x) => x.c !== c) || dec.length < 1 || dec.length > 2 || dec.some((x) => own.has(x.el) || x.c === c) || new Set(dec.map((x) => x.el)).size !== dec.length || t.some((x, j) => x.id !== j)) okT = false;
+    if (dec.length === 1) n1++; else n2++;
+    first.add(t[0].ok);
+  }
+  check('第46弾 くみたて：タイルは 正しい 部品 2〜3こ ＋ おとり 1〜2こ（ほかの 字の 部品で なまえが かぶらない）・ならびは まぜる', okT && n1 > 1000 && n2 > 1000 && first.size === 2, `おとり1こ ${n1}・2こ ${n2}`);
+  const t = kumiTiles('休'), g = t.filter((x) => x.ok).map((x) => x.id), d = t.filter((x) => !x.ok).map((x) => x.id);
+  check('第46弾 くみたて：はんてい（正しい 部品 ぜんぶで せいかい・じゅんばんは とわない・おとりが 入ると まちがい・たりないと まちがい）', kumiOk(t, g) && kumiOk(t, [...g].reverse()) && !kumiOk(t, [g[0], d[0]]) && !kumiOk(t, [g[0]]) && !kumiOk(t, [...g, d[0]]));
+  const lin = kumiTiles('林').filter((x) => x.ok);
+  check('第46弾 くみたて：林は 木 ＋ 木（2まいの タイルは かたちが ちがう・どちらも せいかい）・四は 囗（とびとびの 画）＋ 儿', lin.length === 2 && lin.every((x) => x.el === '木') && JSON.stringify(lin[0].strokes) !== JSON.stringify(lin[1].strokes) && KM_PARTS['四'].map(([e, s]) => `${e}${s.join('')}`).join() === '囗014,儿23' && decoysOf('林', 2).every((x) => x.el !== '木'));
+  const fs = fitStrokes(partsOf('休')[0].strokes).flat();
+  check('第46弾 くみたて：タイルの 絵は 0〜100 の 中に おさまる', fs.every(([x, y]) => x >= 0 && x <= 100 && y >= 0 && y <= 100));
+}
+
 console.log(fails ? `FAILED: ${fails} / ${n}` : `ALL OK（${n}）`);
 process.exit(fails ? 1 : 0);
