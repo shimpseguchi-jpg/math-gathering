@@ -33,6 +33,8 @@ const isPlainOk = (r) => r.n > 0 && r.plain === r.n && r.extra === 0 && r.name &
 const TRIES = Number(process.env.TRIES || 12);
 const CHROME = process.env.CHROME || '/opt/pw-browsers/chromium-1194/chrome-linux/chrome';
 const browser = await chromium.launch(existsSync(CHROME) ? { executablePath: CHROME } : {});
+// 第46弾：かきかえの くみたて（漢字の 3わり）は、手書きを しらべる まえからの テストでは 出さない（#dbg の window.__kkKumi＝0。file: では はじめの スクリプトから sessionStorage に かけない）。第46弾の テストで わりあい・くみたてを しらべる
+{ const np = browser.newPage.bind(browser); browser.newPage = async (o) => { const p = await np(o); await p.addInitScript(() => { window.__kkKumi = 0; }); return p; }; }
 const page = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true });
 await page.addInitScript(() => { window.__pbNoWait = true; window.__pbNoBp = true; }); // バトルポイント（第27弾）も この page では へらない（さいごの テストで しらべる）。 // パックの あける 間（第21弾）は この page では かぞえない（さいごの テストで しらべる）
 const errors = [], fails = [], outside = [];
@@ -2063,6 +2065,81 @@ check('はじめから やりなおす：コイン 200・せいちょうポイ�
   await pg.click(`[data-tok="${q.kw[0]}"]`); await pg.waitForTimeout(150);
   const tpi = await tapsOk(), fit = await pg.evaluate(() => document.scrollingElement.scrollHeight <= innerHeight + 1 && document.querySelector('[data-unk]').getBoundingClientRect().bottom <= innerHeight);
   check('第45弾：iPad よこ：② の「わからない」も 1画面・タップの かさなり なし', fit && !tpi.pairs.length && !tpi.near.length && !tpi.nav, JSON.stringify({ fit, tpi }));
+  await pg.close();
+}
+
+// ---- 第46弾：かきかえの くみたて（部品タイルを えらんで 漢字を くみたてる。docs/SANSU_ORIPA.md 46章）----
+{
+  const { tapOverlaps, navCheck } = await import(pathToFileURL(join(ROOT, 'tools/tapcheck.mjs')).href);
+  const { KK_STROKES } = await import(pathToFileURL(join(ROOT, 'js/data/kakikae.js')).href);
+  const pg = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true });
+  await pg.addInitScript(() => { window.__pbNoWait = true; window.__pbNoBp = true; });
+  pg.on('pageerror', (e) => errors.push(e.message));
+  pg.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  await pg.goto(url); await pg.evaluate(() => localStorage.clear()); await pg.reload(); await pg.locator('.oripa-doors').waitFor();
+  const kq = () => pg.evaluate(() => window.__oripaTest.kaki());
+  const st = () => pg.evaluate((k) => JSON.parse(localStorage.getItem(k)), KEY);
+  const tapsOk = async () => { const r = await tapOverlaps(pg); const n = await navCheck(pg); return { pairs: r.pairs.map((x) => `${x.a}×${x.b}`), near: r.near.map((x) => `${x.a}×${x.b}`), nav: n.ok ? '' : n.why }; };
+  await pg.click('.oripa-doors [data-go=learn]'); await pg.click('[data-kaki]'); await pg.locator('main.kk').waitFor();
+  // わりあい：ほんとうの きまり（kk-kumi＝auto）で 220もん。くみたては 漢字の もんだいの やく 3わり・カタカナには 出ない
+  await pg.evaluate(() => window.__oripaTest.kumi(null));
+  const seen = [];
+  for (let i = 0; i < 220; i++) { await pg.click('[data-next]').catch(() => {}); const q = await kq(); seen.push({ form: q.form, kumi: q.kumi, c: q.cells }); await pg.click('[data-skip]'); }
+  const kan = seen.filter((x) => x.form === 'kanji'), ku = kan.filter((x) => x.kumi), r = ku.length / kan.length;
+  check('第46弾 くみたて：漢字の もんだいの やく 3わりが くみたて（カタカナは いつも 手書き）・くみたては 部品に 分けられる 字だけ', r > 0.15 && r < 0.45 && !seen.some((x) => x.form === 'kata' && x.kumi) && ku.every((x) => '右音下花貝気九休玉空犬見校四字七出上森正青千早草足村男中町天百文名林六'.includes(x.c)), `漢字 ${kan.length}もん中 くみたて ${ku.length}（${(r * 100).toFixed(0)}%）`);
+  // ここからは かならず くみたて（kk-kumi＝1）・カタカナは とばす
+  await pg.evaluate(() => window.__oripaTest.kumi(1));
+  const kumiQ = async () => { for (let i = 0; i < 30; i++) { await pg.click('[data-next]').catch(() => {}); const q = await kq(); if (q.kumi && !q.done) return q; await pg.click('[data-skip]'); } return null; };
+  await pg.click('[data-next]').catch(() => {});
+  let q = await kumiQ();
+  const need = q.tiles.filter((t) => t.ok), dec = q.tiles.filter((t) => !t.ok);
+  const v0 = await pg.evaluate(() => ({ slots: document.querySelectorAll('#kk-kslots .kk-kslot').length, tiles: document.querySelectorAll('#kk-ktiles .kk-ktile').length, parts: document.querySelectorAll('#kk-frame .kk-kp').length, done: document.querySelector('[data-done]').disabled, pads: document.querySelectorAll('canvas.kk-pad').length, prompt: document.getElementById('kk-prompt')?.innerText || '', sub: document.querySelector('.kk-sub')?.innerText || '' }));
+  check('第46弾 くみたて：ことばと よみを 出し、した に 部品タイル（正しい 部品 2〜3 ＋ おとり 1〜2）。うえの わくは からっぽ・わくの 数 ＝ 正しい 部品の 数・「できた！」は まだ おせない・手書きの マスは ない',
+    need.length >= 2 && need.length <= 3 && dec.length >= 1 && dec.length <= 2 && v0.slots === need.length && v0.tiles === q.tiles.length && v0.parts === 0 && v0.done === true && v0.pads === 0 && /「.+」/.test(v0.prompt) && /くみたて/.test(v0.sub), JSON.stringify({ c: q.cells, tiles: q.tiles.map((t) => `${t.el}${t.ok ? '' : '×'}`), v0 }));
+  await pg.screenshot({ path: `${out}/oripa_46_kumi.png` });
+  const tp = await tapsOk();
+  check('第46弾 くみたて：スマホ たて：タイル・わく・「できた！」の タップの かさなり なし', !tp.pairs.length && !tp.near.length && !tp.nav, JSON.stringify(tp));
+  // タップした じゅんに わくへ くみあがる
+  const s0 = await st();
+  await pg.click(`[data-ktile="${need[0].id}"]`);
+  const q1 = await kq(), f1 = await pg.evaluate(() => ({ parts: document.querySelectorAll('#kk-frame .kk-kp').length, on: document.querySelectorAll('#kk-kslots .kk-kslot.on').length, used: document.querySelectorAll('#kk-ktiles .kk-ktile.used').length }));
+  check('第46弾 くみたて：タイルを おすと うえの わくに くみあがる（1つめの わく・わくの 中に その 部品）', q1.slots.join() === String(need[0].id) && f1.parts === 1 && f1.on === 1 && f1.used === 1, JSON.stringify(f1));
+  // おとりを えらぶと その場で ×（ミスは まだ かぞえない）→ もう いちど おすと はずれて えらびなおせる
+  await pg.click(`[data-ktile="${dec[0].id}"]`);
+  const q2 = await kq(), f2 = await pg.evaluate(() => ({ x: document.querySelectorAll('.kk-x').length, ngT: document.querySelectorAll('#kk-ktiles .kk-ktile.ng').length, ngS: document.querySelectorAll('#kk-kslots .kk-kslot.ng').length, ngP: document.querySelectorAll('#kk-frame .kk-kp.ng').length })), s2 = await st();
+  check('第46弾 くみたて：ちがう 部品を えらぶと その場で ×（タイル・わく とも）。ミスは まだ かぞえない（れんぞく・コイン・ごうかく そのまま）', q2.slots.length === 2 && f2.x >= 2 && f2.ngT === 1 && f2.ngS === 1 && f2.ngP === 1 && !q2.done && s2.learn.combo === s0.learn.combo && s2.pts === s0.pts && s2.learn.kaki.ok === s0.learn.kaki.ok, JSON.stringify(f2));
+  await pg.click(`[data-ktile="${dec[0].id}"]`);
+  const q3 = await kq(), f3 = await pg.evaluate(() => document.querySelectorAll('.kk-x').length);
+  check('第46弾 くみたて：× の 部品を もう いちど おすと はずれて えらびなおせる', q3.slots.join() === String(need[0].id) && f3 === 0 && !q3.done);
+  // わくの 部品を おしても はずせる → もどして のこりを えらぶ → 「できた！」で せいかい（本物の 字形）
+  await pg.click('[data-kslot="0"]'); const q4 = await kq();
+  for (const t of need) await pg.click(`[data-ktile="${t.id}"]`);
+  const en = await pg.evaluate(() => !document.querySelector('[data-done]').disabled);
+  await pg.click('[data-done]'); await pg.waitForTimeout(300);
+  const q5 = await kq(), s5 = await st(), f5 = await pg.evaluate(() => { const p = document.querySelector('#kk-frame .kk-kf'); return { ok: !!p && p.classList.contains('ok'), n: p ? (p.getAttribute('d').match(/M/g) || []).length : 0, fb: document.getElementById('kk-fb')?.innerText.replace(/\s+/g, ' ') || '', tiles: document.querySelectorAll('.kk-ktile').length }; });
+  check('第46弾 くみたて：わくの 部品を おしても はずせる。正しい 部品を ぜんぶ えらぶと「できた！」が おせて せいかい（わくは 本物の 字形・タイルは しまう）', q4.slots.length === 0 && en && q5.done && q5.result === 'pass' && f5.ok && f5.n === KK_STROKES[q.cells].split(',').length && /できた/.test(f5.fb) && f5.tiles === 0, JSON.stringify(f5));
+  check('第46弾 くみたて：せいかいの コインは かきかえと おなじ（20 × ばいりつ）・ごうかくの 数（kaki.ok）に たす・れんぞく ＋1', s5.pts - s0.pts === 20 && s5.learn.kaki.ok === s0.learn.kaki.ok + 1 && s5.learn.combo === s0.learn.combo + 1 && Object.keys(s5.learn.kaki).sort().join() === 'clear,ok', `コイン +${s5.pts - s0.pts}・ok ${s0.learn.kaki.ok}→${s5.learn.kaki.ok}・${Object.keys(s5.learn.kaki)}`);
+  // まちがい：おとりを 入れた まま「できた！」→ ふごうかく（ここで ミス）・こたえを 見せる
+  q = await kumiQ();
+  const n2 = q.tiles.filter((t) => t.ok), d2 = q.tiles.find((t) => !t.ok), s6 = await st();
+  for (const t of [...n2.slice(1), d2]) await pg.click(`[data-ktile="${t.id}"]`);
+  await pg.click('[data-done]'); await pg.waitForTimeout(300);
+  const q7 = await kq(), s7 = await st(), f7 = await pg.evaluate(() => ({ ans: !!document.querySelector('#kk-frame .kk-kf.ans'), fb: document.getElementById('kk-fb')?.innerText.replace(/\s+/g, ' ') || '' }));
+  await pg.screenshot({ path: `${out}/oripa_46_kumi_ng.png` });
+  check('第46弾 くみたて：おとりが 入った まま「できた！」→ まちがい（ここで ミス：れんぞく 0・コイン なし・ごうかく そのまま）。わくに こたえの 字形・こたえの 部品の なまえ', q7.done && q7.result === 'fail' && s7.learn.combo === 0 && s7.pts === s6.pts && s7.learn.kaki.ok === s6.learn.kaki.ok && f7.ans && f7.fb.includes(`こたえ：${q.cells}`) && n2.every((t) => f7.fb.includes(t.el)), f7.fb);
+  // フィーバーの ばいりつ：5れんぞく めで ×2（もんだいは かわらない）
+  // カタカナは 手本で かいて ごうかく（とばすと れんぞくが 0 に なる）。4れんぞくの つぎが くみたて に なるまで やりなおす
+  const solveAny = async () => { const x = await kq(); if (x.kumi) { for (const t of x.tiles.filter((y) => y.ok)) await pg.click(`[data-ktile="${t.id}"]`); } else await pg.evaluate(() => { const T = window.__oripaTest, z = T.kaki(); [...z.cells].forEach((c, i) => T.kakiWrite(i, T.kakiModel(c))); }); await pg.click('[data-done]'); await pg.waitForTimeout(250); await pg.click('[data-next]').catch(() => {}); };
+  for (let i = 0; i < 80; i++) { const x = await kq(); if (x.done) { await pg.click('[data-next]').catch(() => {}); continue; } if (x.combo === 4 && x.kumi) break; if (x.combo >= 4) { await pg.click('[data-skip]'); await pg.click('[data-next]').catch(() => {}); continue; } await solveAny(); }
+  q = await kq(); const s8 = await st();
+  for (const t of q.tiles.filter((x) => x.ok)) await pg.click(`[data-ktile="${t.id}"]`);
+  await pg.click('[data-done]'); await pg.waitForTimeout(300); const s9 = await st(), sk = await pg.evaluate(() => document.querySelectorAll('#lq-ask').length);
+  check('第46弾 くみたて：フィーバーは ばいりつ だけ（5れんぞくで 20×2＝40）・スーパーフィーバーの さそいは 出ない', s9.pts - s8.pts === 40 && s9.learn.combo === 5 && sk === 0, `+${s9.pts - s8.pts}・combo ${s9.learn.combo}`);
+  // iPad よこ：1画面・タップの かさなり なし
+  await pg.setViewportSize({ width: 1180, height: 820 }); q = await kumiQ(); await pg.waitForTimeout(200);
+  const tpi = await tapsOk(), fit = await pg.evaluate(() => document.scrollingElement.scrollHeight <= innerHeight + 1 && [...document.querySelectorAll('.kk-ktile, [data-done], #kk-frame')].every((e) => e.getBoundingClientRect().bottom <= innerHeight));
+  await pg.screenshot({ path: `${out}/oripa_46_kumi_ipad.png` });
+  check('第46弾 くみたて：iPad よこ：わく・タイル・「できた！」が 1画面・タップの かさなり なし', fit && !tpi.pairs.length && !tpi.near.length && !tpi.nav, JSON.stringify({ fit, tpi }));
   await pg.close();
 }
 
