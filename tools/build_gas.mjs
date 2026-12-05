@@ -100,10 +100,12 @@ writeFileSync(join(OUT_MAIN, 'Code.gs'), code);
 writeFileSync(join(OUT_MAIN, 'cards.json'), JSON.stringify({ server: SERVER, built: BUILT, cards, sets }));
 // さんすうオリパ専用の Code.gs：リアルタイムたいせんの デッキ チェック用に カードの 点数と 色だけ 書きこむ
 // 第43弾：先生画面の 収集率（がくしゅうモードの はんい）。がくしゅうモードの バインダーと おなじ：おためしパックの プール ＋ とくべつ枠の レジェンド
-const { trialPack, TRIAL_LEGENDS } = await import(join(ROOT, 'js/data/packbattle.js'));
+const { trialPack, TRIAL_LEGENDS, packsFor } = await import(join(ROOT, 'js/data/packbattle.js'));
 const learnCards = [...new Set([...trialPack().ids, ...TRIAL_LEGENDS])].filter((id) => BY_ID[id]).sort();
-const ocode = O_TEMPLATE.replace('/*CARDS*/{}', JSON.stringify(cards)).replace('/*LEARN*/[]', JSON.stringify(learnCards)).replace("/*SERVER*/''", `'${O_SERVER}'`).replace('/*ORIPA_BUILT*/0', String(BUILT));
-if (/\/\*(CARDS|SERVER|ORIPA_BUILT|LEARN)\*\//.test(ocode)) throw new Error('オリパの Code.gs に うめこみ わすれ');
+// TCGモードの はんい：オリパで あつめられる カード ＝ ぜんぶの パック と おためしの プール（とくべつ枠の レジェンドも）を あわせた もの。本編 だけの カード（CM・LS・PW など）は 入れない
+const tcgCards = [...new Set([...packsFor().flatMap((p) => p.ids), ...learnCards])].filter((id) => BY_ID[id]).sort();
+const ocode = O_TEMPLATE.replace('/*CARDS*/{}', JSON.stringify(cards)).replace('/*LEARN*/[]', JSON.stringify(learnCards)).replace('/*TCG*/[]', JSON.stringify(tcgCards)).replace("/*SERVER*/''", `'${O_SERVER}'`).replace('/*ORIPA_BUILT*/0', String(BUILT));
+if (/\/\*(CARDS|SERVER|ORIPA_BUILT|LEARN|TCG)\*\//.test(ocode)) throw new Error('オリパの Code.gs に うめこみ わすれ');
 writeFileSync(join(OUT, 'Code.gs'), ocode);
 const manifest = JSON.stringify({
   timeZone: 'Asia/Tokyo', exceptionLogging: 'STACKDRIVER', runtimeVersion: 'V8',

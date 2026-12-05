@@ -166,16 +166,16 @@ const thd = await T.page.evaluate(() => [...document.querySelectorAll('#tv-table
 check('第30弾 先生画面：「コイン きょう・こんしゅう・こんげつ・ぜんぶ」「GP ぜんぶ」の 列。まえの セーブ（777コイン）は 777 から かぞえはじめ、あつめた ぶんが きょう・こんしゅう・こんげつに 入る',
   /コインいま,GPいま,コインきょう,コインこんしゅう,コインこんげつ,コインぜんぶ,GPぜんぶ,カードけいさん,カードTCG,さいごのほぞん$/.test(thd) && taro?.[10] === String(ptsA - 777) && taro?.[11] === String(ptsA - 777) && taro?.[12] === String(ptsA - 777) && taro?.[13] === String(ptsA) && +taro?.[14] >= 5 && hana?.[13] != null,
   JSON.stringify({ thd, taro: taro?.slice(8), ptsA }));
-// 第43弾：カードの 収集率（けいさんモード＝がくしゅうモードの はんい 264しゅるい・TCGモード＝ぜんぶの カード）。「45%（118/264）」の かたち。カードの なまえは 出さない
-{ const { trialPack, TRIAL_LEGENDS } = await import(pathToFileURL(join(ROOT, 'js/data/packbattle.js')).href);
+// 第43弾：カードの 収集率（けいさんモード＝がくしゅうモードの はんい 264しゅるい・TCGモード＝オリパで あつめられる カード 1365しゅるい）。「45%（118/264）」の かたち。カードの なまえは 出さない
+{ const { trialPack, TRIAL_LEGENDS, packsFor } = await import(pathToFileURL(join(ROOT, 'js/data/packbattle.js')).href);
   const { BY_ID } = await import(pathToFileURL(join(ROOT, 'js/data/cards.js')).href);
-  const LRN = new Set([...trialPack().ids, ...TRIAL_LEGENDS]), ALL = Object.keys(BY_ID).length;
+  const LRN = new Set([...trialPack().ids, ...TRIAL_LEGENDS]), TCG = new Set([...packsFor().flatMap((p) => p.ids), ...LRN].filter((id) => BY_ID[id])), ALL = TCG.size;
   const rate = (mail, inR, n) => { const cs = mainOf(serverSave(mail))?.cards || {}; const h = Object.keys(cs).filter((id) => cs[id] > 0 && inR(id)).length; return `${Math.floor((h / n) * 100)}%（${h}/${n}）`; };
-  const want = { tL: rate('taro@school.ed.jp', (id) => LRN.has(id), LRN.size), tT: rate('taro@school.ed.jp', (id) => !!BY_ID[id], ALL) };
+  const want = { tL: rate('taro@school.ed.jp', (id) => LRN.has(id), LRN.size), tT: rate('taro@school.ed.jp', (id) => TCG.has(id), ALL) };
   const ns = (x) => (x || '').replace(/\s/g, ''), tvCol = { L: ns(taro?.[15]), T: ns(taro?.[16]), hL: ns(hana?.[15]), hT: ns(hana?.[16]), th: await T.page.locator('#tv-table thead th.tv-col').count(), names: await T.page.evaluate(() => document.getElementById('tv-table').innerText) };
   const anyCardName = Object.keys(mainOf(serverSave('taro@school.ed.jp'))?.cards || {}).some((id) => BY_ID[id] && tvCol.names.includes(BY_ID[id].name));
-  check('第43弾 先生画面：カードの 収集率を 2つ（けいさんモード：がくしゅうモードで あつめられる 264しゅるい・TCGモード：ぜんぶの カード）。「45%（118/264）」の ように 率と 内わけ。カードの なまえは 出さない',
-    tvCol.th === 2 && tvCol.L === want.tL && tvCol.T === want.tT && /\/264）$/.test(tvCol.L) && new RegExp(`/${ALL}）$`).test(tvCol.T) && /^\d+%（\d+\/264）$/.test(tvCol.hL || '') && /^\d+%（\d+\//.test(tvCol.hT || '') && !anyCardName,
+  check('第43弾 先生画面：カードの 収集率を 2つ（けいさんモード：がくしゅうモードで あつめられる 264しゅるい・TCGモード：オリパで あつめられる 1365しゅるい）。「45%（118/264）」の ように 率と 内わけ。カードの なまえは 出さない',
+    tvCol.th === 2 && tvCol.L === want.tL && tvCol.T === want.tT && /\/264）$/.test(tvCol.L) && ALL === 1365 && /\/1365）$/.test(tvCol.T) && /^\d+%（\d+\/264）$/.test(tvCol.hL || '') && /^\d+%（\d+\//.test(tvCol.hT || '') && !anyCardName,
     JSON.stringify({ ...tvCol, names: undefined, want, anyCardName })); }
 check('第28弾 先生画面：ひきざんの つぎに「3つ いじょう」の 列（いまの だん・せいかい数・初クリア）', /^ばんごう,たしざん,ひきざん,3ついじょう,まぜまぜ,/.test(thd) && /7だん 12もん/.test(taro?.[3] || '') && /クリア/.test(taro?.[3] || ''), JSON.stringify({ thd, chain: taro?.[3] }));
 check('⑪ 先生の アカウント：出席番号は きかない・ホームに「先生用」の 入口', T.picked === null && tHome.teacher === 1, JSON.stringify({ picked: T.picked, tHome }));

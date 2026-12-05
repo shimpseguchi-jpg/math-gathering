@@ -32,7 +32,7 @@ export function numberPick(app, done, first = false) {
 const UNITS = [['add', 'たしざん'], ['sub', 'ひきざん'], ['chain', '3つ いじょう'], ['mix', 'まぜまぜ'], ['word', 'ぶんしょう'], ['mul', 'かけざん']];
 // あつめた きろく（第30弾）：きょう・こんしゅう（月曜 はじまり）・こんげつ・ぜんぶ の コインと、ぜんぶの GP
 const recCells = (x) => { const r = periodSums(x.days, x.tot); return `${['today', 'week', 'month', 'all'].map((p) => `<td class="tv-n tv-rec">${r[p][0]}</td>`).join('')}<td class="tv-n tv-rec">${r.all[1]}</td>`; };
-// 第43弾：カードの 収集率（けいさんモード＝がくしゅうモードの はんい・TCGモード＝ぜんぶの カード）。率と 内わけ だけ（どの カードか は 出さない）。まえの サーバー（col が ない）は —
+// 第43弾：カードの 収集率（けいさんモード＝がくしゅうモードの はんい・TCGモード＝オリパで あつめられる カード）。率と 内わけ だけ（どの カードか は 出さない）。まえの サーバー（col が ない）は —
 const colCell = (v) => { if (!Array.isArray(v) || !(v[1] > 0)) return '<td class="tv-n tv-col">—</td>'; const [h, n] = v; return `<td class="tv-n tv-col"><b>${Math.floor((h / n) * 100)}%</b><small>（${h}/${n}）</small></td>`; };
 const when = (ms) => { if (!ms) return '—'; const d = new Date(ms); return `${d.getMonth() + 1}/${d.getDate()} ${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; };
 export async function teacherView(app, back) {
@@ -48,7 +48,7 @@ export async function teacherView(app, back) {
   app().innerHTML = `<main class="zukan construct pb oripa pop tv">
     <div class="nav-row"><button type="button" class="btn ghost nav-back" data-back="1">◀ ホームへ</button></div>
     <div class="oripa-head"><div><p class="pop-mode">先生用（よむ だけ）</p><h2 class="oripa-title">がくしゅうの すすみ</h2></div></div>
-    <p class="pb-guide" id="tv-msg">${err ? `よみこめませんでした（${esc(err)}）` : `${rows.length}人。しゅっせき ばんごうの じゅん（未登録は さいご）。「だん」は いまの だん、「もん」は せいかいの かず、「クリア」は 10もん せいかい（初クリア）ずみ。「きょう・こんしゅう（月曜から）・こんげつ・ぜんぶ」は あつめた コイン・GP（つかっても へらない。この 端末の 日づけで かぞえる）。「カード」は あつめた カードの しゅるいの わりあい（けいさん：がくしゅうモードで あつめられる しゅるい・TCG：ぜんぶの しゅるい）。`}</p>
+    <p class="pb-guide" id="tv-msg">${err ? `よみこめませんでした（${esc(err)}）` : `${rows.length}人。しゅっせき ばんごうの じゅん（未登録は さいご）。「だん」は いまの だん、「もん」は せいかいの かず、「クリア」は 10もん せいかい（初クリア）ずみ。「きょう・こんしゅう（月曜から）・こんげつ・ぜんぶ」は あつめた コイン・GP（つかっても へらない。この 端末の 日づけで かぞえる）。「カード」は あつめた カードの しゅるいの わりあい（けいさん：がくしゅうモードで あつめられる しゅるい・TCG：オリパで あつめられる ぜんぶの しゅるい）。`}</p>
     <div class="tv-wrap"><table class="tv-table" id="tv-table">
       <thead><tr><th scope="col" class="tv-no">ばん<br>ごう</th>${UNITS.map(([, n]) => `<th scope="col">${n}</th>`).join('')}<th scope="col">かきかえ</th><th scope="col">コイン<br>いま</th><th scope="col">GP<br>いま</th><th scope="col" class="tv-rec">コイン<br>きょう</th><th scope="col" class="tv-rec">コイン<br>こんしゅう</th><th scope="col" class="tv-rec">コイン<br>こんげつ</th><th scope="col" class="tv-rec">コイン<br>ぜんぶ</th><th scope="col" class="tv-rec">GP<br>ぜんぶ</th><th scope="col" class="tv-col">カード<br>けいさん</th><th scope="col" class="tv-col">カード<br>TCG</th><th scope="col">さいごの<br>ほぞん</th></tr></thead>
       <tbody>${body || `<tr><td colspan="${UNITS.length + 12}" class="tv-none">まだ だれも いません</td></tr>`}</tbody>

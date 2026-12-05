@@ -354,19 +354,19 @@ const OG = (u, o = {}) => makeGas0(u, o); // gas/Code.gs
   m.setUser(OWNER); ok(O.mtgOripaClass().rows.length === 3, '先生画面：こわれた セーブは とばす（ほかの 子は 出る）');
   m.book.sheets['かんりしゃ'].sh.cells[1] = ['Tanaka@school.ed.jp ', '2組']; m.setUser('tanaka@school.ed.jp'); // オリパ専用には 開発モードが ない：先生は シートに じかに 書く
   ok(O.mtgOripaClass().rows.length === 3, '先生画面：かんりしゃ シートに 書いた 先生も よべる');
-  // 第43弾：カードの 収集率（けいさんモード＝がくしゅうモードの はんい 264しゅるい・TCGモード＝ぜんぶの カード）。しゅるいの かず だけ（どの カードか は かえさない）
-  { const { trialPack, TRIAL_LEGENDS } = await import(join(ROOT, 'js/data/packbattle.js'));
-    const LRN = new Set([...trialPack().ids, ...TRIAL_LEGENDS]), ALL = Object.keys(BY_ID).length;
-    // W10・G01（プール）・FG02（とくべつ枠の レジェンド。プールの そと）・CM01／SR01（TCG だけ）・R26 は 0まい・U150 は ない カード・XX は へんな 数
+  // 第43弾：カードの 収集率（けいさんモード＝がくしゅうモードの はんい 264しゅるい・TCGモード＝オリパで あつめられる カード 1365しゅるい）。しゅるいの かず だけ（どの カードか は かえさない）
+  { const { trialPack, TRIAL_LEGENDS, packsFor } = await import(join(ROOT, 'js/data/packbattle.js'));
+    const LRN = new Set([...trialPack().ids, ...TRIAL_LEGENDS]), TCG = new Set([...packsFor().flatMap((p) => p.ids), ...LRN].filter((id) => BY_ID[id])), ALL = TCG.size;
+    // W10・G01（プール）・FG02（とくべつ枠の レジェンド。プールの そと）・SR01（TCG だけ）・CM01（本編 だけ：どちらにも かぞえない）・R26 は 0まい・U150 は ない カード・XX は へんな 数
     const cards = { W10: 3, G01: 1, FG02: 1, CM01: 2, SR01: 1, R26: 0, U150: 4, W02: 'x', W03: -1 };
     m.setUser('kiku@school.ed.jp'); O.mtgOripaSave(JSON.stringify({ 'motg-sansu-oripa-v1': JSON.stringify({ pts: 1, gp: 0, cards, learn: {} }), 'motg-sansu-oripa:no': '30' }));
     m.setUser('nashi@school.ed.jp'); O.mtgOripaSave(JSON.stringify({ 'motg-sansu-oripa-v1': JSON.stringify({ pts: 1, cards: 'こわれ' }), 'motg-sansu-oripa:no': '31' }));
     m.setUser('tanaka@school.ed.jp'); const rr = O.mtgOripaClass().rows, k = rr.find((r) => r.no === 30), n = rr.find((r) => r.no === 31), tz = rr.find((r) => r.no === 12);
     const want = (ids) => ids.filter((id) => (typeof cards[id] === 'number' && cards[id] > 0)).length;
-    const wl = want(Object.keys(cards).filter((id) => LRN.has(id))), wt = want(Object.keys(cards).filter((id) => BY_ID[id]));
-    ok(LRN.size === 264 && k.col.learn.join() === `${wl},264` && wl === 3 && k.col.tcg.join() === `${wt},${ALL}` && wt === 5 && n.col.learn.join() === '0,264' && n.col.tcg.join() === `0,${ALL}`
+    const wl = want(Object.keys(cards).filter((id) => LRN.has(id))), wt = want(Object.keys(cards).filter((id) => TCG.has(id)));
+    ok(LRN.size === 264 && k.col.learn.join() === `${wl},264` && wl === 3 && k.col.tcg.join() === `${wt},${ALL}` && wt === 4 && ALL === 1365 && Object.keys(BY_ID).length > ALL && n.col.learn.join() === '0,264' && n.col.tcg.join() === `0,${ALL}`
       && tz.col.learn.join() === '2,264' && tz.col.tcg.join() === `2,${ALL}` && Object.keys(k.col).sort().join() === 'learn,tcg' && !JSON.stringify(k).includes('FG02') && !JSON.stringify(k).includes('CM01'),
-      `第43弾 先生画面：カードの 収集率（もって いる しゅるい / 分母）。けいさんモードは がくしゅうモードの はんい（264）、TCGモードは ぜんぶの カード（${ALL}）。0まい・ない カード・へんな 数は かぞえない。カードの id は かえさない ${JSON.stringify({ k: k.col, n: n.col, t: tz.col })}`);
+      `第43弾 先生画面：カードの 収集率（もって いる しゅるい / 分母）。けいさんモードは がくしゅうモードの はんい（264）、TCGモードは オリパで あつめられる カード（ぜんぶの パック ＋ おためしの プール ＝ ${ALL}。本編 だけの カードは 入れない）。0まい・ない カード・へんな 数は かぞえない。カードの id は かえさない ${JSON.stringify({ k: k.col, n: n.col, t: tz.col })}`);
   }
 }
 
