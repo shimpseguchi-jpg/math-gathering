@@ -565,7 +565,7 @@ for (const u of ['add', 'sub', 'mix', 'mul']) {
   const { FL_DAN, flashGen } = await import('../js/data/learn.js');
   const NF = 3000;
   // [こすう, はんい, かんかく(ms)]
-  const SPEC = [[3, [1, 5], 900], [3, [1, 9], 800], [4, [1, 9], 700], [5, [1, 9], 700], [5, [1, 9], 600], [6, [1, 9], 500], [7, [1, 9], 500], [8, [1, 9], 400], [10, [1, 9], 400], [10, [1, 19], 300]]; // 第52弾：かんかくを はやく（こすう・はんいは そのまま）
+  const SPEC = [[3, [1, 5], 900], [3, [1, 9], 800], [4, [1, 5], 700], [4, [1, 9], 700], [5, [1, 9], 600], [5, [1, 9], 500], [6, [1, 9], 500], [6, [1, 9], 400], [5, [1, 19], 400], [6, [1, 19], 300]]; // 第52弾：かんかくを はやく。第53弾：こすう 6こ まで・はんいを やさしく
   check('第50弾 フラッシュあんざん：だんは F1〜F10 の 10だん。成長の さかいめ なし（はじめから えらべる）・コインは けいさんと おなじ 10＋(だん−1)×5',
     DAN_MAX.flash === 10 && FL_DAN.length === 10 && DAN_GATE.flash == null && danCap('flash', {}) === 10 && learnUnitOpen({}, 'flash') && [1, 5, 10].every((d) => qCoin({ dan: d }, 0) === 10 + (d - 1) * 5));
   for (let d = 1; d <= 10; d++) {
@@ -575,19 +575,26 @@ for (const u of ['add', 'sub', 'mix', 'mul']) {
     const sums = gs.map((g) => g.sum), lo = Math.min(...sums), hi = Math.max(...sums);
     check(`第50弾 フラッシュあんざん F${d}：${n}こ・${R.join('〜')}・${(ms / 1000).toFixed(1)}びょう。ごうけいが ただしい・となりあう かずは おなじに しない（${NF}もん）`, bad.length === 0 && lo >= n * R[0] && hi <= n * R[1], `ごうけい ${lo}〜${hi}`);
   }
-  check('第52弾 フラッシュあんざん：ひょうじの かんかくは F1 0.9・F2 0.8・F3 0.7・F4 0.7・F5 0.6・F6 0.5・F7 0.5・F8 0.4・F9 0.4・F10 0.3びょう（FL_DAN・flashGen・だんの せつめい）。こすう・はんいは まえと おなじ',
+  check('第52弾 フラッシュあんざん：ひょうじの かんかくは F1 0.9・F2 0.8・F3 0.7・F4 0.7・F5 0.6・F6 0.5・F7 0.5・F8 0.4・F9 0.4・F10 0.3びょう（FL_DAN・flashGen・だんの せつめい）。こすう・はんいは 第53弾の ひょう',
     FL_DAN.map((x) => x.ms).join() === '900,800,700,700,600,500,500,400,400,300' && [1, 10].every((d) => flashGen(d).ms === FL_DAN[d - 1].ms)
-    && FL_DAN.map((x) => `${x.n}:${x.lo}-${x.hi}`).join() === '3:1-5,3:1-9,4:1-9,5:1-9,5:1-9,6:1-9,7:1-9,8:1-9,10:1-9,10:1-19'
+    && FL_DAN.map((x) => `${x.n}:${x.lo}-${x.hi}`).join() === '3:1-5,3:1-9,4:1-5,4:1-9,5:1-9,5:1-9,6:1-9,6:1-9,5:1-19,6:1-19'
     && DAN.flash.every((x, i) => x[0].includes(`${(FL_DAN[i].ms / 1000).toFixed(1)}びょう`)), FL_DAN.map((x) => x.ms).join());
-  const g10 = Array.from({ length: 2000 }, () => flashGen(10)), big = g10.map((g) => g.nums.filter((x) => x >= 10).length);
-  check('第50弾 フラッシュあんざん F10：1〜19 まじり（10〜19 が 2〜4こ・のこりは 1〜9）', big.every((k) => k >= 2 && k <= 4) && new Set(big).size === 3);
+  // 第53弾：1〜19 まじりは F9（5こ：10〜19 が 1〜2こ）・F10（6こ：2〜3こ）。のこりは 1〜9
+  const g9 = Array.from({ length: 3000 }, () => flashGen(9)), big9 = g9.map((g) => g.nums.filter((x) => x >= 10).length);
+  const g10 = Array.from({ length: 3000 }, () => flashGen(10)), big = g10.map((g) => g.nums.filter((x) => x >= 10).length);
+  check('第53弾 フラッシュあんざん F9：5こ・1〜19 まじり（10〜19 は 2こ まで（1〜2こ）・のこりは 1〜9）', big9.every((k) => k >= 1 && k <= 2) && new Set(big9).size === 2 && g9.every((g) => g.nums.length === 5 && g.nums.every((x) => x >= 1 && x <= 19)), [...new Set(big9)].join());
+  check('第53弾 フラッシュあんざん F10：6こ・1〜19 まじり（10〜19 が 2〜3こ・のこりは 1〜9）', big.every((k) => k >= 2 && k <= 3) && new Set(big).size === 2 && g10.every((g) => g.nums.length === 6 && g.nums.every((x) => x >= 1 && x <= 19)), [...new Set(big)].join());
+  check('第53弾 フラッシュあんざん：どの だんも こすうは 6こ まで・F1〜F8 は 2けた なし・F3 は 1〜5 だけ・どの だんでも はんいの はしまで 出る',
+    FL_DAN.every((x) => x.n <= 6) && [1, 2, 3, 4, 5, 6, 7, 8].every((d) => Array.from({ length: 500 }, () => flashGen(d)).every((g) => g.nums.every((x) => x <= 9)))
+    && (() => { const a = Array.from({ length: 3000 }, () => flashGen(3)).flatMap((g) => g.nums); return Math.max(...a) === 5 && Math.min(...a) === 1; })()
+    && (() => { const a = g10.flatMap((g) => g.nums); return Math.max(...a) === 19 && Math.min(...a) === 1; })());
   const g1 = Array.from({ length: 2000 }, () => flashGen(1));
   check('第50弾 フラッシュあんざん F1：1〜5 の ぜんぶが 出る（ごうけい 3〜15 の はんい）', new Set(g1.flatMap((g) => g.nums)).size === 5);
   // newQ：いまの だんの もんだい（たしざん だけ）。スーパーフィーバー中は ときどき 2〜3だん 上
   const st = { mode: 'flash', qSeen: 0, okSeen: 0, combo: 0, hell: false, prev: null, dan: 4, cap: 10 };
   const qs = Array.from({ length: 300 }, () => newQ(st));
   check('第50弾 フラッシュあんざん：newQ は いまの だんの もんだい（たしざん だけ・こたえ ＝ ごうけい・ラッキー なし）。おなじ もんだいは つづけて 出ない',
-    qs.every((q) => q.flash && q.dan === 4 && q.flash.nums.length === 5 && q.ans === q.flash.sum && q.ops.every((o) => o === '+') && !q.tier && !q.lucky && q.ph === 'ready') && qs.every((q, i) => !i || q.flash.nums.join() !== qs[i - 1].flash.nums.join()));
+    qs.every((q) => q.flash && q.dan === 4 && q.flash.nums.length === 4 && q.ans === q.flash.sum && q.ops.every((o) => o === '+') && !q.tier && !q.lucky && q.ph === 'ready') && qs.every((q, i) => !i || q.flash.nums.join() !== qs[i - 1].flash.nums.join()));
   const sf = { ...st, hell: true, combo: 5, dan: 6 }, sq = Array.from({ length: 600 }, () => newQ(sf)), up = sq.filter((q) => q.tier);
   check('第50弾 フラッシュあんざん：スーパーフィーバー中は ときどき 2〜3だん 上（6だん → 8・9だん）。コイン 4・6ばい', up.length > 50 && up.every((q) => (q.dan === 8 && q.jump === 2 && mult(q, 0) === 4) || (q.dan === 9 && q.jump === 3 && mult(q, 0) === 6)) && sq.filter((q) => !q.tier).every((q) => q.dan === 6), `${up.length}`);
 }
