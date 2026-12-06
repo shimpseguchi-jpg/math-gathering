@@ -467,7 +467,7 @@ let hyTimer = null;
 const hyElapsed = () => Math.max(0, (Q.pauseAt || Date.now()) - Q.t0 - Q.paused);
 const hyCells = () => Q.hyaku.n * Q.hyaku.n;
 function hyGridHTML() {
-  const g = Q.hyaku, [si, sj] = (Q.sel || '-1--1').split('-').map(Number);
+  const g = Q.hyaku, [si, sj] = Q.sel ? Q.sel.split('-').map(Number) : [-1, -1];
   let h = `<div class="hy-grid n${g.n}" id="hy-grid" style="--n:${g.n + 1}" aria-label="ひゃくます ${g.n}×${g.n}"><span class="hy-c hy-op" aria-label="${g.op === '+' ? 'たしざん' : 'ひきざん'}">${os(g.op)}</span>`;
   h += g.cols.map((c, j) => `<span class="hy-c hy-ax hy-top ${j === sj ? 'on' : ''}">${c}</span>`).join('');
   for (let i = 0; i < g.n; i++) {
