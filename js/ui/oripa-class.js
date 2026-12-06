@@ -29,7 +29,7 @@ export function numberPick(app, done, first = false) {
 }
 
 // ---- 先生画面（よむ だけ）----
-const UNITS = [['add', 'たしざん'], ['sub', 'ひきざん'], ['chain', '3つ いじょう'], ['mix', 'まぜまぜ'], ['word', 'ぶんしょう'], ['mul', 'かけざん']];
+const UNITS = [['add', 'たしざん'], ['sub', 'ひきざん'], ['chain', '3つ いじょう'], ['mix', 'まぜまぜ'], ['word', 'ぶんしょう'], ['mul', 'かけざん'], ['hyaku', 'ひゃくます']]; // 第49弾：ひゃくます（「もん」は さいしょの 入力で せいかいした マスの かず）
 // あつめた きろく（第30弾）：きょう・こんしゅう（月曜 はじまり）・こんげつ・ぜんぶ の コインと、ぜんぶの GP
 const recCells = (x) => { const r = periodSums(x.days, x.tot); return `${['today', 'week', 'month', 'all'].map((p) => `<td class="tv-n tv-rec">${r[p][0]}</td>`).join('')}<td class="tv-n tv-rec">${r.all[1]}</td>`; };
 // 第43弾：カードの 収集率（けいさんモード＝がくしゅうモードの はんい・TCGモード＝オリパで あつめられる カード）。率と 内わけ だけ（どの カードか は 出さない）。まえの サーバー（col が ない）は —
@@ -40,7 +40,7 @@ export async function teacherView(app, back) {
   let r = null, err = '';
   try { r = await classList(); } catch (e) { err = e?.message || String(e); }
   const rows = r?.rows || [];
-  const cell = (u) => `<td class="tv-u ${u.clear ? 'clr' : ''}"><b>${u.dan}だん</b><small>${u.ok}もん${u.clear ? '<i class="tv-ok">クリア</i>' : ''}</small></td>`;
+  const cell = (u) => (!u ? '<td class="tv-u">—</td>' : `<td class="tv-u ${u.clear ? 'clr' : ''}"><b>${u.dan}だん</b><small>${u.ok}もん${u.clear ? '<i class="tv-ok">クリア</i>' : ''}</small></td>`); // まえの サーバー（その たんげんが ない）は —
   const body = rows.map((x) => `<tr data-no="${esc(String(x.no))}"><th scope="row" class="tv-no">${typeof x.no === 'number' ? `${x.no}` : '<small>未登録</small>'}</th>
     ${UNITS.map(([id]) => cell(x.units[id])).join('')}
     <td class="tv-u ${x.kaki.clear ? 'clr' : ''}"><b>${x.kaki.ok}</b><small>ごうかく${x.kaki.clear ? '<i class="tv-ok">クリア</i>' : ''}</small></td>
