@@ -2455,7 +2455,7 @@ check('はじめから やりなおす：コイン 200・せいちょうポイ�
   const dp = await pg.evaluate(() => [...document.querySelectorAll('.lq-dans button')].map((b) => (b.dataset.dlock ? 'x' : 'o')).join('')), dpt = (await pg.locator('.lq-dans').innerText()).replace(/\s+/g, ' ');
   await pg.click('.lq-danpick [data-back]'); await pg.locator('.lq-menu').waitFor();
   check('第50弾 フラッシュあんざん：ひゃくますの 下に「フラッシュあんざん」。はじめから えらべる（ロック なし）・1だん。だんは F1〜F10 ぜんぶ えらべる',
-    (await pg.locator('[data-unit]').evaluateAll((xs) => xs.map((x) => x.dataset.unit).join())) === 'add,sub,chain,mix,word,mul,hyaku,flash,nanpure' && !(await pg.locator('[data-unit=flash][data-locked]').count()) && /フラッシュあんざん/.test(row) && /1だん/.test(row) && dp === 'oooooooooo' && /3こ・1〜5・0\.9びょう/.test(dpt) && /10こ・1〜19 まじり・0\.3びょう/.test(dpt), `${row}｜${dp}`);
+    (await pg.locator('[data-unit]').evaluateAll((xs) => xs.map((x) => x.dataset.unit).join())) === 'add,sub,chain,mix,word,mul,hyaku,flash,nanpure' && !(await pg.locator('[data-unit=flash][data-locked]').count()) && /フラッシュあんざん/.test(row) && /1だん/.test(row) && dp === 'oooooooooo' && /3こ・1〜5・0\.9びょう/.test(dpt) && /4こ・1〜5・0\.7びょう/.test(dpt) && /5こ・1〜19 まじり・0\.4びょう/.test(dpt) && /6こ・1〜19 まじり・0\.3びょう/.test(dpt) && !/[7-9]こ|10こ/.test(dpt), `${row}｜${dp}`);
   // ② はじめ：「スタート」を まつ（何こ・何びょう）。数字の ボタンは まだ つかえない
   const c0 = (await st()).pts;
   await pg.click('[data-unit=flash]'); await pg.locator('[data-flstart]').waitFor();
@@ -2517,7 +2517,7 @@ check('はじめから やりなおす：コイン 200・せいちょうポイ�
   for (let i = 0; i < 3; i++) { await play(false); await pg.locator('#fl-rev').waitFor(); dnT.push((await st()).learn.units.flash.dn); await pg.click('[data-flnext]'); }
   const qd1 = await toReady(), sd1 = await st();
   check('第50弾 フラッシュあんざん：3もん つづけて まちがえると 1だん ダウン（つぎの もんだいから 1だん）', dnT.join() === '1,2,0' && sd1.learn.units.flash.dan === 1 && qd1.dan === 1, JSON.stringify({ dnT, dan: sd1.learn.units.flash.dan, q: qd1.dan }));
-  // ⑦ 10だん（10こ・1〜19 まじり・0.3びょう。第52弾）・iPad よこ：1画面・タップの かさなり なし
+  // ⑦ 10だん（6こ・1〜19 まじり（2けたは 2〜3こ）・0.3びょう。第52弾・第53弾）・iPad よこ：1画面・タップの かさなり なし
   await pg.evaluate(() => window.__oripaTest.flashK(null));
   await pg.setViewportSize({ width: 1180, height: 820 }); await pg.click('[data-menu]');
   await pg.click('[data-dpick=flash]'); await pg.click('.lq-dans [data-dan="10"]'); await pg.locator('[data-flstart]').waitFor();
@@ -2527,8 +2527,8 @@ check('はじめから やりなおす：コイン 200・せいちょうポイ�
   await pg.screenshot({ path: `${out}/oripa_50_ipad.png` });
   await pg.locator('#lq-ans').waitFor({ timeout: 15000 }); const q10b = await pk();
   const gaps10 = q10b.flash.shown.slice(1).map((x, i) => x.t - q10b.flash.shown[i].t);
-  check('第50弾・第52弾 フラッシュあんざん 10だん・iPad よこ：10こ（2けたも まじる）を 0.3びょう ずつ。1画面・かずは 大きく・タップの かさなり なし',
-    q10.flash.nums.length === 10 && q10.flash.nums.some((x) => x >= 10) && q10b.flash.shown.length === 10 && gaps10.every((g) => g > 220 && g < 450) && fit && !tpi.pairs.length && !tpi.near.length, JSON.stringify({ gaps10, fit }));
+  check('第50弾・第52弾・第53弾 フラッシュあんざん 10だん・iPad よこ：6こ（2けたが 2〜3こ まじる）を 0.3びょう ずつ。1画面・かずは 大きく・タップの かさなり なし',
+    q10.flash.nums.length === 6 && [2, 3].includes(q10.flash.nums.filter((x) => x >= 10).length) && q10b.flash.shown.length === 6 && gaps10.every((g) => g > 220 && g < 450) && fit && !tpi.pairs.length && !tpi.near.length, JSON.stringify({ gaps10, fit }));
   await pg.close();
 }
 // ---- 第51弾：ナンプレ（たて・よこ・ふとい わくに 1〜n が 1つずつ。マスを えらんで 数字パッド → こたえあわせ。docs/SANSU_ORIPA.md 51章）----
