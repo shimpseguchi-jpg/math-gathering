@@ -378,7 +378,7 @@ check('② たんげんは 6つ。はじめから たしざん・ひきざん・
   const kk = () => page.evaluate(() => window.__oripaTest.kaki());
   const kst = await state(), save0 = { pts: kst.pts, gp: kst.gp, combo: kst.learn.combo, best: kst.learn.best, s20: kst.learn.s20 };
   const rowT = await text('[data-kaki]');
-  check('②k かきかえ：がくしゅうの たんげんの さいご（7つめ）に「かきかえ」。はじめから えらべる（ロック なし・だん なし・せいちょうで ひらかない）', await page.locator('[data-kaki]').count() === 1 && !(await page.locator('[data-kaki][data-locked]').count()) && /かきかえ/.test(rowT) && !/だん/.test(rowT) && /はじめる/.test(rowT) && (await page.locator('.pb-steps > li').count()) === 7, rowT);
+  check('②k かきかえ：がくしゅうの たんげんの さいご（7つめ）に「かきかえ」。はじめから えらべる（ロック なし・だん なし・せいちょうで ひらかない）', await page.locator('[data-kaki]').count() === 1 && !(await page.locator('[data-kaki][data-locked]').count()) && /かきかえ/.test(rowT) && !/だん/.test(rowT) && /れんしゅう/.test(rowT) && (await page.locator('.pb-steps > li').count()) === 7, rowT); // 第48弾：「はじめる」→「れんしゅう」（よこに かんじテスト）
   await page.click('[data-kaki]'); await page.locator('main.kk').waitFor(); await shot('02k_kaki');
   // 2しゅるいの もんだい（「わからない」で どんどん すすめて しらべる）
   const seen = {};
@@ -2220,6 +2220,80 @@ check('はじめから やりなおす：コイン 200・せいちょうポイ�
   const tpi = await tapOverlaps(pg); await pg.screenshot({ path: `${out}/oripa_47_sf_ipad.png` });
   check('第47弾 かきかえ：iPad よこ：スーパーフィーバーの くみたて（2年）も 1画面・タップの かさなり なし', qi.kumi && qi.g2 && fit && !tpi.pairs.length && !tpi.near.length, JSON.stringify({ c: qi.cells, fit, tpi: tpi.pairs.concat(tpi.near).map((x) => `${x.a}×${x.b}`) }));
   await pg.evaluate(() => window.__oripaTest.kumi(null));
+  await pg.close();
+}
+// ---- 第48弾：かきかえの かんじテスト（たんげんえらび → 7もん → けっか → ふくしゅう。docs/SANSU_ORIPA.md 48章）----
+{
+  const { tapOverlaps, navCheck } = await import(pathToFileURL(join(ROOT, 'tools/tapcheck.mjs')).href);
+  const { KT_UNITS } = await import(pathToFileURL(join(ROOT, 'js/data/kanjitest.js')).href);
+  const pg = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true });
+  await pg.addInitScript(() => { window.__pbNoWait = true; window.__pbNoBp = true; });
+  pg.on('pageerror', (e) => errors.push(e.message));
+  pg.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  await pg.goto(url); await pg.evaluate(() => localStorage.clear()); await pg.reload(); await pg.locator('.oripa-doors').waitFor();
+  const kt = () => pg.evaluate(() => window.__oripaTest.ktest());
+  const st = () => pg.evaluate((k) => JSON.parse(localStorage.getItem(k)), KEY);
+  const txt = (sel) => pg.evaluate((s) => document.querySelector(s)?.innerText.replace(/\s+/g, ' ') || '', sel);
+  await pg.click('.oripa-doors [data-go=learn]');
+  const ent = await pg.evaluate(() => { const b = document.querySelector('[data-ktest]'), k = document.querySelector('[data-kaki]'); return { same: !!b && b.parentElement === k?.parentElement, t: b?.innerText.replace(/\s+/g, ' ') || '', k: k?.innerText.replace(/\s+/g, ' ') || '' }; });
+  check('第48弾 かんじテスト：かきかえの 入口に「れんしゅう」と ならべて「かんじテスト」の 入口（おなじ 行）', ent.same && /かんじテスト/.test(ent.t) && /0\/9/.test(ent.t) && /れんしゅう/.test(ent.k), JSON.stringify(ent));
+  await pg.click('[data-ktest]'); await pg.locator('#kt-units').waitFor();
+  const menu = await pg.evaluate(() => [...document.querySelectorAll('[data-ktunit]')].map((b) => [b.dataset.ktunit, b.innerText.replace(/\s+/g, ' ')]));
+  check('第48弾 かんじテスト：たんげんえらびに 9たんげん（なまえと ベストスコア。まだ やって いない ものは「まだ」）', menu.length === 9 && menu.map((x) => x[0]).join() === KT_UNITS.map((u) => u.id).join() && menu.every(([id, t]) => t.includes(KT_UNITS.find((u) => u.id === +id).name) && /まだ/.test(t)), JSON.stringify(menu));
+  await pg.screenshot({ path: `${out}/oripa_48_units.png` });
+  // こたえる：mode ＝ マスごとに 'ok'（お手本）／'ng'（ななめ 1本）。skip ＝「わからない」
+  const answer = async (modes) => { await pg.evaluate((m) => { const T = window.__oripaTest, q = T.ktest().q; [...q.cells].forEach((c, i) => T.kakiWrite(i, m[i] === 'ok' ? T.kakiModel(c) : [[[10, 10], [90, 90]]])); }, modes); await pg.click('[data-done]'); await pg.waitForTimeout(150); return (await kt()).q; };
+  const ask = async () => (await pg.locator('#lq-ask').count()) + (await pg.locator('main.kk.hell').count());
+  // ① くじらぐも（1）：1もんめ まちがい・2もんめ わからない・3もんめ「先生」は 1字 だけ あって まちがい・のこり 4もん せいかい
+  const s0 = await st(); await pg.click('[data-ktunit="14"]');
+  const q1 = (await kt()).q, v1 = await pg.evaluate(() => ({ boxes: document.querySelectorAll('#kt-sent .kt-box').length, hint: document.querySelector('#kt-sent .kt-hint')?.innerText || '', sent: document.getElementById('kt-sent')?.innerText.replace(/\s+/g, '') || '', pads: document.querySelectorAll('canvas.kk-pad').length, hyo: document.querySelectorAll('[data-hyo]').length, no: document.getElementById('kt-no')?.innerText || '' }));
+  check('第48弾 かんじテスト：文の □ の うえに 小さい よみ・□ に 入る 漢字を 手書き（お手本・ガイド なし・「ひょう」は ない）・1 / 7もんめ', q1.ans === '子' && v1.boxes === 1 && v1.hint === 'こ' && /どもたち/.test(v1.sent) && v1.pads === 1 && v1.hyo === 0 && /1 \/ 7/.test(v1.no), JSON.stringify(v1));
+  await pg.screenshot({ path: `${out}/oripa_48_q.png` });
+  const tp = await tapOverlaps(pg), nv = await navCheck(pg);
+  check('第48弾 かんじテスト：もんだいの 画面 スマホ たて：タップの かさなり なし', !tp.pairs.length && !tp.near.length && nv.ok, JSON.stringify({ tp: tp.pairs.concat(tp.near).map((x) => `${x.a}×${x.b}`), nv: nv.why }));
+  const r1 = await answer(['ng']); await pg.click('[data-ktnext]');
+  await pg.click('[data-skip]'); await pg.waitForTimeout(150); const r2 = (await kt()).q; await pg.click('[data-ktnext]');
+  const q3 = (await kt()).q, v3 = await pg.evaluate(() => ({ boxes: document.querySelectorAll('#kt-sent .kt-box').length, pads: document.querySelectorAll('canvas.kk-pad').length, hint: document.querySelector('#kt-sent .kt-hint')?.innerText || '' }));
+  await pg.screenshot({ path: `${out}/oripa_48_two.png` });
+  const r3 = await answer(['ok', 'ng']); await pg.screenshot({ path: `${out}/oripa_48_two_ng.png` }); await pg.click('[data-ktnext]');
+  check('第48弾 かんじテスト：2字の もんだい（先生）は 箱を 2つ（よみ せんせい）・マスも 2つ。1字 だけ あっても まちがい', q3.ans === '先生' && v3.boxes === 2 && v3.pads === 2 && v3.hint === 'せんせい' && r3.result === 'fail' && r3.ok.join() === 'true,false', JSON.stringify({ v3, r3 }));
+  const mid = await st(), cmb = [];
+  for (let i = 3; i < 7; i++) { await answer(['ok', 'ok']); cmb.push((await st()).learn.combo); await pg.click('[data-ktnext]'); }
+  const s1 = await st(), res1 = await kt();
+  check('第48弾 かんじテスト：まちがい・わからない は れんぞく 0・コイン なし／せいかいは かきかえと おなじ（20 × ばいりつ・kaki.ok に たす）', r1.result === 'fail' && r2.result === 'skip' && mid.learn.combo === 0 && mid.pts === s0.pts && cmb.join() === '1,2,3,4' && s1.pts - s0.pts === 80 && s1.learn.kaki.ok === s0.learn.kaki.ok + 4 && Object.keys(s1.learn.kaki).sort().join() === 'clear,ok', `+${s1.pts - s0.pts}・ok ${s0.learn.kaki.ok}→${s1.learn.kaki.ok}・${cmb}`);
+  const v5 = await pg.evaluate(() => ({ score: document.getElementById('kt-score')?.innerText.replace(/\s+/g, ' ') || '', rows: [...document.querySelectorAll('#kt-res .kt-r')].map((r) => ({ ng: r.classList.contains('ng'), ans: r.querySelector('.kt-ra b')?.innerText || '', aka: !!r.querySelector('.kt-aka') })), rev: document.querySelectorAll('[data-ktrev]').length }));
+  await pg.screenshot({ path: `${out}/oripa_48_result.png`, fullPage: true });
+  check('第48弾 かんじテスト：けっか ○/7（4/7）。まちがえた もんだいは 正しい 漢字を 見せる・赤の もんだい（先生）には「まちがえやすい かんじ」', res1.res && /4 \/ 7/.test(v5.score) && v5.rows.length === 7 && v5.rows.map((r) => r.ng).join() === 'true,true,true,false,false,false,false' && v5.rows.slice(0, 3).map((r) => r.ans).join() === '子,空,先生' && v5.rows.map((r) => r.aka).join() === 'false,false,true,false,false,false,false' && v5.rev === 1, JSON.stringify(v5));
+  check('第48弾 かんじテスト：ベストスコアを たんげんべつに セーブ（learn.ktest.u14 ＝ 4）', JSON.stringify(s1.learn.ktest) === '{"u14":4}', JSON.stringify(s1.learn.ktest));
+  // ② ふくしゅう：まちがえた 3もん だけ（手書き）。コイン・すすみ・れんぞく・スコア は かわらない
+  await pg.click('[data-ktrev]'); const rv = []; let hdr = '';
+  for (let i = 0; i < 3; i++) { const q = (await kt()).q; if (!i) hdr = await txt('.lq-bar'); rv.push(q.ans); await answer(['ok', 'ok']); await pg.click('[data-ktnext]'); }
+  const s2 = await st(), res2 = await kt(), sc2 = await txt('#kt-score'), rr = await txt('#kt-revres');
+  check('第48弾 かんじテスト：ふくしゅうは まちがえた もんだい だけ（子・空・先生）・2字は 2つ とも あって せいかい', rv.join() === '子,空,先生' && res2.rok.join() === 'true,true,true' && /ふくしゅう/.test(hdr) && /3 \/ 3/.test(rr), JSON.stringify({ rv, rok: res2.rok, hdr, rr }));
+  check('第48弾 かんじテスト：ふくしゅうは コイン・すすみ（kaki.ok）・れんぞく・スコア・ベストを かえない', s2.pts === s1.pts && s2.learn.kaki.ok === s1.learn.kaki.ok && s2.learn.combo === s1.learn.combo && /4 \/ 7/.test(sc2) && s2.learn.ktest.u14 === 4, JSON.stringify({ pts: [s1.pts, s2.pts], ok: [s1.learn.kaki.ok, s2.learn.kaki.ok], combo: [s1.learn.combo, s2.learn.combo], sc2 }));
+  // ③ もう いちど：ぜんぶ せいかい → 7/7・ふくしゅうの ボタン なし・ベスト こうしん。れんぞくが 5 いじょうでも スーパーフィーバーの さそいは 出ない・2年に ならない
+  await pg.click('[data-ktagain]'); const ds = [], asks = []; let p = (await st()).pts;
+  for (let i = 0; i < 7; i++) { const q = (await kt()).q; await answer(['ok', 'ok']); const s = await st(); ds.push([s.learn.combo, s.pts - p]); p = s.pts; await pg.click('[data-ktnext]'); await pg.waitForTimeout(150); asks.push(await ask()); asks.push(q.cells.length === [...q.ans].length && KT_UNITS.find((u) => u.id === 14).qs.some((x) => x.ans === q.ans) ? 0 : 1); }
+  const s3 = await st(), v6 = await pg.evaluate(() => ({ score: document.getElementById('kt-score')?.innerText.replace(/\s+/g, ' ') || '', rev: document.querySelectorAll('[data-ktrev]').length, ng: document.querySelectorAll('#kt-res .kt-r.ng').length }));
+  check('第48弾 かんじテスト：テスト中は れんぞく 5 いじょうでも スーパーフィーバーの さそいが 出ない・2年に ならない（コインは フィーバーの ばいりつ）', ds.length === 7 && asks.every((x) => x === 0) && ds.every(([c, d]) => d === 20 * (c >= 10 ? 3 : c >= 5 ? 2 : 1)) && ds.some(([c]) => c >= 5), JSON.stringify({ ds, asks }));
+  check('第48弾 かんじテスト：ぜんぶ せいかい → 7/7・ふくしゅうの ボタンは 出ない・ベスト こうしん（u14 ＝ 7）', /7 \/ 7/.test(v6.score) && /ベスト こうしん/.test(v6.score) && v6.rev === 0 && v6.ng === 0 && s3.learn.ktest.u14 === 7, JSON.stringify(v6));
+  // ④ たんげんえらびに ベスト・よみこみ なおしても のこる（まえの セーブの かたち・へんな あたいも だいじょうぶ）
+  await pg.click('[data-ktunits]'); const b14 = await txt('[data-ktunit="14"]');
+  await pg.evaluate((k) => { const v = JSON.parse(localStorage.getItem(k)); v.learn.ktest.u9 = 99; v.learn.ktest.zz = 3; v.learn.ktest.u4 = 'x'; localStorage.setItem(k, JSON.stringify(v)); }, KEY);
+  await pg.reload(); await pg.locator('.oripa-doors').waitFor(); await pg.click('.oripa-doors [data-go=learn]');
+  const ent2 = await txt('[data-ktest]'); await pg.click('[data-ktest]');
+  const m2 = await pg.evaluate(() => Object.fromEntries([...document.querySelectorAll('[data-ktunit]')].map((b) => [b.dataset.ktunit, b.querySelector('.kt-best').innerText])));
+  check('第48弾 かんじテスト：たんげんえらびに ベスト（7/7）・よみこみ なおしても のこる・へんな あたいは なおす（99 → 7・しらない たんげんは すてる）', /ベスト 7\/7/.test(b14) && m2['14'] === 'ベスト 7/7' && m2['9'] === 'ベスト 7/7' && m2['4'] === 'まだ' && /2\/9/.test(ent2), JSON.stringify({ b14, m2, ent2 }));
+  // ⑤ もどる：テスト → たんげんえらび → がくしゅう。「れんしゅう」は いままで どおり
+  await pg.click('[data-ktunit="38"]'); const q38 = (await kt()).q; await pg.click('[data-ktback]'); const back1 = await pg.locator('#kt-units').count();
+  await pg.click('[data-ktback]'); const back2 = await pg.locator('[data-kaki]').count();
+  await pg.click('[data-kaki]'); await pg.locator('main.kk').waitFor(); const pk = await pg.evaluate(() => window.__oripaTest.kaki());
+  check('第48弾 かんじテスト：もどる で たんげんえらび → がくしゅうの メニュー。「れんしゅう」は いままで どおりの かきかえ', q38.ans === '正月' && back1 === 1 && back2 === 1 && !!pk && !(await pg.locator('#kt-sent').count()), JSON.stringify({ q38: q38.ans, back1, back2 }));
+  // ⑥ iPad よこ
+  await pg.setViewportSize({ width: 1180, height: 820 }); await pg.click('[data-menu]'); await pg.click('[data-ktest]'); await pg.click('[data-ktunit="38"]'); await pg.waitForTimeout(200);
+  const fit = await pg.evaluate(() => document.scrollingElement.scrollHeight <= innerHeight + 1 && [...document.querySelectorAll('canvas.kk-pad, [data-done], #kt-sent')].every((e) => e.getBoundingClientRect().bottom <= innerHeight)), tpi = await tapOverlaps(pg);
+  await pg.screenshot({ path: `${out}/oripa_48_ipad.png` });
+  check('第48弾 かんじテスト：iPad よこ：2字の もんだいも 1画面・タップの かさなり なし', fit && !tpi.pairs.length && !tpi.near.length, JSON.stringify({ fit, tpi: tpi.pairs.concat(tpi.near).map((x) => `${x.a}×${x.b}`) }));
   await pg.close();
 }
 check('そとへの 通信が ない（この ファイル 1つ だけ）', outside.length === 0, outside.slice(0, 3).join(' '));

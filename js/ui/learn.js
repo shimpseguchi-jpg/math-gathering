@@ -8,7 +8,8 @@ import { addEarn } from '../data/totals.js'; // 第30弾：あつめた コイ�
 import { notePackOk } from '../data/packwait.js'; // 第37弾：まって いる パックが もんだいで はやく なる
 import { sfx, beep } from './sfx.js';
 import { esc } from './view.js';
-import { kakiStart } from './kakikae.js';
+import { kakiStart, kakiTestStart } from './kakikae.js';
+import { KT_UNITS, KT_LEN } from '../data/kanjitest.js'; // 第48弾：かんじテスト
 
 // がくしゅうの セーブ（パック＆バトルの セーブの learn）：
 // { units：{ たんげん: { ok：せいかいした 数（あわせて）, clear：初クリアの ごほうびを もらった, tri：3つの かずの 初かいほうの ごほうびを もらった } },
@@ -16,7 +17,9 @@ import { kakiStart } from './kakikae.js';
 // だんの ある たんげん（たしざん・ひきざん・まぜまぜ・かけざん）は ほかに dan：いまの だん（1〜）, up：その だんで れんぞく せいかい, dn：れんぞく まちがい
 const unit0 = (id) => (DAN[id] ? { ok: 0, clear: 0, tri: 0, dan: 1, up: 0, dn: 0, top: 0 } : { ok: 0, clear: 0, tri: 0 }); // top：さいごの だんに じどうで とどいた（ごうかな えんしゅつは 1回 だけ）
 // kaki：かきかえ（第16弾。けいさんの たんげん UNITS とは べつ。だんは ない）{ ok：合格した 数, clear：初クリアの ごほうびを もらった }
-export const freshLearn = () => ({ units: Object.fromEntries(UNITS.map((u) => [u.id, unit0(u.id)])), kaki: { ok: 0, clear: 0 }, combo: 0, best: 0, sf: 0, s20: 0 });
+// ktest：かんじテスト（第48弾）の たんげんごとの ベストスコア { u4: 0〜7, … }（やった たんげん だけ。まえの セーブには ない → からっぽ）
+export const freshLearn = () => ({ units: Object.fromEntries(UNITS.map((u) => [u.id, unit0(u.id)])), kaki: { ok: 0, clear: 0 }, ktest: {}, combo: 0, best: 0, sf: 0, s20: 0 });
+const fixKtest = (v) => { const o = {}; for (const u of KT_UNITS) { const x = Math.floor(+v?.[`u${u.id}`]); if (x >= 0) o[`u${u.id}`] = Math.min(KT_LEN, x); } return o; };
 export function fixLearn(v) {
   const f = freshLearn(), n = (x) => Math.max(0, Math.min(999999, Math.floor(+x || 0)));
   if (!v || typeof v !== 'object') return f;
@@ -26,7 +29,7 @@ export function fixLearn(v) {
     // だん：まえの セーブには ない → 1だんから（ほかの データは かえない）
     if (DAN[u.id]) Object.assign(f.units[u.id], { dan: Math.max(1, Math.min(DAN_MAX[u.id], n(x.dan) || 1)), up: Math.min(DAN_UP, n(x.up)), dn: Math.min(DAN_DOWN, n(x.dn)), top: x.top ? 1 : 0 });
   }
-  return { ...f, kaki: { ok: n(v.kaki?.ok), clear: v.kaki?.clear ? 1 : 0 }, combo: Math.min(9999, n(v.combo)), best: Math.min(9999, n(v.best)), sf: v.sf ? 1 : 0, s20: v.s20 ? 1 : 0 };
+  return { ...f, kaki: { ok: n(v.kaki?.ok), clear: v.kaki?.clear ? 1 : 0 }, ktest: fixKtest(v.ktest), combo: Math.min(9999, n(v.combo)), best: Math.min(9999, n(v.best)), sf: v.sf ? 1 : 0, s20: v.s20 ? 1 : 0 };
 }
 
 let O = null; // { app, get：セーブ, save, back, unitOpen(id), unitCost(id), goGrow, name, lockText(id)：ロックの ことば（なければ ふつうの） }
@@ -123,6 +126,7 @@ export function learnMenu(o) {
     if (b.dataset.dpick) { sfx.tap(); return danPick(b.dataset.dpick); }
     if (b.dataset.unit) { sfx.tap(); return start(b.dataset.unit); }
     if (b.dataset.kaki) { sfx.tap(); return kaki(); }
+    if (b.dataset.ktest) { sfx.tap(); return ktest(); }
   };
 }
 // ---- かきかえ（第16弾）：ひらがなを 見て、おもいだして カタカナ・漢字を 手書きで かく。はじめから えらべる（せいちょうで ひらかない）・だん なし ----
@@ -131,7 +135,12 @@ function kakiRow(i) {
   const x = L().kaki || { ok: 0, clear: 0 };
   return `<li class="lq-row"><button type="button" class="st-ep lq-unit open kk-unit" data-kaki="1"><b><i class="pb-num">${i + 1}</i><i class="lq-mark">ア</i></b>
       <span><i class="st-title">かきかえ</i><small>ひらがなを カタカナ・かんじに かきかえる（てがき）・ごうかく ${x.ok}もん${x.clear ? '（クリア）' : ''}</small></span>
-      <em>はじめる</em></button></li>`;
+      <em>れんしゅう</em></button><button type="button" class="lq-danb kt-entry" data-ktest="1"><b>かんじテスト</b><small>${Object.keys(L().ktest || {}).length}/${KT_UNITS.length} たんげん</small></button></li>`;
+}
+// 第48弾：かんじテスト（たんげんを えらんで 7もん → けっか → まちがえた もんだいの ふくしゅう）。スーパーフィーバーは ない（さそわない・2年に しない）
+function ktest() {
+  st = { mode: 'kaki', hell: false, combo: L().combo }; Q = null;
+  kakiTestStart({ app, get: () => S(), save: () => O.save(), back: () => learnMenu(), gp, pop, cheer, hell: () => false });
 }
 function kaki() {
   st = { mode: 'kaki', hell: false, combo: L().combo }; Q = null;

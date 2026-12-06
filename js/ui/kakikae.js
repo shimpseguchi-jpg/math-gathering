@@ -11,6 +11,7 @@ import { KK2_KANJI_WORDS, KK2_KANJI } from '../data/kakikae2.js'; // 第47弾：
 import { judgeCell, cellModel, kataToHira, hiraToKata } from '../engine/kakikae.js';
 import { KUMI_RATE, KUMI_WORDS, KUMI_WORDS2, kumiTiles, kumiOk, fitStrokes } from '../engine/kumitate.js'; // 第46弾：くみたて
 import { mult, LEARN_GP, CLEAR_OK, SF_COMBO } from '../data/learn.js';
+import { KT_UNITS, KT_LEN } from '../data/kanjitest.js'; // 第48弾：かんじテスト
 import { addEarn } from '../data/totals.js'; // 第30弾
 import { notePackOk } from '../data/packwait.js'; // 第37弾
 // かきかえの 素点（第17弾：10 → 20コイン。けいさんの たんげんの 素点・だんコインは かえない）
@@ -21,13 +22,13 @@ const kakiMult = (combo) => mult({}, combo);
 import { esc, sheet, toast } from './view.js';
 import { sfx } from './sfx.js';
 
-let C = null, Q = null, recent = [], lastForm = '', sfAsked = false, asking = false;
+let C = null, Q = null, T = null, recent = [], lastForm = '', sfAsked = false, asking = false;
 const S = () => C.get(), L = () => S().learn;
 const app = () => C.app();
 const K = () => { const l = L(); l.kaki ||= { ok: 0, clear: 0 }; return l.kaki; };
 
 // ctx：{ app, get, save, back（がくしゅうの メニューへ）, gp(n, why), pop(html, cls, ms), cheer(combo) }
-export function kakiStart(ctx) { C = ctx; Q = null; sfAsked = false; asking = false; next(); render(); }
+export function kakiStart(ctx) { C = ctx; Q = null; T = null; sfAsked = false; asking = false; next(); render(); }
 const hell = () => !!C.hell?.(); // スーパーフィーバー中（第47弾）
 
 // くみたての わりあい：テスト（#dbg）の ときだけ かえられる。sessionStorage の kk-kumi（0：出さない・1：漢字は いつも くみたて・auto：ほんとうの きまり）が なければ window.__kkKumi
@@ -47,6 +48,7 @@ function next() {
 
 // ---- 画面 ----
 function render() {
+  if (T) return T.res ? testResult() : Q ? testRender() : testMenu(); // 第48弾：かんじテスト
   const c = L().combo, m = kakiMult(c + 1);
   const cb = c >= 2 ? `<span class="lq-combo ${c >= 10 ? 'c10' : c >= 5 ? 'c5' : ''}" id="lq-combo">${c >= 5 ? `フィーバー×${c >= 10 ? 3 : 2}　` : ''}${c}れんぞく！</span>` : '<span class="lq-combo" id="lq-combo"></span>';
   const one = Q.cells.length === 1;
@@ -187,6 +189,7 @@ function judge(skip) {
   Q.result = skip ? 'skip' : Q.ok.every(Boolean) ? 'pass' : 'fail';
   Q.done = true;
   const l = L(), k = K();
+  if (Q.review) { (Q.result === 'pass' ? sfx.uncommon : sfx.tap)(); return render(); } // 第48弾：ふくしゅうは コイン・すすみ・れんぞくに かぞえない
   if (Q.result === 'pass') {
     l.combo = (l.combo || 0) + 1; k.ok++;
     const m = kakiMult(l.combo), g = KAKI_COIN * m;
@@ -205,6 +208,7 @@ function judge(skip) {
 function click(e) {
   const b = e.target.closest('button'); if (!b || b.disabled) return;
   const d = b.dataset;
+  if (T && testClick(d)) return; // 第48弾：かんじテスト
   if (d.menu) { sfx.tap(); Q = null; return C.back(); }
   if (d.ktile != null) return kumiTap(+d.ktile);
   if (d.kslot != null) { const id = Q.slots[+d.kslot]; return id == null ? undefined : kumiTap(id); }
@@ -244,3 +248,86 @@ export const kakiWrite = (i, strokes) => { if (!Q || Q.done) return; Q.pads[i] =
 export const kakiModel = (c) => cellModel(c).strokes;
 // テスト用：マスの 画面の 位置と canvas の 画素（そろって いるか）
 export const kakiPads = () => PADS.map((P) => { const r = P.el.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, px: P.el.width, dpr: window.devicePixelRatio || 1 }; });
+
+// ---- かんじテスト（第48弾）：教科書ドリルの テスト。たんげんを えらぶ → 7もん → けっか（○/7）→ まちがえた もんだいの ふくしゅう ----
+// 文の □ の よこ（うえ）に 小さい よみ。□ に 入る 漢字を 下の 大きい マス（□ と おなじ 数）に 手書き（かきかえの はんてい。お手本・ガイド線 なし）。□□ は 2字 とも あって せいかい
+// コイン・れんぞく・合格数（kaki.ok）は かきかえの 合格と おなじ（20 × フィーバーの ばいりつ）。スーパーフィーバーの さそいは 出さない・2年には しない。「ひょう」は 出さない（こたえが 見えるので）
+// ふくしゅう：けっかから まちがえた もんだい だけ。コイン・すすみ・れんぞく・スコアは かわらない。ベストスコアは learn.ktest（たんげんごと）
+// T：{ u：たんげん, i：いまの 番号, ok：[せいかい…], rev：ふくしゅう中の もんだいの 番号の ならび（なければ テスト）, rok：ふくしゅうの せいかい, res：けっか画面 }
+export function kakiTestStart(ctx) { C = ctx; Q = null; T = { u: null }; render(); }
+const ktBest = () => { const l = L(); l.ktest ||= {}; return l.ktest; };
+const ktHead = (title, chip) => `<div class="lq-top"><button type="button" class="btn ghost nav-back" data-ktback="1">◀ もどる</button><h2>${title}${chip ? ` <i class="lq-dan-chip kk-kind">${esc(chip)}</i>` : ''}</h2><span class="lq-coin">コイン <b id="lq-coin">${S().pts}</b></span></div>`;
+function testMenu() {
+  const b = ktBest();
+  app().innerHTML = `<main class="zukan construct pb lq pop kk kt" data-unit="ktest">${ktHead('かんじテスト')}
+    <p class="kt-guide">たんげんを えらんでね。<b>□</b>に はいる かんじを かく テストだよ（${KT_LEN}もん）。</p>
+    <ol class="kt-units" id="kt-units">${KT_UNITS.map((u) => { const x = b[`u${u.id}`]; return `<li><button type="button" class="kt-unit ${x === KT_LEN ? 'full' : ''}" data-ktunit="${u.id}"><i class="pb-num">${u.id}</i><span>${esc(u.name)}</span><em class="kt-best">${x == null ? 'まだ' : `ベスト ${x}/${KT_LEN}`}</em></button></li>`; }).join('')}</ol>
+  </main>`;
+  app().onclick = click;
+}
+const ktUnit = () => KT_UNITS.find((u) => u.id === T.u);
+function testQ() {
+  const n = T.rev ? T.rev[T.i] : T.i, tq = ktUnit().qs[n];
+  Q = { form: 'kanji', test: true, review: !!T.rev, n, tq, item: { pre: '', yomi: tq.hint, post: '' }, cells: [...tq.ans] };
+  Q.pads = Q.cells.map(() => []); Q.done = false; Q.result = ''; Q.ok = [];
+}
+// 文：□ の ならびを 1つの「あな」に（よみは その うえに 小さく）。こたえあわせの あとは □ に 正しい 字
+function sentHTML(tq, done, ok) {
+  const i = tq.sent.indexOf('□'), n = tq.ans.length;
+  const box = [...tq.ans].map((c, k) => `<span class="kt-box ${done ? (ok[k] ? 'ok' : 'ng') : ''}">${done ? esc(c) : ''}</span>`).join('');
+  return `${esc(tq.sent.slice(0, i))}<ruby class="kt-blank">${box}<rt class="kt-hint">${esc(tq.hint)}</rt></ruby>${esc(tq.sent.slice(i + n))}`;
+}
+function testRender() {
+  const c = L().combo, m = kakiMult(c + 1), u = ktUnit(), all = T.rev ? T.rev.length : KT_LEN, last = T.i + 1 >= all;
+  const cb = Q.review ? '<span class="lq-combo kt-rev" id="lq-combo">ふくしゅう（コイン・スコアは かわらないよ）</span>'
+    : c >= 2 ? `<span class="lq-combo ${c >= 10 ? 'c10' : c >= 5 ? 'c5' : ''}" id="lq-combo">${c >= 5 ? `フィーバー×${c >= 10 ? 3 : 2}　` : ''}${c}れんぞく！</span>` : '<span class="lq-combo" id="lq-combo"></span>';
+  const pads = Q.cells.map((ch, i) => `<div class="kk-padw ${Q.cells.length === 1 ? 'one' : ''} ${Q.done ? (Q.ok[i] ? 'okc' : 'ngc') : ''}"><canvas class="kk-pad" data-i="${i}"></canvas>${Q.done ? `<div class="kk-ans">${esc(ch)}</div>` : `<button type="button" class="btn kk-clear" data-clear="${i}">けす</button>`}</div>`).join('');
+  const fb = !Q.done ? '' : Q.result === 'pass'
+    ? `<div class="kk-fb good" id="kk-fb" data-res="pass"><b>できた！</b> ${Q.cells.length > 1 ? '2つとも ' : ''}かけたね。</div>`
+    : `<div class="kk-fb" id="kk-fb" data-res="${Q.result}"><b>こたえ：${esc(Q.tq.ans)}</b><span>${Q.result === 'skip' ? 'だいじょうぶ。' : 'おしい！ '}あかい うすい 字が お手本だよ${Q.tq.aka ? '（<i class="kt-aka">まちがえやすい かんじ</i>）' : ''}。</span></div>`;
+  app().innerHTML = `<main class="zukan construct pb lq pop kk kt ${!Q.review && c >= 10 ? 'fv10' : !Q.review && c >= 5 ? 'fv' : ''}" data-unit="ktest" data-form="kanji">
+    ${ktHead(Q.review ? 'ふくしゅう' : 'かんじテスト', `${u.id} ${u.name}`)}
+    <div class="lq-bar">${cb}${Q.review ? '' : `<span class="lq-dcoin" id="kk-coin">かけると <b>${KAKI_COIN * m}</b>コイン${m > 1 ? `<small>（${KAKI_COIN}×${m}ばい）</small>` : ''}</span>`}</div>
+    <div class="lq-board kk-board kt-board" id="kk-board">
+      <p class="kk-sub"><b class="kt-no" id="kt-no">${T.i + 1} / ${all}もんめ</b>　<b>□</b>に はいる かんじを かこう${Q.cells.length > 1 ? `（${Q.cells.length}つ）` : ''}。</p>
+      <div class="kk-big s kt-sent" id="kt-sent">${sentHTML(Q.tq, Q.done, Q.ok)}</div>
+      <div class="kk-pads" id="kk-pads" style="--n:${Q.cells.length}">${pads}</div>${fb}</div>
+    <div class="lq-side kk-side">
+      ${Q.done ? `<button type="button" class="btn primary kk-next" data-ktnext="1">${last ? 'けっかを みる ▶' : 'つぎへ ▶'}</button>`
+        : '<button type="button" class="btn primary kk-done" data-done="1">できた！</button><button type="button" class="btn ghost kk-skip" data-skip="1">わからない</button>'}
+    </div>
+  </main>`;
+  app().onclick = click;
+  initPads();
+}
+function testResult() {
+  const u = ktUnit(), qs = u.qs, sc = T.ok.filter(Boolean).length, ng = qs.map((_, i) => i).filter((i) => !T.ok[i]);
+  const row = (q, i) => `<li class="kt-r ${T.ok[i] ? 'ok' : 'ng'}" data-ktr="${i}"><b class="kt-mark">${T.ok[i] ? '○' : '×'}</b><span class="kt-rs">${sentHTML(q, true, [...q.ans].map(() => T.ok[i]))}</span>${T.ok[i] ? '' : `<span class="kt-ra"><b>${esc(q.ans)}</b>${q.aka ? '<i class="kt-aka">まちがえやすい かんじ</i>' : ''}</span>`}</li>`;
+  const rv = T.rok ? `<p class="kt-revres" id="kt-revres">ふくしゅう：${T.rok.filter(Boolean).length} / ${T.rok.length} かけたよ</p>` : '';
+  app().innerHTML = `<main class="zukan construct pb lq pop kk kt" data-unit="ktest">${ktHead('けっか', `${u.id} ${u.name}`)}
+    <div class="kt-score ${sc === KT_LEN ? 'full' : ''}" id="kt-score"><b>${sc}</b> / ${KT_LEN}<small>${sc === KT_LEN ? 'ぜんぶ できた！' : sc >= 5 ? 'よく できました！' : 'もう すこし！'}${T.best ? '　ベスト こうしん！' : ''}</small></div>${rv}
+    <ol class="kt-res" id="kt-res">${qs.map(row).join('')}</ol>
+    <div class="kt-acts">${ng.length ? '<button type="button" class="btn primary" data-ktrev="1">まちがえた もんだいを ふくしゅう</button>' : ''}<button type="button" class="btn" data-ktagain="1">もう いちど</button><button type="button" class="btn ghost" data-ktunits="1">たんげんを えらぶ</button></div>
+  </main>`;
+  app().onclick = click;
+}
+// かんじテストの ボタン（かきかえと おなじ もの：できた・わからない・けす は いつもの しかけ）
+function testClick(d) {
+  if (d.ktback) { sfx.tap(); if (T.u == null) { T = null; Q = null; C.back(); } else { T = { u: null }; Q = null; render(); } return true; }
+  if (d.ktunit) { sfx.tap(); T = { u: +d.ktunit, i: 0, ok: [] }; testQ(); render(); return true; }
+  if (d.ktagain) { sfx.tap(); T = { u: T.u, i: 0, ok: [] }; testQ(); render(); return true; }
+  if (d.ktunits) { sfx.tap(); T = { u: null }; Q = null; render(); return true; }
+  if (d.ktrev) { sfx.tap(); T = { u: T.u, i: 0, ok: T.ok, rev: T.ok.map((x, i) => (x ? -1 : i)).filter((i) => i >= 0), rok: [] }; testQ(); render(); return true; }
+  if (d.ktnext) {
+    sfx.tap();
+    if (T.rev) T.rok.push(Q.result === 'pass'); else T.ok.push(Q.result === 'pass');
+    T.i++;
+    if (T.i < (T.rev ? T.rev.length : KT_LEN)) { testQ(); render(); return true; }
+    if (!T.rev) { const b = ktBest(), k = `u${T.u}`, sc = T.ok.filter(Boolean).length; T.best = b[k] != null && sc > b[k]; if (b[k] == null || sc > b[k]) b[k] = sc; C.save(); } // ベストは テストの とき だけ（ふくしゅうでは かわらない）
+    else T.best = false;
+    T.res = true; Q = null; render(); return true;
+  }
+  return false;
+}
+// テスト用（e2e_oripa）：かんじテストの ようす
+export const ktestPeek = () => (T ? { u: T.u, i: T.i ?? null, ok: T.ok ? T.ok.slice() : null, rev: T.rev ? T.rev.slice() : null, rok: T.rok ? T.rok.slice() : null, res: !!T.res, q: Q && Q.test ? { sent: Q.tq.sent, ans: Q.tq.ans, hint: Q.tq.hint, aka: Q.tq.aka, review: Q.review, cells: Q.cells.join(''), pads: Q.pads.length, done: Q.done, result: Q.result, ok: Q.ok } : null } : null);
