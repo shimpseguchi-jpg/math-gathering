@@ -331,7 +331,7 @@ const OG = (u, o = {}) => makeGas0(u, o); // gas/Code.gs
   const dk = (ago) => { const d = new Date(Date.now() - ago * 864e5); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
   const DAYS = { [dk(0)]: [40, 2], [dk(3)]: [25, 0], [dk(60)]: [999, 9], 'x-1': [5, 5], [dk(1)]: ['7', -3] }; // 第30弾：あつめた きろく（60日 まえ・へんな キーは わたさない）
   const sv = (no, learn, pts, gp, extra = {}) => JSON.stringify({ 'motg-sansu-oripa-v1': JSON.stringify({ pts, gp, cards: { W10: 3, R26: 1 }, decks: [{ id: 'd0', cards: ['W10'] }], tcg: 1, learn, ...extra }), ...(no ? { 'motg-sansu-oripa:no': String(no) } : {}) });
-  O.mtgOripaSave(sv(12, { units: { add: { ok: 31, clear: 1, dan: 4 }, sub: { ok: 3, clear: 0, dan: 1 }, mix: { ok: 0, dan: 1 }, word: { ok: 12, clear: 1, dan: 2 }, mul: { ok: 0 } }, kaki: { ok: 11, clear: 1 } }, 410, 9, { tot: { c: 1234.7, g: 21 }, days: DAYS }));
+  O.mtgOripaSave(sv(12, { units: { add: { ok: 31, clear: 1, dan: 4 }, sub: { ok: 3, clear: 0, dan: 1 }, mix: { ok: 0, dan: 1 }, word: { ok: 12, clear: 1, dan: 2 }, mul: { ok: 0 }, hyaku: { ok: 57, clear: 1, dan: 6, bt: { 6: 81234 } } }, kaki: { ok: 11, clear: 1 } }, 410, 9, { tot: { c: 1234.7, g: 21 }, days: DAYS }));
   m.setUser('hanako@school.ed.jp'); O.mtgOripaSave(sv(3, { units: { add: { ok: 5, dan: 2 } }, kaki: { ok: 2, clear: 0 } }, 120, 0));
   m.setUser('jiro@school.ed.jp'); O.mtgOripaSave(sv(0, { units: {} }, 200, 0));
   { const mm = makeGas('saburo@school.ed.jp', { share: m }); mm.G.mtgSaveUpload('{"mtg-adventure-v1":"x"}'); } // まえの 版で あずけた 本編の ひきつぎ（一覧には 出ない）
@@ -349,7 +349,8 @@ const OG = (u, o = {}) => makeGas0(u, o); // gas/Code.gs
   ok(t.tot.c === 1234 && t.tot.g === 21 && Object.keys(t.days).sort().join() === [dk(3), dk(1), dk(0)].sort().join() && t.days[dk(0)].join() === '40,2' && t.days[dk(1)].join() === '7,0'
     && rs[0].tot.c === 120 && rs[0].tot.g === 0 && !Object.keys(rs[0].days).length && rs[2].tot.c === 200,
     `第30弾 先生画面：あつめた きろく（ぜんぶ の コイン・GP と さいきん 45日の 日べつ）を わたす。へんな 日・ふるい 日は わたさない。tot が ない セーブは いまの コイン・GP を ぜんぶ と する ${JSON.stringify({ tot: t.tot, days: t.days, h: rs[0].tot })}`);
-  ok(Object.keys(t.units).join() === 'add,sub,chain,mix,word,mul' && rs[2].units.chain.dan === 1 && rs[2].units.chain.ok === 0 && rs[2].units.add.dan === 1 && rs[2].units.add.ok === 0, '先生画面：単元は 6つ（第28弾の 3つ いじょうの けいさん も。まだ ない 単元は 1だん・0もん）');
+  ok(Object.keys(t.units).join() === 'add,sub,chain,mix,word,mul,hyaku' && rs[2].units.chain.dan === 1 && rs[2].units.chain.ok === 0 && rs[2].units.add.dan === 1 && rs[2].units.add.ok === 0 && rs[2].units.hyaku.dan === 1 && rs[2].units.hyaku.ok === 0, '先生画面：単元は 7つ（第28弾の 3つ いじょうの けいさん・第49弾の ひゃくます も。まだ ない 単元は 1だん・0もん）');
+  ok(JSON.stringify(t.units.hyaku) === '{"dan":6,"ok":57,"clear":1}', `第49弾 先生画面：ひゃくますも ほかの 単元と おなじ かたち（だん・せいかい数・初クリア。ベストタイムは かえさない）${JSON.stringify(t.units.hyaku)}`);
   m.setUser('ume@school.ed.jp'); O.mtgOripaSave('{"motg-sansu-oripa-v1":"こわれた"}');
   m.setUser(OWNER); ok(O.mtgOripaClass().rows.length === 3, '先生画面：こわれた セーブは とばす（ほかの 子は 出る）');
   m.book.sheets['かんりしゃ'].sh.cells[1] = ['Tanaka@school.ed.jp ', '2組']; m.setUser('tanaka@school.ed.jp'); // オリパ専用には 開発モードが ない：先生は シートに じかに 書く

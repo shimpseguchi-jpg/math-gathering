@@ -155,7 +155,7 @@ for (const u of ['add', 'sub', 'mix', 'mul']) {
 }
 // ---- たんげんと せいちょう ----
 {
-  check('たんげんは 6つ：たしざん・ひきざん・3つ いじょうの けいさん（第28弾。ひきざんの すぐ 下）・まぜまぜ・ぶんしょうもんだい・かけざん', UNITS.map((u) => u.id).join() === 'add,sub,chain,mix,word,mul' && UNITS[2].name === '3つ いじょうの けいさん');
+  check('たんげんは 7つ：たしざん・ひきざん・3つ いじょうの けいさん（第28弾。ひきざんの すぐ 下）・まぜまぜ・ぶんしょうもんだい・かけざん・ひゃくます（第49弾。さいご）', UNITS.map((u) => u.id).join() === 'add,sub,chain,mix,word,mul,hyaku' && UNITS[2].name === '3つ いじょうの けいさん' && UNITS[6].name === 'ひゃくます');
   // 第22弾：まぜまぜ・ぶんしょうもんだいは はじめから。かけざんは たんげんごと。たし・ひき・まぜ・ぶんしょうは だんの とちゅうに さかいめ
   check('第22弾：まぜまぜ・ぶんしょうもんだいは はじめから えらべる（せいちょう なし）。かけざんは せいちょうで ひらく（5ポイント）', ['add', 'sub', 'mix', 'word'].every((u) => learnUnitOpen({}, u)) && !learnUnitOpen({}, 'mul') && learnUnitOpen({ mul: 1 }, 'mul') && PB_TREE_LEARN.nodes.find((n) => n.unit === 'mul')?.cost === 5);
   check('第22弾：さかいめ（じどうで すすめる さいごの だん）：たしざん A3・ひきざん S3・まぜまぜ Z4・ぶんしょうもんだい B5。かけざんには ない', DAN_GATE.add === 3 && DAN_GATE.sub === 3 && DAN_GATE.mix === 4 && DAN_GATE.word === 5 && DAN_GATE.mul == null
@@ -517,6 +517,47 @@ for (const u of ['add', 'sub', 'mix', 'mul']) {
   const aka = qs.filter((q) => q.aka).map((q) => q.ans).join('');
   check('第48弾 かんじテスト：赤（まちがえやすい 漢字）は 12もん（八・九・先生・青・正・学校・雨・白・音・正月・虫・入）', aka === '八九先生青正学校雨白音正月虫入', aka);
   check('第48弾 かんじテスト：お手本どおりに かくと 63もんの どの 字も ごうかく（かきかえの はんてい）', qs.every((q) => [...q.ans].every((c) => judgeCell(c, cellModel(c).strokes))));
+}
+
+// ---- 第49弾：ひゃくます（百ます計算 H1〜H10）----
+{
+  const { HY_DAN, HY_COIN, hyakuGen, hyAns } = await import('../js/data/learn.js');
+  const NH = 2000; // 1つの だんで つくる グリッドの かず
+  // だんごとの かたち（n×n・たす／ひく）と かずの はんい：[n, op, 左の じく, 上の じく, こたえの うわげん（ない ときは null）]
+  const SPEC = [[5, '+', [1, 5], [1, 5], 10], [5, '+', [1, 9], [1, 9], null], [7, '+', [1, 9], [1, 9], null], [10, '+', [0, 9], [0, 9], null], [10, '+', [10, 19], [0, 9], 30],
+    [5, '-', [5, 10], [1, 5], null], [7, '-', [10, 18], [1, 9], null], [10, '-', [10, 19], [0, 9], null], [10, '+', [20, 40], [0, 9], 50], [10, '-', [21, 99], [0, 9], null]];
+  check('第49弾 ひゃくます：だんは H1〜H10 の 10だん（DAN・HY_DAN）。成長の さかいめ なし（はじめから えらべる）・1マス 2コイン',
+    DAN_MAX.hyaku === 10 && HY_DAN.length === 10 && DAN_GATE.hyaku == null && danCap('hyaku', {}) === 10 && learnUnitOpen({}, 'hyaku') && HY_COIN === 2);
+  check('第49弾 ひゃくます：かたち H1・H2 5×5 たす／H3 7×7 たす／H4・H5 10×10 たす／H6 5×5 ひく／H7 7×7 ひく／H8 10×10 ひく／H9 10×10 たす／H10 10×10 ひく',
+    HY_DAN.map((s) => `${s.n}${s.op}`).join() === SPEC.map((s) => `${s[0]}${s[1]}`).join(), HY_DAN.map((s) => `${s.n}${s.op}`).join());
+  for (let d = 1; d <= 10; d++) {
+    const [n, op, R, C, max] = SPEC[d - 1], gs = Array.from({ length: NH }, () => hyakuGen(d));
+    const all = gs.flatMap((g) => g.rows.flatMap((_, i) => g.cols.map((__, j) => hyAns(g, i, j))));
+    const bad = gs.filter((g) => g.n !== n || g.op !== op || g.rows.length !== n || g.cols.length !== n || g.dan !== d
+      || new Set(g.rows).size !== n || new Set(g.cols).size !== n // じくの 中で かさならない
+      || g.rows.some((x) => x < R[0] || x > R[1] || x !== Math.floor(x)) || g.cols.some((x) => x < C[0] || x > C[1] || x !== Math.floor(x))
+      || (op === '-' && Math.min(...g.rows) < Math.max(...g.cols)) // ひきざん：左の かずは 上の かず ぜんぶ いじょう
+      || g.rows.some((r, i) => g.cols.some((c, j) => hyAns(g, i, j) !== (op === '+' ? r + c : r - c) || hyAns(g, i, j) < 0 || (max != null && hyAns(g, i, j) > max))));
+    const lo = all.reduce((a, b) => Math.min(a, b), Infinity), hi = all.reduce((a, b) => Math.max(a, b), -Infinity);
+    check(`第49弾 ひゃくます H${d}：${n}×${n} ${op === '+' ? 'たす' : 'ひく'}・左 ${R.join('〜')}・上 ${C.join('〜')}${max != null ? `・こたえ ${max}まで` : ''}。じくの かさなり なし・こたえは マイナスに ならない（${NH}こ）`, bad.length === 0 && lo >= 0, `こたえ ${lo}〜${hi}`);
+  }
+  // だんの とくちょう（くりあがり・くりさがり・2けた）
+  const cnt = (d, f) => { let k = 0, t = 0; for (let x = 0; x < 300; x++) { const g = hyakuGen(d); for (const r of g.rows) for (const c of g.cols) { t++; if (f(r, c)) k++; } } return k / t; };
+  const g1 = Array.from({ length: 300 }, () => hyakuGen(1));
+  check('第49弾 ひゃくます H1：どちらの じくも 1〜5 が 1つずつ（こたえは 2〜10）', g1.every((g) => [...g.rows].sort().join() === '1,2,3,4,5' && [...g.cols].sort().join() === '1,2,3,4,5'));
+  check('第49弾 ひゃくます H2：くりあがりの マスが ある（どの グリッドも 5マス いじょう）', Array.from({ length: 1000 }, () => hyakuGen(2)).every((g) => g.rows.flatMap((r) => g.cols.filter((c) => r + c >= 10)).length >= 5));
+  check('第49弾 ひゃくます H4・H8：10×10 は 0〜9 を ぜんぶ つかう（1〜9 では 10こ ならべられない）', [4, 8].every((d) => Array.from({ length: 300 }, () => hyakuGen(d)).every((g) => [...g.cols].sort().join() === '0,1,2,3,4,5,6,7,8,9')));
+  check('第49弾 ひゃくます H5：左の じくに 11〜19 が ある（10〜19）・こたえ 30まで', Array.from({ length: 300 }, () => hyakuGen(5)).every((g) => g.rows.filter((r) => r >= 11 && r <= 19).length === 9));
+  const r7 = cnt(7, (r, c) => r % 10 < c), r9 = cnt(9, (r, c) => (r % 10) + c >= 10), r10 = cnt(10, (r, c) => r % 10 < c);
+  check('第49弾 ひゃくます H7：くりさがりが おおい（マスの 5わり いじょう）', r7 >= 0.5, r7.toFixed(2));
+  check('第49弾 ひゃくます H9：2けた ＋ 1けた・くりあがりの マスが 2わり いじょう（どの グリッドも 20マス いじょう）', r9 >= 0.2 && Array.from({ length: 500 }, () => hyakuGen(9)).every((g) => g.rows.every((r) => r >= 20 && r <= 40) && g.rows.flatMap((r) => g.cols.filter((c) => (r % 10) + c >= 10)).length >= 20), r9.toFixed(2));
+  check('第49弾 ひゃくます H10：2けた − 1けた・くりさがりの マスが 3わり いじょう（どの グリッドも 30マス いじょう）', r10 >= 0.3 && Array.from({ length: 500 }, () => hyakuGen(10)).every((g) => g.rows.every((r) => r >= 21 && r <= 99) && g.rows.flatMap((r) => g.cols.filter((c) => r % 10 < c)).length >= 30), r10.toFixed(2));
+  // newQ：だんの グリッド。スーパーフィーバー中は ときどき 2〜3だん 上（いちばん 上の だんまで）
+  const st = { mode: 'hyaku', qSeen: 0, okSeen: 0, combo: 0, hell: false, prev: null, dan: 3, cap: 10 };
+  const qs = Array.from({ length: 300 }, () => newQ(st));
+  check('第49弾 ひゃくます：newQ は いまの だんの グリッド（ふつうの とき）。おなじ グリッドは つづけて 出ない', qs.every((q) => q.hyaku && q.dan === 3 && q.hyaku.n === 7 && !q.tier) && qs.every((q, i) => !i || q.hyaku.rows.join() + q.hyaku.cols.join() !== qs[i - 1].hyaku.rows.join() + qs[i - 1].hyaku.cols.join()));
+  const sf = { ...st, hell: true, combo: 5, dan: 9 }, sq = Array.from({ length: 600 }, () => newQ(sf)), up = sq.filter((q) => q.tier);
+  check('第49弾 ひゃくます：スーパーフィーバー中は ときどき 上の だん（9だん → 10だんまで）。ばいりつは 4ばい いじょう', up.length > 50 && up.every((q) => q.dan === 10 && mult(q, 0) >= 4) && sq.filter((q) => !q.tier).every((q) => q.dan === 9), `${up.length}`);
 }
 
 console.log(fails ? `FAILED: ${fails} / ${n}` : `ALL OK（${n}）`);

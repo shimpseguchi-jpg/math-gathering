@@ -14,6 +14,7 @@ export const UNITS = [
   { id: 'mix', name: 'まぜまぜ', sub: 'たしざんと ひきざん', mark: '＋−' },
   { id: 'word', name: 'ぶんしょうもんだい', sub: 'ことば → たす？ ひく？ → けいさん', mark: '文' },
   { id: 'mul', name: 'かけざん', sub: 'くく・2けた×1けた', mark: '×' },
+  { id: 'hyaku', name: 'ひゃくます', sub: 'たての かずと よこの かずを けいさん', mark: '▦' }, // 第49弾：百ます計算
 ];
 export const UNIT_NAME = Object.fromEntries(UNITS.map((u) => [u.id, u.name]));
 
@@ -177,9 +178,15 @@ export const DAN = {
     ['100・3けたが まざる・まとめ', '100−30−25・□＋24＋18＝70'],
   ],
   mul: [['2・5・3の だん', '5×4'], ['4・6・7の だん', '6×7'], ['8・9の だん と ぜんぶの だん', '8×6'], ['あなうめ', '□×4＝24'], ['2けた × 1けた', '12×3']],
+  // 第49弾：ひゃくます（H1〜H10）。かたちと かずの はんいは HY_DAN
+  hyaku: [
+    ['5×5 たしざん（1〜5・こたえ 10まで）', '3＋4'], ['5×5 たしざん（くりあがり）', '8＋5'], ['7×7 たしざん', '6＋9'], ['10×10 たしざん', '0〜9 ＋ 0〜9'],
+    ['10×10 たしざん（10〜19 の じく・こたえ 30まで）', '14＋8'], ['5×5 ひきざん', '9−4'], ['7×7 ひきざん（くりさがり）', '13−8'], ['10×10 ひきざん', '17−9'],
+    ['10×10 たしざん（2けたの じく・こたえ 50まで）', '36＋8'], ['10×10 ひきざん（2けた − 1けた・くりさがり）', '52−7'],
+  ],
 };
 export const DAN_MAX = Object.fromEntries(Object.entries(DAN).map(([k, v]) => [k, v.length]));
-export const DAN_KEY = { add: 'A', sub: 'S', chain: 'T', mix: 'Z', mul: 'M', word: 'B' };
+export const DAN_KEY = { add: 'A', sub: 'S', chain: 'T', mix: 'Z', mul: 'M', word: 'B', hyaku: 'H' };
 // 2026-12-01（第22弾）：せいちょうで ひらく さかいめ。1年生を 大きく こえる ところ（本格的な 2けたの くりあがり・くりさがり）から 先は、
 // せいちょう（TCGモードの「がくしゅう」の 枝）で ひらくまで すすめない。ここに かいた だん までは 成績で じどうに 上がり下がり（だんを えらぶ でも ここまで）。
 // かけざんは たんげんごと（さかいめ なし）
@@ -350,6 +357,7 @@ function danQ(st) {
   const top = Math.min(DAN_MAX[m], st.cap || DAN_MAX[m]);
   if (st.hell && Math.random() < SF_RATE) { jump = pick(SF_JUMP); d = Math.min(top, cur + jump); if (top < DAN_MAX[m] && d - cur < jump) { jump = Math.max(0, d - cur); if (!jump) d = cur; } }
   if (m === 'word') return wordQ(st, d, jump);
+  if (m === 'hyaku') return hyakuQ(st, d, jump); // 第49弾
   if (m === 'mix' && !jump && d >= CROSS_FROM && Math.random() < (st.xr ?? CROSS_RATE)) return crossQ(st, d); // 第44弾：けいさんクロス（st.xr：テスト用）
   let g;
   do g = danGen(m, d); while (g.terms.join() === (prev.terms || []).join() && g.blank === prev.blank);
@@ -514,5 +522,48 @@ function wordQ(st, d, jump) {
   st.qSeen++;
   Q.open3 = tri;
   st.prev = Q;
+  return Q;
+}
+
+// ==== 第49弾：ひゃくます（百ます計算。docs/SANSU_ORIPA.md 49章）====
+// たての じく（rows：左の かず）と よこの じく（cols：上の かず）の まじわる マスに こたえを 入れる。ひきざんは 左 − 上
+// ・どちらの じくも おなじ かずは 出さない（1つの じくの 中で かさならない）
+// ・ひきざんは 左の かずを 上の かず ぜんぶ いじょうに する（こたえが マイナスに ならない）
+// ・10×10 は 1〜9 では 10こ ならべられないので 0〜9 を つかう（ひゃくます計算の いつもの かたち）
+const sample = (lo, hi, n) => { const a = []; for (let x = lo; x <= hi; x++) a.push(x); for (let i = a.length - 1; i > 0; i--) { const j = rnd(0, i); [a[i], a[j]] = [a[j], a[i]]; } return a.slice(0, n); };
+export const HY_COIN = 2; // 1マス（さいしょの 入力で せいかい）の コイン。フィーバーの ばいりつを かける
+// だんごとの かたち：n（マスの かず n×n）・op・rows（左の じくの はんい）・cols（上の じくの はんい）・ok（つくった ものを のこす じょうけん）・max（こたえの うわげん）
+export const HY_DAN = [
+  { n: 5, op: '+', rows: [1, 5], cols: [1, 5], max: 10 },
+  { n: 5, op: '+', rows: [1, 9], cols: [1, 9], ok: (g) => hyCount(g, (r, c) => r + c >= 10) >= 5 }, // くりあがりの マスが 5つ いじょう
+  { n: 7, op: '+', rows: [1, 9], cols: [1, 9] },
+  { n: 10, op: '+', rows: [0, 9], cols: [0, 9] },
+  { n: 10, op: '+', rows: [10, 19], cols: [0, 9], max: 30 },
+  { n: 5, op: '-', rows: [5, 10], cols: [1, 5] },
+  { n: 7, op: '-', rows: [10, 18], cols: [1, 9] },
+  { n: 10, op: '-', rows: [10, 19], cols: [0, 9] },
+  { n: 10, op: '+', rows: [20, 40], cols: [0, 9], max: 50, ok: (g) => hyCount(g, (r, c) => (r % 10) + c >= 10) >= 20 }, // くりあがりの マスが 20 いじょう
+  { n: 10, op: '-', rows: [21, 99], cols: [0, 9], ok: (g) => hyCount(g, (r, c) => r % 10 < c) >= 30 }, // くりさがりの マスが 30 いじょう
+];
+export const hyAns = (g, i, j) => (g.op === '+' ? g.rows[i] + g.cols[j] : g.rows[i] - g.cols[j]);
+const hyCount = (g, f) => { let k = 0; for (const r of g.rows) for (const c of g.cols) if (f(r, c)) k++; return k; };
+export function hyakuGen(d) {
+  const s = HY_DAN[Math.max(1, Math.min(HY_DAN.length, d)) - 1];
+  for (;;) {
+    const g = { n: s.n, op: s.op, rows: sample(s.rows[0], s.rows[1], s.n), cols: sample(s.cols[0], s.cols[1], s.n), dan: d };
+    if (s.op === '-' && Math.min(...g.rows) < Math.max(...g.cols)) continue; // 左の かずは 上の かず ぜんぶ いじょう
+    if (s.max != null && Math.max(...g.rows) + Math.max(...g.cols) > s.max) continue;
+    if (s.ok && !s.ok(g)) continue;
+    return g;
+  }
+}
+function hyakuQ(st, d, jump) {
+  const prev = st.prev || {};
+  let g;
+  do g = hyakuGen(d); while (prev.hyaku && g.rows.join() === prev.hyaku.rows.join() && g.cols.join() === prev.hyaku.cols.join());
+  // inp：マスの 入力（'i-j' → もじ）・fix：せいかいで ロック・ng：まちがい（赤）・miss：いちど でも まちがえた マス（コイン・れんぞくは つかない）
+  const Q = { mode: 'hyaku', unit: 'hyaku', dan: d, hyaku: g, terms: [], ops: [], mids: [], blank: -1, r: null, ans: null, a: null, b: null, c: null, op: null,
+    inp: {}, fix: {}, ng: {}, missed: {}, sel: '0-0', firstOk: 0, t0: 0, paused: 0, time: 0, input: '', miss: 0, done: false, word: false, tri: false, pt: 0, tier: jump ? 1 : 0, jump, lucky: false, zoro: false };
+  st.qSeen++; st.prev = Q;
   return Q;
 }
