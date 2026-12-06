@@ -496,5 +496,28 @@ for (const u of ['add', 'sub', 'mix', 'mul']) {
   check('第47弾 くみたて：2年の タイルは 正しい 部品 ＋ おとり（2年の 字の 部品）・はんていは 1年と おなじ', ok2);
 }
 
+// ---- 第48弾：かきかえの かんじテスト（9たんげん × 7もん・漢字と よみの たいおう）----
+{
+  const { KT_UNITS, KT_LEN } = await import('../js/data/kanjitest.js');
+  const { KK_KANJI } = await import('../js/data/kakikae.js');
+  const { judgeCell, cellModel } = await import('../js/engine/kakikae.js');
+  const g1 = KK_KANJI.map((k) => k[0]).join(''), qs = KT_UNITS.flatMap((u) => u.qs);
+  check('第48弾 かんじテスト：9たんげん（4・9・14・19・24・29・34・38・42）× 7もん', KT_UNITS.length === 9 && KT_UNITS.map((u) => u.id).join() === '4,9,14,19,24,29,34,38,42' && KT_UNITS.every((u) => u.qs.length === KT_LEN && u.name) && KT_LEN === 7 && qs.length === 63);
+  // 文の □ は 漢字の 数だけ つづけて 1かしょ・漢字は 1年の 字・よみは ひらがな
+  const badS = qs.filter((q) => { const m = q.sent.match(/□+/g); return !m || m.length !== 1 || m[0].length !== [...q.ans].length || ![...q.ans].every((c) => g1.includes(c)) || !/^[ぁ-ん]+$/.test(q.hint) || /[□]/.test(q.sent.replace(/□+/, '')); });
+  check('第48弾 かんじテスト：文の □ は 1かしょ・□ の 数 ＝ 漢字の 数（1〜2）・漢字は 1年の 字・よみは ひらがな', badS.length === 0, badS.map((q) => q.sent).join(' '));
+  const two = qs.filter((q) => q.ans.length === 2).map((q) => q.ans).join(',');
+  check('第48弾 かんじテスト：2字の もんだいは 先生・学校・糸車・目玉・正月・七日 の 6もん（□□）', two === '先生,学校,糸車,目玉,正月,七日', two);
+  // よみの たいおう：小学校の 音訓表の よみ（つながると にごる・つまる ものは その かたち）
+  const R = { 木: 'き こ もく ぼく', 大: 'おお だい たい', 小: 'ちい こ お しょう', 一: 'いち いつ ひと', 二: 'に ふた', 三: 'さん み', 四: 'し よ よん', 五: 'ご いつ', 六: 'ろく む', 七: 'しち なな なの', 八: 'はち や', 九: 'きゅう く', 十: 'じゅう とお', 子: 'こ し す', 空: 'そら くう あ から', 男: 'おとこ だん なん', 女: 'おんな じょ め', 手: 'て しゅ', 天: 'てん あめ', 青: 'あお せい', 文: 'ぶん もん ふみ', 字: 'じ', 正: 'ただ せい しょう', 見: 'み けん', 生: 'い う せい しょう なま は き お', 山: 'やま さん', 水: 'みず すい', 雨: 'あめ う あま', 上: 'うえ じょう あ のぼ うわ かみ', 下: 'した か げ お さ くだ しも もと', 日: 'ひ にち じつ か', 火: 'ひ か ほ', 田: 'た でん', 川: 'かわ せん', 竹: 'たけ ちく', 月: 'つき げつ がつ', 車: 'くるま ぐるま しゃ', 人: 'ひと じん にん', 気: 'き け', 村: 'むら そん', 白: 'しろ はく しら', 土: 'つち ど と', 音: 'おと おん ね', 花: 'はな か', 休: 'やす きゅう', 虫: 'むし ちゅう', 金: 'かね きん こん かな', 本: 'ほん もと', 森: 'もり しん', 出: 'で だ しゅつ', 中: 'なか ちゅう じゅう', 町: 'まち ちょう', 入: 'はい い にゅう', 先: 'せん さき', 学: 'がく がっ まな', 校: 'こう', 糸: 'いと し', 目: 'め もく', 玉: 'たま だま ぎょく' };
+  const rd = (c) => (R[c] || '').split(' ').filter(Boolean);
+  const okRead = (q) => { const [a, b] = [...q.ans]; if (!b) return rd(a).includes(q.hint); for (let i = 1; i < q.hint.length; i++) if (rd(a).includes(q.hint.slice(0, i)) && rd(b).includes(q.hint.slice(i))) return true; return false; };
+  const badR = qs.filter((q) => !okRead(q));
+  check('第48弾 かんじテスト：対象の 漢字と よみヒントが たいおう（63もん ぜんぶ。2字は 1字ずつの よみに 分けられる）', badR.length === 0, badR.map((q) => `${q.ans}:${q.hint}`).join(' '));
+  const aka = qs.filter((q) => q.aka).map((q) => q.ans).join('');
+  check('第48弾 かんじテスト：赤（まちがえやすい 漢字）は 12もん（八・九・先生・青・正・学校・雨・白・音・正月・虫・入）', aka === '八九先生青正学校雨白音正月虫入', aka);
+  check('第48弾 かんじテスト：お手本どおりに かくと 63もんの どの 字も ごうかく（かきかえの はんてい）', qs.every((q) => [...q.ans].every((c) => judgeCell(c, cellModel(c).strokes))));
+}
+
 console.log(fails ? `FAILED: ${fails} / ${n}` : `ALL OK（${n}）`);
 process.exit(fails ? 1 : 0);

@@ -3009,3 +3009,36 @@ main.kk .kk-ktile.used { opacity: 0.45; box-shadow: none; transform: translateY(
 main.kk .kk-ktile.used.ng { opacity: 1; }
 @keyframes kk-in { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { main.kk .kk-frame .kk-kp.new, main.kk .kk-frame .kk-kf { animation: none; } }
+/* ---- 第48弾：かきかえの かんじテスト（たんげんえらび・文の □ と よみ・けっか） ---- */
+.lq-danb.kt-entry b { font-size: 17px; white-space: nowrap; }
+main.kt .kt-guide { margin: 4px 0 10px; text-align: center; font-weight: 700; font-size: 17px; }
+main.kt .kt-units { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 8px; }
+main.kt .kt-unit { width: 100%; min-height: 56px; display: flex; align-items: center; gap: 10px; padding: 8px 14px; border-radius: 16px; border: 2px solid #d9d2f3; background: #fff; font: inherit; font-weight: 800; font-size: 17px; color: #2f2b40; text-align: left; cursor: pointer; }
+main.kt .kt-unit > span { flex: 1 1 auto; min-width: 0; }
+main.kt .kt-unit .kt-best { font-style: normal; font-size: 15px; color: #6b5fa8; white-space: nowrap; }
+main.kt .kt-unit.full { border-color: #f4c542; background: #fff9e3; }
+main.kt .kt-unit.full .kt-best { color: #b07d00; }
+main.kt .kt-sent { line-height: 2.1; }
+main.kt .kt-blank { ruby-position: over; }
+main.kt .kt-hint { font-size: 0.42em; font-weight: 800; color: #e5383b; letter-spacing: 0.02em; }
+main.kt .kt-box { display: inline-block; width: 1.15em; height: 1.15em; margin: 0 1px; border: 3px solid #6b5fa8; border-radius: 6px; background: #fffdf6; vertical-align: -0.18em; line-height: 1.05; text-align: center; }
+main.kt .kt-box.ok { border-color: #52b788; color: #1b5e3a; }
+main.kt .kt-box.ng { border-color: #f4a261; color: #e5383b; }
+main.kt .kt-no { color: #6b5fa8; }
+main.kt .kt-rev { background: #eef0ff; color: #3d3a8c; }
+main.kt .kt-aka { font-style: normal; display: inline-block; white-space: nowrap; line-height: 1.5; padding: 1px 8px; border-radius: 999px; background: #e5383b; color: #fff; font-size: 13px; font-weight: 800; }
+main.kt .kt-score { text-align: center; font-size: 26px; font-weight: 900; color: #3d3a8c; margin: 4px 0; }
+main.kt .kt-score b { font-size: 64px; color: #e5383b; }
+main.kt .kt-score.full b { color: #f4a100; }
+main.kt .kt-score small { display: block; font-size: 18px; color: #2f2b40; }
+main.kt .kt-revres { text-align: center; font-weight: 800; color: #3d3a8c; margin: 0 0 6px; }
+main.kt .kt-res { list-style: none; margin: 0 0 12px; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+main.kt .kt-r { display: flex; align-items: center; gap: 10px; padding: 6px 12px; border-radius: 14px; background: #fff; border: 2px solid #e3f6ea; font-size: 20px; font-weight: 700; line-height: 2; }
+main.kt .kt-r.ng { border-color: #f6c9a8; background: #fff8f1; }
+main.kt .kt-mark { font-size: 24px; width: 1.2em; text-align: center; color: #52b788; }
+main.kt .kt-r.ng .kt-mark { color: #e5383b; }
+main.kt .kt-rs { flex: 1 1 auto; min-width: 0; }
+main.kt .kt-ra { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+main.kt .kt-ra > b { font-size: 34px; line-height: 1.1; color: #e5383b; }
+main.kt .kt-acts { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+main.kt .kt-acts .btn { min-height: 56px; font-size: 18px; }
