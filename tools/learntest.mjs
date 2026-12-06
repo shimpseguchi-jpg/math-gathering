@@ -565,7 +565,7 @@ for (const u of ['add', 'sub', 'mix', 'mul']) {
   const { FL_DAN, flashGen } = await import('../js/data/learn.js');
   const NF = 3000;
   // [こすう, はんい, かんかく(ms)]
-  const SPEC = [[3, [1, 5], 1200], [3, [1, 9], 1200], [4, [1, 9], 1000], [5, [1, 9], 1000], [5, [1, 9], 800], [6, [1, 9], 800], [7, [1, 9], 700], [8, [1, 9], 600], [10, [1, 9], 600], [10, [1, 19], 500]];
+  const SPEC = [[3, [1, 5], 900], [3, [1, 9], 800], [4, [1, 9], 700], [5, [1, 9], 700], [5, [1, 9], 600], [6, [1, 9], 500], [7, [1, 9], 500], [8, [1, 9], 400], [10, [1, 9], 400], [10, [1, 19], 300]]; // 第52弾：かんかくを はやく（こすう・はんいは そのまま）
   check('第50弾 フラッシュあんざん：だんは F1〜F10 の 10だん。成長の さかいめ なし（はじめから えらべる）・コインは けいさんと おなじ 10＋(だん−1)×5',
     DAN_MAX.flash === 10 && FL_DAN.length === 10 && DAN_GATE.flash == null && danCap('flash', {}) === 10 && learnUnitOpen({}, 'flash') && [1, 5, 10].every((d) => qCoin({ dan: d }, 0) === 10 + (d - 1) * 5));
   for (let d = 1; d <= 10; d++) {
@@ -575,6 +575,10 @@ for (const u of ['add', 'sub', 'mix', 'mul']) {
     const sums = gs.map((g) => g.sum), lo = Math.min(...sums), hi = Math.max(...sums);
     check(`第50弾 フラッシュあんざん F${d}：${n}こ・${R.join('〜')}・${(ms / 1000).toFixed(1)}びょう。ごうけいが ただしい・となりあう かずは おなじに しない（${NF}もん）`, bad.length === 0 && lo >= n * R[0] && hi <= n * R[1], `ごうけい ${lo}〜${hi}`);
   }
+  check('第52弾 フラッシュあんざん：ひょうじの かんかくは F1 0.9・F2 0.8・F3 0.7・F4 0.7・F5 0.6・F6 0.5・F7 0.5・F8 0.4・F9 0.4・F10 0.3びょう（FL_DAN・flashGen・だんの せつめい）。こすう・はんいは まえと おなじ',
+    FL_DAN.map((x) => x.ms).join() === '900,800,700,700,600,500,500,400,400,300' && [1, 10].every((d) => flashGen(d).ms === FL_DAN[d - 1].ms)
+    && FL_DAN.map((x) => `${x.n}:${x.lo}-${x.hi}`).join() === '3:1-5,3:1-9,4:1-9,5:1-9,5:1-9,6:1-9,7:1-9,8:1-9,10:1-9,10:1-19'
+    && DAN.flash.every((x, i) => x[0].includes(`${(FL_DAN[i].ms / 1000).toFixed(1)}びょう`)), FL_DAN.map((x) => x.ms).join());
   const g10 = Array.from({ length: 2000 }, () => flashGen(10)), big = g10.map((g) => g.nums.filter((x) => x >= 10).length);
   check('第50弾 フラッシュあんざん F10：1〜19 まじり（10〜19 が 2〜4こ・のこりは 1〜9）', big.every((k) => k >= 2 && k <= 4) && new Set(big).size === 3);
   const g1 = Array.from({ length: 2000 }, () => flashGen(1));
