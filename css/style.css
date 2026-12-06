@@ -2067,7 +2067,7 @@ main.pb.lq { box-sizing: border-box; }
   :root.oripa main.pb.oripa > .pb-steps, :root.oripa main.pb.lq-menu > .pb-steps { grid-column: 2; grid-row: 1 / span 12; display: flex !important; flex-direction: column; gap: 10px; align-self: start; }
   :root.oripa main.pb.oripa > .pb-stats, :root.oripa main.pb.lq-menu > .pb-stats { grid-template-columns: 1fr 1fr; }
   :root.oripa main.pb.oripa > .pb-steps .st-ep { min-height: 84px; } :root.oripa main.pb.oripa .st-title { font-size: 22px; }
-  :root.oripa main.pb.lq-menu > .pb-steps .st-ep { min-height: 92px; } :root.oripa .lq-menu .st-title { font-size: 24px; } :root.oripa .lq-mark { font-size: 28px; }
+  :root.oripa main.pb.lq-menu > .pb-steps .st-ep { min-height: 80px; } :root.oripa main.pb.lq-menu > .pb-steps { gap: 8px !important; } /* 第50弾：たんげんが 9ぎょうに なったので 1画面に おさまる たかさに */ :root.oripa .lq-menu .st-title { font-size: 24px; } :root.oripa .lq-mark { font-size: 28px; }
   /* もんだい：1画面（スクロール なし）。左に 式・右に 数字の ボタン */
   :root.oripa main.pb.lq { display: grid; grid-template-columns: minmax(0, 1fr) 350px; grid-template-rows: auto auto minmax(0, 1fr); column-gap: 16px; row-gap: 6px; height: 100%; min-height: 0; box-sizing: border-box; padding-block: 12px; }
   :root.oripa .lq > .lq-top, :root.oripa .lq > .lq-bar { grid-column: 1 / -1; margin: 0; }
@@ -3080,3 +3080,26 @@ main.kt .kt-acts .btn { min-height: 56px; font-size: 18px; }
   .lq.hy .lq-side { margin-top: 8px; } .lq.hy .lq-pad { gap: 6px; } .lq.hy .lq-key { min-height: 46px; }
 }
 @media (prefers-reduced-motion: reduce) { .hy-grid, .hy-x.ng, .hy-res { animation: none; } }
+
+/* ---- 第50弾：フラッシュあんざん。かずは きりかえ だけ（てんめつ・ストロボ・うごく えんしゅつは なし） ---- */
+.fl-stage { display: grid; place-items: center; gap: 14px; min-height: 260px; width: 100%; }
+.fl-num { font-family: 'Hiragino Maru Gothic ProN', 'Zen Maru Gothic', system-ui, sans-serif; font-weight: 900; line-height: 1; font-size: clamp(120px, 44vw, 210px); color: #1a1436; font-variant-numeric: tabular-nums; animation: none; transition: none; }
+.fl-num.rdy { font-size: clamp(44px, 13vw, 72px); color: #8c7bb5; }
+.fl-dots { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; } .fl-dots i { width: 12px; height: 12px; border-radius: 50%; background: #ddd3f5; transition: none; } .fl-dots i.on { background: #ff8a00; }
+.fl-guide, .fl-q { margin: 0; font-size: clamp(18px, 5vw, 24px); font-weight: 700; line-height: 1.6; }
+.fl-guide b { color: #d6247a; }
+.fl-start.btn { width: auto; min-width: 220px; min-height: 68px; font-size: 28px; padding: 0 36px; }
+.fl-eq { animation: none; }
+.fl-rev { display: grid; gap: 8px; justify-items: center; padding: 8px 0; }
+.fl-rev p { margin: 0; } .fl-rl { font-weight: 700; color: #6b55b8; }
+.fl-seq { font-weight: 900; font-size: clamp(22px, 6.4vw, 34px); line-height: 1.5; word-spacing: 0.05em; max-width: 100%; overflow-wrap: anywhere; }
+.fl-sum { font-weight: 700; font-size: clamp(20px, 5.4vw, 26px); } .fl-sum b { font-size: 2em; color: #0c7a40; margin-left: 6px; }
+.fl-you { color: #b3141a; font-weight: 700; }
+.lq-side.fl-off .lq-pad { opacity: 0.45; pointer-events: none; }
+.lq.fl:not(.hell) .lq-top h2 { font-size: clamp(15px, 4.4vw, 26px); word-break: keep-all; overflow-wrap: normal; line-height: 1.15; } /* なまえは 1ぎょう・だんの しるしは 2ぎょうめへ */
+@media (max-width: 560px) { .fl-guide, .fl-q { font-size: clamp(15px, 4.4vw, 20px); } }
+@media (orientation: landscape) and (min-width: 900px) {
+  :root.oripa .fl-num { font-size: min(300px, 40vh); } :root.oripa .fl-num.rdy { font-size: 96px; }
+  :root.oripa .fl-guide, :root.oripa .fl-q { font-size: 28px; } :root.oripa .fl-seq { font-size: 40px; } :root.oripa .fl-sum { font-size: 30px; }
+  :root.oripa .fl-start.btn { min-height: 96px; font-size: 36px; }
+}

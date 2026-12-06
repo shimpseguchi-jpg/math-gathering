@@ -15,6 +15,7 @@ export const UNITS = [
   { id: 'word', name: 'ぶんしょうもんだい', sub: 'ことば → たす？ ひく？ → けいさん', mark: '文' },
   { id: 'mul', name: 'かけざん', sub: 'くく・2けた×1けた', mark: '×' },
   { id: 'hyaku', name: 'ひゃくます', sub: 'たての かずと よこの かずを けいさん', mark: '▦' }, // 第49弾：百ます計算
+  { id: 'flash', name: 'フラッシュあんざん', sub: 'つぎつぎ 出る かずを ぜんぶ たす', mark: '∑' }, // 第50弾：そろばん式の フラッシュ暗算
 ];
 export const UNIT_NAME = Object.fromEntries(UNITS.map((u) => [u.id, u.name]));
 
@@ -184,9 +185,14 @@ export const DAN = {
     ['10×10 たしざん（10〜19 の じく・こたえ 30まで）', '14＋8'], ['5×5 ひきざん', '9−4'], ['7×7 ひきざん（くりさがり）', '13−8'], ['10×10 ひきざん', '17−9'],
     ['10×10 たしざん（2けたの じく・こたえ 50まで）', '36＋8'], ['10×10 ひきざん（2けた − 1けた・くりさがり）', '52−7'],
   ],
+  // 第50弾：フラッシュあんざん（F1〜F10）。かずの こすう・はんい・ひょうじの かんかくは FL_DAN
+  flash: [
+    ['3こ・1〜5・1.2びょう', '3＋5＋2'], ['3こ・1〜9・1.2びょう', '7＋4＋9'], ['4こ・1〜9・1.0びょう', '4こ'], ['5こ・1〜9・1.0びょう', '5こ'], ['5こ・1〜9・0.8びょう', '5こ（はやい）'],
+    ['6こ・1〜9・0.8びょう', '6こ'], ['7こ・1〜9・0.7びょう', '7こ'], ['8こ・1〜9・0.6びょう', '8こ'], ['10こ・1〜9・0.6びょう', '10こ'], ['10こ・1〜19 まじり・0.5びょう', '10こ（2けたも）'],
+  ],
 };
 export const DAN_MAX = Object.fromEntries(Object.entries(DAN).map(([k, v]) => [k, v.length]));
-export const DAN_KEY = { add: 'A', sub: 'S', chain: 'T', mix: 'Z', mul: 'M', word: 'B', hyaku: 'H' };
+export const DAN_KEY = { add: 'A', sub: 'S', chain: 'T', mix: 'Z', mul: 'M', word: 'B', hyaku: 'H', flash: 'F' };
 // 2026-12-01（第22弾）：せいちょうで ひらく さかいめ。1年生を 大きく こえる ところ（本格的な 2けたの くりあがり・くりさがり）から 先は、
 // せいちょう（TCGモードの「がくしゅう」の 枝）で ひらくまで すすめない。ここに かいた だん までは 成績で じどうに 上がり下がり（だんを えらぶ でも ここまで）。
 // かけざんは たんげんごと（さかいめ なし）
@@ -358,6 +364,7 @@ function danQ(st) {
   if (st.hell && Math.random() < SF_RATE) { jump = pick(SF_JUMP); d = Math.min(top, cur + jump); if (top < DAN_MAX[m] && d - cur < jump) { jump = Math.max(0, d - cur); if (!jump) d = cur; } }
   if (m === 'word') return wordQ(st, d, jump);
   if (m === 'hyaku') return hyakuQ(st, d, jump); // 第49弾
+  if (m === 'flash') return flashQ(st, d, jump); // 第50弾
   if (m === 'mix' && !jump && d >= CROSS_FROM && Math.random() < (st.xr ?? CROSS_RATE)) return crossQ(st, d); // 第44弾：けいさんクロス（st.xr：テスト用）
   let g;
   do g = danGen(m, d); while (g.terms.join() === (prev.terms || []).join() && g.blank === prev.blank);
@@ -564,6 +571,35 @@ function hyakuQ(st, d, jump) {
   // inp：マスの 入力（'i-j' → もじ）・fix：せいかいで ロック・ng：まちがい（赤）・miss：いちど でも まちがえた マス（コイン・れんぞくは つかない）
   const Q = { mode: 'hyaku', unit: 'hyaku', dan: d, hyaku: g, terms: [], ops: [], mids: [], blank: -1, r: null, ans: null, a: null, b: null, c: null, op: null,
     inp: {}, fix: {}, ng: {}, missed: {}, sel: '0-0', firstOk: 0, t0: 0, paused: 0, time: 0, input: '', miss: 0, done: false, word: false, tri: false, pt: 0, tier: jump ? 1 : 0, jump, lucky: false, zoro: false };
+  st.qSeen++; st.prev = Q;
+  return Q;
+}
+
+// ==== 第50弾：フラッシュあんざん（そろばん式。docs/SANSU_ORIPA.md 50章）====
+// 「スタート」で かずが 1つずつ 大きく 出る（きりかえ だけ。てんめつ・ストロボの えんしゅつは しない）→ ぜんぶ 出おわったら 数字の ボタンで ごうけいを こたえる。たしざん だけ
+// ・となりあう かずは おなじに しない（きりかえ だけ なので、おなじ かずが つづくと 1つに 見える）
+// ・F10 の「1〜19 まじり」：10〜19 が 2〜4こ・のこりは 1〜9
+export const FL_DAN = [
+  { n: 3, lo: 1, hi: 5, ms: 1200 }, { n: 3, lo: 1, hi: 9, ms: 1200 }, { n: 4, lo: 1, hi: 9, ms: 1000 }, { n: 5, lo: 1, hi: 9, ms: 1000 }, { n: 5, lo: 1, hi: 9, ms: 800 },
+  { n: 6, lo: 1, hi: 9, ms: 800 }, { n: 7, lo: 1, hi: 9, ms: 700 }, { n: 8, lo: 1, hi: 9, ms: 600 }, { n: 10, lo: 1, hi: 9, ms: 600 }, { n: 10, lo: 1, hi: 19, ms: 500, big: [2, 4] },
+];
+export function flashGen(d) {
+  const s = FL_DAN[Math.max(1, Math.min(FL_DAN.length, d)) - 1];
+  for (;;) {
+    let nums;
+    if (s.big) { const k = rnd(s.big[0], s.big[1]); nums = Array.from({ length: s.n }, (_, i) => (i < k ? rnd(10, 19) : rnd(1, 9))); for (let i = nums.length - 1; i > 0; i--) { const j = rnd(0, i); [nums[i], nums[j]] = [nums[j], nums[i]]; } }
+    else nums = Array.from({ length: s.n }, () => rnd(s.lo, s.hi));
+    if (nums.some((x, i) => i && x === nums[i - 1])) continue; // となりと おなじ かずは つかわない
+    return { nums, ms: s.ms, sum: nums.reduce((a, b) => a + b, 0), dan: d };
+  }
+}
+function flashQ(st, d, jump) {
+  const prev = st.prev || {};
+  let g;
+  do g = flashGen(d); while (prev.flash && g.nums.join() === prev.flash.nums.join());
+  // ph：ready（「スタート」を まつ）→ show（かずを 出して いる）→ ans（こたえる）。ラッキー・ゾロめは ない（コインは だんの きほん × フィーバー・スーパーの ばいりつ）
+  const Q = { mode: 'flash', unit: 'flash', dan: d, flash: g, ph: 'ready', idx: -1, terms: g.nums, ops: g.nums.slice(1).map(() => '+'), mids: [], blank: -1, r: g.sum, ans: g.sum,
+    a: null, b: null, c: null, op: '+', input: '', miss: 0, done: false, word: false, tri: false, pt: 0, tier: jump ? 1 : 0, jump, lucky: false, zoro: false };
   st.qSeen++; st.prev = Q;
   return Q;
 }
