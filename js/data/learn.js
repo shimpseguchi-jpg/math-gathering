@@ -16,6 +16,7 @@ export const UNITS = [
   { id: 'mul', name: 'かけざん', sub: 'くく・2けた×1けた', mark: '×' },
   { id: 'hyaku', name: 'ひゃくます', sub: 'たての かずと よこの かずを けいさん', mark: '▦' }, // 第49弾：百ます計算
   { id: 'flash', name: 'フラッシュあんざん', sub: 'つぎつぎ 出る かずを ぜんぶ たす', mark: '∑' }, // 第50弾：そろばん式の フラッシュ暗算
+  { id: 'nanpure', name: 'ナンプレ', sub: 'たて・よこ・ブロックで かずが かさならない ように', mark: '⊞' }, // 第51弾：ナンプレ（数独）
 ];
 export const UNIT_NAME = Object.fromEntries(UNITS.map((u) => [u.id, u.name]));
 
@@ -190,9 +191,14 @@ export const DAN = {
     ['3こ・1〜5・1.2びょう', '3＋5＋2'], ['3こ・1〜9・1.2びょう', '7＋4＋9'], ['4こ・1〜9・1.0びょう', '4こ'], ['5こ・1〜9・1.0びょう', '5こ'], ['5こ・1〜9・0.8びょう', '5こ（はやい）'],
     ['6こ・1〜9・0.8びょう', '6こ'], ['7こ・1〜9・0.7びょう', '7こ'], ['8こ・1〜9・0.6びょう', '8こ'], ['10こ・1〜9・0.6びょう', '10こ'], ['10こ・1〜19 まじり・0.5びょう', '10こ（2けたも）'],
   ],
+  // 第51弾：ナンプレ（P1〜P10）。かたち・あきマスの かずは NP_DAN
+  nanpure: [
+    ['4×4・あき 4マス', '1〜4'], ['4×4・あき 6マス', '1〜4'], ['4×4・あき 8マス', '1〜4'], ['4×4・あき 10マス', '1〜4'], ['4×4・あき 11マス', '1〜4'],
+    ['6×6・あき 8マス', '1〜6'], ['6×6・あき 12マス', '1〜6'], ['6×6・あき 16マス', '1〜6'], ['6×6・あき 20マス', '1〜6'], ['6×6・あき 24マス', '1〜6'],
+  ],
 };
 export const DAN_MAX = Object.fromEntries(Object.entries(DAN).map(([k, v]) => [k, v.length]));
-export const DAN_KEY = { add: 'A', sub: 'S', chain: 'T', mix: 'Z', mul: 'M', word: 'B', hyaku: 'H', flash: 'F' };
+export const DAN_KEY = { add: 'A', sub: 'S', chain: 'T', mix: 'Z', mul: 'M', word: 'B', hyaku: 'H', flash: 'F', nanpure: 'P' };
 // 2026-12-01（第22弾）：せいちょうで ひらく さかいめ。1年生を 大きく こえる ところ（本格的な 2けたの くりあがり・くりさがり）から 先は、
 // せいちょう（TCGモードの「がくしゅう」の 枝）で ひらくまで すすめない。ここに かいた だん までは 成績で じどうに 上がり下がり（だんを えらぶ でも ここまで）。
 // かけざんは たんげんごと（さかいめ なし）
@@ -365,6 +371,7 @@ function danQ(st) {
   if (m === 'word') return wordQ(st, d, jump);
   if (m === 'hyaku') return hyakuQ(st, d, jump); // 第49弾
   if (m === 'flash') return flashQ(st, d, jump); // 第50弾
+  if (m === 'nanpure') return nanpureQ(st, d, jump); // 第51弾
   if (m === 'mix' && !jump && d >= CROSS_FROM && Math.random() < (st.xr ?? CROSS_RATE)) return crossQ(st, d); // 第44弾：けいさんクロス（st.xr：テスト用）
   let g;
   do g = danGen(m, d); while (g.terms.join() === (prev.terms || []).join() && g.blank === prev.blank);
@@ -600,6 +607,66 @@ function flashQ(st, d, jump) {
   // ph：ready（「スタート」を まつ）→ show（かずを 出して いる）→ ans（こたえる）。ラッキー・ゾロめは ない（コインは だんの きほん × フィーバー・スーパーの ばいりつ）
   const Q = { mode: 'flash', unit: 'flash', dan: d, flash: g, ph: 'ready', idx: -1, terms: g.nums, ops: g.nums.slice(1).map(() => '+'), mids: [], blank: -1, r: g.sum, ans: g.sum,
     a: null, b: null, c: null, op: '+', input: '', miss: 0, done: false, word: false, tri: false, pt: 0, tier: jump ? 1 : 0, jump, lucky: false, zoro: false };
+  st.qSeen++; st.prev = Q;
+  return Q;
+}
+
+// ==== 第51弾：ナンプレ（数独。docs/SANSU_ORIPA.md 51章）====
+// n×n（4×4：ブロック 2×2・6×6：ブロック 2×3（たて 2・よこ 3））。たて・よこ・ブロックで 1〜n が 1つずつ
+// ・こたえ（ぜんぶ うまった ばん）：きまった かたちを、ブロックの 中の ぎょう・ブロックの ぎょう・ブロックの 中の れつ・ブロックの れつ・かずの いれかえ で まぜる
+// ・あきマス：ばらばらの じゅんに 1つずつ あけて、こたえが 1つ だけ の ときだけ のこす。きめた かずに とどかなければ はじめから
+export const NP_DAN = [
+  { n: 4, br: 2, bc: 2, holes: 4 }, { n: 4, br: 2, bc: 2, holes: 6 }, { n: 4, br: 2, bc: 2, holes: 8 }, { n: 4, br: 2, bc: 2, holes: 10 }, { n: 4, br: 2, bc: 2, holes: 11 },
+  { n: 6, br: 2, bc: 3, holes: 8 }, { n: 6, br: 2, bc: 3, holes: 12 }, { n: 6, br: 2, bc: 3, holes: 16 }, { n: 6, br: 2, bc: 3, holes: 20 }, { n: 6, br: 2, bc: 3, holes: 24 },
+];
+const shuf = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = rnd(0, i); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+// ブロックの ばんごう（左上から よこに 0, 1, …）
+export const npBox = (n, br, bc, r, c) => Math.floor(r / br) * (n / bc) + Math.floor(c / bc);
+// こたえの ばん（n×n の 1〜n）
+export function npSolution(n, br, bc) {
+  const base = (r, c) => ((bc * (r % br) + Math.floor(r / br) + c) % n) + 1; // 正しい ばんの もと
+  const bandsR = shuf([...Array(n / br).keys()]), stacks = shuf([...Array(n / bc).keys()]);
+  const rows = bandsR.flatMap((b) => shuf([...Array(br).keys()]).map((i) => b * br + i));
+  const cols = stacks.flatMap((s) => shuf([...Array(bc).keys()]).map((i) => s * bc + i));
+  const dig = [0, ...shuf([...Array(n).keys()].map((x) => x + 1))];
+  return rows.map((r) => cols.map((c) => dig[base(r, c)]));
+}
+// こたえの かず（limit まで かぞえる）。g：0 が あき
+export function npCount(g, br, bc, limit = 2) {
+  const n = g.length, a = g.map((r) => r.slice());
+  const ok = (r, c, v) => { for (let i = 0; i < n; i++) if (a[r][i] === v || a[i][c] === v) return false; const r0 = r - (r % br), c0 = c - (c % bc); for (let i = 0; i < br; i++) for (let j = 0; j < bc; j++) if (a[r0 + i][c0 + j] === v) return false; return true; };
+  let cnt = 0;
+  const go = () => {
+    let br0 = -1, bc0 = -1, best = null;
+    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (!a[r][c]) { const cand = []; for (let v = 1; v <= n; v++) if (ok(r, c, v)) cand.push(v); if (!best || cand.length < best.length) { best = cand; br0 = r; bc0 = c; } }
+    if (!best) { cnt++; return; }
+    for (const v of best) { a[br0][bc0] = v; go(); a[br0][bc0] = 0; if (cnt >= limit) return; }
+  };
+  go();
+  return cnt;
+}
+export function nanpureGen(d) {
+  const s = NP_DAN[Math.max(1, Math.min(NP_DAN.length, d)) - 1];
+  for (;;) {
+    const sol = npSolution(s.n, s.br, s.bc), g = sol.map((r) => r.slice());
+    let left = s.holes;
+    for (const p of shuf([...Array(s.n * s.n).keys()])) {
+      if (!left) break;
+      const r = Math.floor(p / s.n), c = p % s.n, v = g[r][c];
+      g[r][c] = 0;
+      if (npCount(g, s.br, s.bc) === 1) left--; else g[r][c] = v;
+    }
+    if (!left) return { n: s.n, br: s.br, bc: s.bc, holes: s.holes, givens: g, sol, dan: d };
+  }
+}
+function nanpureQ(st, d, jump) {
+  const prev = st.prev || {};
+  let g;
+  do g = nanpureGen(d); while (prev.nanpure && JSON.stringify(g.givens) === JSON.stringify(prev.nanpure.givens));
+  // inp：あきマスの 入力（'r-c' → もじ）・fix：こたえあわせで あって いた（みどりで ロック）・ng：ちがって いた（赤。なおせる）
+  const sel = (() => { for (let r = 0; r < g.n; r++) for (let c = 0; c < g.n; c++) if (!g.givens[r][c]) return `${r}-${c}`; return null; })();
+  const Q = { mode: 'nanpure', unit: 'nanpure', dan: d, nanpure: g, inp: {}, fix: {}, ng: {}, sel, terms: [], ops: [], mids: [], blank: -1, r: null, ans: null, a: null, b: null, c: null, op: null,
+    input: '', miss: 0, done: false, word: false, tri: false, pt: 0, tier: jump ? 1 : 0, jump, lucky: false, zoro: false };
   st.qSeen++; st.prev = Q;
   return Q;
 }
