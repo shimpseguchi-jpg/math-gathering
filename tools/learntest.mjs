@@ -155,7 +155,7 @@ for (const u of ['add', 'sub', 'mix', 'mul']) {
 }
 // ---- たんげんと せいちょう ----
 {
-  check('たんげんは 8つ：たしざん・ひきざん・3つ いじょうの けいさん（第28弾。ひきざんの すぐ 下）・まぜまぜ・ぶんしょうもんだい・かけざん・ひゃくます（第49弾）・フラッシュあんざん（第50弾。さいご）', UNITS.map((u) => u.id).join() === 'add,sub,chain,mix,word,mul,hyaku,flash' && UNITS[2].name === '3つ いじょうの けいさん' && UNITS[6].name === 'ひゃくます' && UNITS[7].name === 'フラッシュあんざん');
+  check('たんげんは 9つ：たしざん・ひきざん・3つ いじょうの けいさん（第28弾。ひきざんの すぐ 下）・まぜまぜ・ぶんしょうもんだい・かけざん・ひゃくます（第49弾）・フラッシュあんざん（第50弾）・ナンプレ（第51弾。さいご）', UNITS.map((u) => u.id).join() === 'add,sub,chain,mix,word,mul,hyaku,flash,nanpure' && UNITS[2].name === '3つ いじょうの けいさん' && UNITS[6].name === 'ひゃくます' && UNITS[7].name === 'フラッシュあんざん' && UNITS[8].name === 'ナンプレ');
   // 第22弾：まぜまぜ・ぶんしょうもんだいは はじめから。かけざんは たんげんごと。たし・ひき・まぜ・ぶんしょうは だんの とちゅうに さかいめ
   check('第22弾：まぜまぜ・ぶんしょうもんだいは はじめから えらべる（せいちょう なし）。かけざんは せいちょうで ひらく（5ポイント）', ['add', 'sub', 'mix', 'word'].every((u) => learnUnitOpen({}, u)) && !learnUnitOpen({}, 'mul') && learnUnitOpen({ mul: 1 }, 'mul') && PB_TREE_LEARN.nodes.find((n) => n.unit === 'mul')?.cost === 5);
   check('第22弾：さかいめ（じどうで すすめる さいごの だん）：たしざん A3・ひきざん S3・まぜまぜ Z4・ぶんしょうもんだい B5。かけざんには ない', DAN_GATE.add === 3 && DAN_GATE.sub === 3 && DAN_GATE.mix === 4 && DAN_GATE.word === 5 && DAN_GATE.mul == null
@@ -586,6 +586,43 @@ for (const u of ['add', 'sub', 'mix', 'mul']) {
     qs.every((q) => q.flash && q.dan === 4 && q.flash.nums.length === 5 && q.ans === q.flash.sum && q.ops.every((o) => o === '+') && !q.tier && !q.lucky && q.ph === 'ready') && qs.every((q, i) => !i || q.flash.nums.join() !== qs[i - 1].flash.nums.join()));
   const sf = { ...st, hell: true, combo: 5, dan: 6 }, sq = Array.from({ length: 600 }, () => newQ(sf)), up = sq.filter((q) => q.tier);
   check('第50弾 フラッシュあんざん：スーパーフィーバー中は ときどき 2〜3だん 上（6だん → 8・9だん）。コイン 4・6ばい', up.length > 50 && up.every((q) => (q.dan === 8 && q.jump === 2 && mult(q, 0) === 4) || (q.dan === 9 && q.jump === 3 && mult(q, 0) === 6)) && sq.filter((q) => !q.tier).every((q) => q.dan === 6), `${up.length}`);
+}
+
+// ---- 第51弾：ナンプレ（P1〜P10）----
+{
+  const { NP_DAN, npBox, npSolution, npCount, nanpureGen } = await import('../js/data/learn.js');
+  const HOLES = [4, 6, 8, 10, 11, 8, 12, 16, 20, 24];
+  check('第51弾 ナンプレ：だんは P1〜P10 の 10だん。成長の さかいめ なし（はじめから えらべる）・コインは けいさんと おなじ 10＋(だん−1)×5',
+    DAN_MAX.nanpure === 10 && NP_DAN.length === 10 && DAN_GATE.nanpure == null && danCap('nanpure', {}) === 10 && learnUnitOpen({}, 'nanpure') && [1, 5, 10].every((d) => qCoin({ dan: d }, 0) === 10 + (d - 1) * 5));
+  check('第51弾 ナンプレ：P1〜P5 は 4×4（ブロック たて2×よこ2）・P6〜P10 は 6×6（ブロック たて2×よこ3）。あきマスは 4・6・8・10・11／8・12・16・20・24',
+    NP_DAN.every((s, i) => (i < 5 ? s.n === 4 && s.br === 2 && s.bc === 2 : s.n === 6 && s.br === 2 && s.bc === 3) && s.holes === HOLES[i]));
+  // ブロックの かたち：npBox で わけると、どの ブロックも br×bc の ながしかく（ぎょう br・れつ bc）
+  const boxShape = (n, br, bc) => { const m = new Map(); for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) { const k = npBox(n, br, bc, r, c); if (!m.has(k)) m.set(k, []); m.get(k).push([r, c]); } return [...m.values()].every((cs) => cs.length === n && new Set(cs.map((x) => x[0])).size === br && new Set(cs.map((x) => x[1])).size === bc && Math.max(...cs.map((x) => x[0])) - Math.min(...cs.map((x) => x[0])) === br - 1 && Math.max(...cs.map((x) => x[1])) - Math.min(...cs.map((x) => x[1])) === bc - 1) && m.size === n; };
+  check('第51弾 ナンプレ：ブロックの かたち（4×4 は 2×2 が 4つ・6×6 は たて2×よこ3 が 6つ）', boxShape(4, 2, 2) && boxShape(6, 2, 3) && npBox(6, 2, 3, 1, 2) === 0 && npBox(6, 2, 3, 0, 3) === 1 && npBox(6, 2, 3, 2, 0) === 2);
+  // ただしい ばん：どの ぎょう・れつ・ブロックにも 1〜n が 1つずつ
+  const valid = (sol, n, br, bc) => { const all = [...Array(n).keys()].map((x) => x + 1).join(); const rows = sol.map((r) => r.slice()), cols = [...Array(n).keys()].map((c) => sol.map((r) => r[c])), boxes = [...Array(n)].map(() => []); sol.forEach((r, i) => r.forEach((v, j) => boxes[npBox(n, br, bc, i, j)].push(v))); return [...rows, ...cols, ...boxes].every((a) => a.length === n && [...a].sort((x, y) => x - y).join() === all); };
+  const ss = [...Array(300)].map(() => npSolution(4, 2, 2)).concat([...Array(300)].map(() => npSolution(6, 2, 3)));
+  check('第51弾 ナンプレ：こたえの ばんは いつも ただしい（ぎょう・れつ・ブロックに 1〜n が 1つずつ）・いろいろな ばんが 出る', ss.every((s) => valid(s, s.length, 2, s.length === 4 ? 2 : 3)) && new Set(ss.slice(0, 300).map((s) => s.join())).size > 50 && new Set(ss.slice(300).map((s) => s.join())).size > 250);
+  for (let d = 1; d <= 10; d++) {
+    const N = d <= 5 ? 300 : 120, gs = Array.from({ length: N }, () => nanpureGen(d)), s = NP_DAN[d - 1];
+    const bad = gs.filter((g) => g.n !== s.n || g.br !== s.br || g.bc !== s.bc || g.dan !== d || g.holes !== s.holes
+      || g.givens.flat().filter((v) => !v).length !== s.holes // あきマスの かず
+      || g.givens.some((r, i) => r.some((v, j) => v && v !== g.sol[i][j])) // おいて ある かずは こたえと おなじ
+      || !valid(g.sol, g.n, g.br, g.bc)
+      || npCount(g.givens, g.br, g.bc, 3) !== 1); // こたえは 1つ だけ（3つまで かぞえて 1）
+    check(`第51弾 ナンプレ P${d}：${s.n}×${s.n}・あき ${s.holes}マス。こたえは 1つ だけ・おいて ある かずは こたえと おなじ（${N}もん）`, bad.length === 0 && new Set(gs.map((g) => g.givens.join())).size > N * 0.8, `${bad.length}`);
+  }
+  // npCount じたいの たしかめ：あきが おおすぎる ばんは こたえが 2つ いじょう・ぜんぶ あきの 4×4 は 288とおり
+  const e4 = [...Array(4)].map(() => [0, 0, 0, 0]);
+  const two = npSolution(4, 2, 2); two[0][0] = 0; two[0][1] = 0; two[1][0] = 0; two[1][1] = 0; // ブロック 1つ ぜんぶ あき → それでも 1つ
+  check('第51弾 ナンプレ：かぞえる しくみの たしかめ（ぜんぶ あきの 4×4 は 288とおり・ブロック 1つ あきは 1とおり）', npCount(e4, 2, 2, 1000) === 288 && npCount(two, 2, 2, 3) === 1);
+  // newQ：いまの だんの パズル（ラッキー なし）。おなじ パズルは つづけて 出ない
+  const st = { mode: 'nanpure', qSeen: 0, okSeen: 0, combo: 0, hell: false, prev: null, dan: 3, cap: 10 };
+  const qs = Array.from({ length: 200 }, () => newQ(st));
+  check('第51弾 ナンプレ：newQ は いまの だんの パズル（4×4・あき 8マス・ラッキー なし・さいしょは 1つめの あきマスを えらぶ）。おなじ パズルは つづけて 出ない',
+    qs.every((q) => q.nanpure && q.dan === 3 && q.nanpure.n === 4 && q.nanpure.givens.flat().filter((v) => !v).length === 8 && !q.tier && !q.lucky && q.sel && !q.nanpure.givens[+q.sel[0]][+q.sel[2]] && !Object.keys(q.inp).length) && qs.every((q, i) => !i || q.nanpure.givens.join() !== qs[i - 1].nanpure.givens.join()));
+  const sf = { ...st, hell: true, combo: 5, dan: 6 }, sq = Array.from({ length: 300 }, () => newQ(sf)), up = sq.filter((q) => q.tier);
+  check('第51弾 ナンプレ：スーパーフィーバー中は ときどき 2〜3だん 上（6だん → 8・9だん）。コイン 4・6ばい', up.length > 25 && up.every((q) => (q.dan === 8 && q.jump === 2 && mult(q, 0) === 4) || (q.dan === 9 && q.jump === 3 && mult(q, 0) === 6)) && sq.filter((q) => !q.tier).every((q) => q.dan === 6), `${up.length}`);
 }
 
 console.log(fails ? `FAILED: ${fails} / ${n}` : `ALL OK（${n}）`);

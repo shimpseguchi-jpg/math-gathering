@@ -788,7 +788,7 @@ function mtgOripaImport(data) { return saveTo_(oripaWho_(), data, true); }
 // ───── さんすうオリパの 先生画面（2026-12-01 第19弾）：先生だけ。ぜんいんの オリパの セーブから がくしゅうの すすみ だけを ぬきだす ─────
 // カード・デッキ など がくしゅう いがいは かえさない。出席番号（ORIPA_NO）は 子どもが 登録した 目じるし（かさなりの チェックは しない）
 var ORIPA_MAIN = 'motg-sansu-oripa-v1', ORIPA_NO = 'motg-sansu-oripa:no';
-var ORIPA_UNITS = ['add', 'sub', 'chain', 'mix', 'word', 'mul', 'hyaku', 'flash']; // たしざん・ひきざん・3つ いじょうの けいさん（第28弾）・まぜまぜ・ぶんしょうもんだい・かけざん・ひゃくます（第49弾）・フラッシュあんざん（第50弾）（js/data/learn.js の UNITS）
+var ORIPA_UNITS = ['add', 'sub', 'chain', 'mix', 'word', 'mul', 'hyaku', 'flash', 'nanpure']; // たしざん・ひきざん・3つ いじょうの けいさん（第28弾）・まぜまぜ・ぶんしょうもんだい・かけざん・ひゃくます（第49弾）・フラッシュあんざん（第50弾）・ナンプレ（第51弾）（js/data/learn.js の UNITS）
 // セーブ（オリパの キー ぜんぶの JSON）→ { no, units: { add: { dan, ok, clear } … }, kaki: { ok, clear }, pts, gp }
 function oripaProgress_(data) {
   var o = JSON.parse(data || '{}'), m = JSON.parse(o[ORIPA_MAIN] || '{}'), l = m.learn || {}, u = l.units || {}, k = l.kaki || {};
