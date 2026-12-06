@@ -11,7 +11,7 @@ import { oripaSync, syncNote } from './oripa-gas.js';
   // 第30弾：あつめた きろくの「いま」（テスト用。よみこみなおしても のこる ように sessionStorage にも おく）
   const TT = /dbg/.test(location.hash) ? await import('../data/totals.js') : null, NOWK = '__oripaNow';
   if (TT && sessionStorage.getItem(NOWK)) TT.setNow(+sessionStorage.getItem(NOWK));
-  if (/dbg/.test(location.hash)) window.__oripaTest = { peek: L.learnPeek, poke: L.learnPoke, ups: L.learnUps, cross: L.learnCross, kaki: K.kakiPeek, ktest: K.ktestPeek, kakiWrite: K.kakiWrite, kakiModel: K.kakiModel, kakiPads: K.kakiPads, kumi: (x) => sessionStorage.setItem('kk-kumi', x == null ? 'auto' : String(x)), memo: L.memoPeek, now: (t) => { if (t == null) sessionStorage.removeItem(NOWK); else sessionStorage.setItem(NOWK, String(t)); TT.setNow(t); } };
+  if (/dbg/.test(location.hash)) window.__oripaTest = { peek: L.learnPeek, poke: L.learnPoke, ups: L.learnUps, cross: L.learnCross, flashK: L.learnFlashK, kaki: K.kakiPeek, ktest: K.ktestPeek, kakiWrite: K.kakiWrite, kakiModel: K.kakiModel, kakiPads: K.kakiPads, kumi: (x) => sessionStorage.setItem('kk-kumi', x == null ? 'auto' : String(x)), memo: L.memoPeek, now: (t) => { if (t == null) sessionStorage.removeItem(NOWK); else sessionStorage.setItem(NOWK, String(t)); TT.setNow(t); } };
   // GAS 版で サーバーに のこせて いて、まだ 出席番号が ない：がくしゅうを はじめる まえに 1回 だけ えらぶ（第19弾）
   const G = await import('./oripa-gas.js');
   if (G.gasOn() && !G.classNo() && !G.STATE.admin) { // 先生の アカウントには きかない
