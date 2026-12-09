@@ -19,6 +19,9 @@ export const UNITS = [
   { id: 'nanpure', name: 'ナンプレ', sub: 'たて・よこ・ブロックで かずが かさならない ように', mark: '⊞' }, // 第51弾：ナンプレ（数独）
 ];
 export const UNIT_NAME = Object.fromEntries(UNITS.map((u) => [u.id, u.name]));
+// 第54弾：ひゃくますの かけざん けいれつ（K1〜K5）。UNITS には 入れない（メニュー・先生画面は「ひゃくます」の まま）。st.mode だけ 'hyakuK' で うごかす
+export const HYK = 'hyakuK';
+UNIT_NAME[HYK] = 'かけざん ひゃくます';
 
 export const SF_COMBO = 5; // なんもん れんぞくで「スーパーフィーバー はいる？」を きくか（フィーバーが はじまる 数と おなじ）
 export const SF_RATE = 0.3; // スーパーフィーバー中に はんいの そとの もんだいが まざる わりあい
@@ -186,6 +189,11 @@ export const DAN = {
     ['10×10 たしざん（10〜19 の じく・こたえ 30まで）', '14＋8'], ['5×5 ひきざん', '9−4'], ['7×7 ひきざん（くりさがり）', '13−8'], ['10×10 ひきざん', '17−9'],
     ['10×10 たしざん（2けたの じく・こたえ 50まで）', '36＋8'], ['10×10 ひきざん（2けた − 1けた・くりさがり）', '52−7'],
   ],
+  // 第54弾：ひゃくますの かけざん（K1〜K5）。かたちは HY_KDAN。かけざんの たんげんが ひらいて いる ときだけ えらべる
+  hyakuK: [
+    ['5×5 かけざん（1〜5・こたえ 25まで）', '3×4'], ['7×7 かけざん（1〜7・こたえ 49まで）', '6×7'], ['9×9 かけざん（1〜9 じゅんばん・くくの ひょう）', '8×9'],
+    ['9×9 かけざん（1〜9 ばらばら）', '7×6'], ['10×10 かけざん（0〜9 ばらばら・×0 も）', '0×8'],
+  ],
   // 第50弾：フラッシュあんざん（F1〜F10）。かずの こすう・はんい・ひょうじの かんかくは FL_DAN
   flash: [
     ['3こ・1〜5・0.9びょう', '3＋5＋2'], ['3こ・1〜9・0.8びょう', '7＋4＋9'], ['4こ・1〜5・0.7びょう', '4こ'], ['4こ・1〜9・0.7びょう', '4こ'], ['5こ・1〜9・0.6びょう', '5こ'],
@@ -198,7 +206,7 @@ export const DAN = {
   ],
 };
 export const DAN_MAX = Object.fromEntries(Object.entries(DAN).map(([k, v]) => [k, v.length]));
-export const DAN_KEY = { add: 'A', sub: 'S', chain: 'T', mix: 'Z', mul: 'M', word: 'B', hyaku: 'H', flash: 'F', nanpure: 'P' };
+export const DAN_KEY = { add: 'A', sub: 'S', chain: 'T', mix: 'Z', mul: 'M', word: 'B', hyaku: 'H', flash: 'F', nanpure: 'P', hyakuK: 'K' };
 // 2026-12-01（第22弾）：せいちょうで ひらく さかいめ。1年生を 大きく こえる ところ（本格的な 2けたの くりあがり・くりさがり）から 先は、
 // せいちょう（TCGモードの「がくしゅう」の 枝）で ひらくまで すすめない。ここに かいた だん までは 成績で じどうに 上がり下がり（だんを えらぶ でも ここまで）。
 // かけざんは たんげんごと（さかいめ なし）
@@ -370,6 +378,7 @@ function danQ(st) {
   if (st.hell && Math.random() < SF_RATE) { jump = pick(SF_JUMP); d = Math.min(top, cur + jump); if (top < DAN_MAX[m] && d - cur < jump) { jump = Math.max(0, d - cur); if (!jump) d = cur; } }
   if (m === 'word') return wordQ(st, d, jump);
   if (m === 'hyaku') return hyakuQ(st, d, jump); // 第49弾
+  if (m === HYK) return hyakuQ(st, d, jump, 'K'); // 第54弾：かけざん ひゃくます
   if (m === 'flash') return flashQ(st, d, jump); // 第50弾
   if (m === 'nanpure') return nanpureQ(st, d, jump); // 第51弾
   if (m === 'mix' && !jump && d >= CROSS_FROM && Math.random() < (st.xr ?? CROSS_RATE)) return crossQ(st, d); // 第44弾：けいさんクロス（st.xr：テスト用）
@@ -559,24 +568,34 @@ export const HY_DAN = [
   { n: 10, op: '+', rows: [20, 40], cols: [0, 9], max: 50, ok: (g) => hyCount(g, (r, c) => (r % 10) + c >= 10) >= 20 }, // くりあがりの マスが 20 いじょう
   { n: 10, op: '-', rows: [21, 99], cols: [0, 9], ok: (g) => hyCount(g, (r, c) => r % 10 < c) >= 30 }, // くりさがりの マスが 30 いじょう
 ];
-export const hyAns = (g, i, j) => (g.op === '+' ? g.rows[i] + g.cols[j] : g.rows[i] - g.cols[j]);
+// 第54弾：かけざん（K1〜K5）。じくは かさならない。seq：1〜n を じゅんばんどおり（くくの ひょうの かたち）・ない とき：ばらばらの じゅん
+export const HY_KDAN = [
+  { n: 5, op: '×', rows: [1, 5], cols: [1, 5], seq: true, max: 25 },
+  { n: 7, op: '×', rows: [1, 7], cols: [1, 7], seq: true, max: 49 },
+  { n: 9, op: '×', rows: [1, 9], cols: [1, 9], seq: true, max: 81 },
+  { n: 9, op: '×', rows: [1, 9], cols: [1, 9], max: 81 },
+  { n: 10, op: '×', rows: [0, 9], cols: [0, 9], max: 81 },
+];
+export const hyAns = (g, i, j) => (g.op === '+' ? g.rows[i] + g.cols[j] : g.op === '×' ? g.rows[i] * g.cols[j] : g.rows[i] - g.cols[j]);
 const hyCount = (g, f) => { let k = 0; for (const r of g.rows) for (const c of g.cols) if (f(r, c)) k++; return k; };
-export function hyakuGen(d) {
-  const s = HY_DAN[Math.max(1, Math.min(HY_DAN.length, d)) - 1];
+export function hyakuGen(d, ser = 'H') {
+  const T = ser === 'K' ? HY_KDAN : HY_DAN, s = T[Math.max(1, Math.min(T.length, d)) - 1];
+  const ax = (r) => (s.seq ? Array.from({ length: s.n }, (_, i) => r[0] + i) : sample(r[0], r[1], s.n));
   for (;;) {
-    const g = { n: s.n, op: s.op, rows: sample(s.rows[0], s.rows[1], s.n), cols: sample(s.cols[0], s.cols[1], s.n), dan: d };
+    const g = { n: s.n, op: s.op, rows: ax(s.rows), cols: ax(s.cols), dan: d, ser };
+    if (s.seq) return g; // じゅんばんどおり：いつも おなじ（くくの ひょう）
     if (s.op === '-' && Math.min(...g.rows) < Math.max(...g.cols)) continue; // 左の かずは 上の かず ぜんぶ いじょう
-    if (s.max != null && Math.max(...g.rows) + Math.max(...g.cols) > s.max) continue;
+    if (s.max != null && (s.op === '×' ? Math.max(...g.rows) * Math.max(...g.cols) : Math.max(...g.rows) + Math.max(...g.cols)) > s.max) continue;
     if (s.ok && !s.ok(g)) continue;
     return g;
   }
 }
-function hyakuQ(st, d, jump) {
+function hyakuQ(st, d, jump, ser = 'H') {
   const prev = st.prev || {};
-  let g;
-  do g = hyakuGen(d); while (prev.hyaku && g.rows.join() === prev.hyaku.rows.join() && g.cols.join() === prev.hyaku.cols.join());
+  let g, t = 0;
+  do g = hyakuGen(d, ser); while (prev.hyaku && g.rows.join() === prev.hyaku.rows.join() && g.cols.join() === prev.hyaku.cols.join() && ++t < 50); // じゅんばんどおりの だんは まいかい おなじ
   // inp：マスの 入力（'i-j' → もじ）・fix：せいかいで ロック・ng：まちがい（赤）・miss：いちど でも まちがえた マス（コイン・れんぞくは つかない）
-  const Q = { mode: 'hyaku', unit: 'hyaku', dan: d, hyaku: g, terms: [], ops: [], mids: [], blank: -1, r: null, ans: null, a: null, b: null, c: null, op: null,
+  const Q = { mode: ser === 'K' ? HYK : 'hyaku', unit: 'hyaku', ser, dan: d, hyaku: g, terms: [], ops: [], mids: [], blank: -1, r: null, ans: null, a: null, b: null, c: null, op: null,
     inp: {}, fix: {}, ng: {}, missed: {}, sel: '0-0', firstOk: 0, t0: 0, paused: 0, time: 0, input: '', miss: 0, done: false, word: false, tri: false, pt: 0, tier: jump ? 1 : 0, jump, lucky: false, zoro: false };
   st.qSeen++; st.prev = Q;
   return Q;

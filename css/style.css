@@ -2596,6 +2596,9 @@ main.tv { max-width: 1180px; margin-inline: auto; }
 
 /* だんの さかいめ（第22弾）：まだ ひらいて いない だん */
 .lq-dan.lock { opacity: 0.55; border-style: dashed; cursor: default; }
+/* 第54弾：ひゃくますの だんを えらぶ 画面の「かけざんの ひゃくます（K1〜K5）」。かぎの ときは あんない */
+.lq-ksec { margin: 22px 0 8px; font-size: 20px; font-weight: 900; color: #5b4bd6; }
+.lq-klock { margin: 0 0 10px; padding: 10px 14px; border-radius: 14px; background: #fff7d6; border: 2px solid #ffd166; font-weight: 800; font-size: 16px; color: #6b4a00; }
 .lq-dstars.gate { font-size: 13px; font-weight: 800; color: #8c7bb5; }
 
 /* 第23弾：「もどる」（◀ いく さき）は どの 画面でも 左上（画面の いちばん 上の 行の 左はし）に 1つ。学習モード・TCGモードで みためは ちがって いい */
@@ -3072,6 +3075,7 @@ main.kt .kt-acts .btn { min-height: 56px; font-size: 18px; }
 /* スマホ たて：上の 2ぎょうを 1ぎょうずつに おさめ、数字の ボタンを すこし ひくく（10×10 でも 1画面） */
 @media (max-width: 560px) {
   .lq.hy:not(.hell) .lq-top h2 { font-size: clamp(15px, 4.4vw, 22px); white-space: nowrap; } /* スーパーフィーバーの ときは いままで どおり 2ぎょうに おれる */
+  .lq.hy.hyk:not(.hell) .lq-top h2 { white-space: normal; word-break: keep-all; overflow-wrap: normal; line-height: 1.15; } /* かけざん ひゃくますは なまえが ながいので 2ぎょうに おる */
   .lq.hy .lq-bar { gap: 4px 6px; margin: 4px 0; }
   .lq.hy .lq-combo { font-size: 14px; white-space: nowrap; }
   .lq.hy .hy-time { font-size: 13px; padding: 1px 8px; white-space: nowrap; }

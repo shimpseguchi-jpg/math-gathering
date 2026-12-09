@@ -636,5 +636,44 @@ for (const u of ['add', 'sub', 'mix', 'mul']) {
   check('第51弾 ナンプレ：スーパーフィーバー中は ときどき 2〜3だん 上（6だん → 8・9だん）。コイン 4・6ばい', up.length > 25 && up.every((q) => (q.dan === 8 && q.jump === 2 && mult(q, 0) === 4) || (q.dan === 9 && q.jump === 3 && mult(q, 0) === 6)) && sq.filter((q) => !q.tier).every((q) => q.dan === 6), `${up.length}`);
 }
 
+// ---- 第54弾：かけざん ひゃくます（K1〜K5）----
+{
+  const { HY_KDAN, HY_DAN, HYK, hyakuGen, hyAns, UNIT_NAME } = await import('../js/data/learn.js');
+  const N = 2000;
+  // [n, 左・上の じくの はんい, じゅんばん（true：1から じゅんに）, こたえの うわげん]
+  const SPEC = [[5, [1, 5], true, 25], [7, [1, 7], true, 49], [9, [1, 9], true, 81], [9, [1, 9], false, 81], [10, [0, 9], false, 81]];
+  check('第54弾 かけざん ひゃくます：だんは K1〜K5 の 5だん（DAN・DAN_MAX・HY_KDAN）・ぜんぶ かけざん・なまえ',
+    DAN_MAX[HYK] === 5 && DAN[HYK]?.length === 5 && HY_KDAN.length === 5 && HY_KDAN.every((s, i) => s.op === '×' && s.n === SPEC[i][0]) && UNIT_NAME[HYK] === 'かけざん ひゃくます' && HY_DAN.length === 10);
+  for (let d = 1; d <= 5; d++) {
+    const [n, [lo, hi], seq, max] = SPEC[d - 1], gs = Array.from({ length: N }, () => hyakuGen(d, 'K'));
+    const axOk = (a) => a.length === n && new Set(a).size === n && a.every((x) => Number.isInteger(x) && x >= lo && x <= hi);
+    const inOrder = (a) => a.every((x, i) => !i || a[i - 1] < x);
+    const shape = gs.every((g) => g.n === n && g.op === '×' && g.dan === d && g.ser === 'K' && axOk(g.rows) && axOk(g.cols));
+    const order = seq ? gs.every((g) => inOrder(g.rows) && inOrder(g.cols) && g.rows[0] === lo) : gs.filter((g) => inOrder(g.rows) && inOrder(g.cols)).length < N / 100;
+    let top = 0; for (const g of gs) for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) top = Math.max(top, hyAns(g, i, j));
+    const allAns = gs.every((g) => g.rows.every((r, i) => g.cols.every((c, j) => hyAns(g, i, j) === r * c)));
+    check(`第54弾 かけざん ひゃくます K${d}：${n}×${n}・じくは ${lo}〜${hi}（おなじ かず なし）・${seq ? '1から じゅんばん' : 'ばらばら'}・こたえは かけざんで ${max} まで`, shape && order && allAns && top === max, `top=${top}`);
+  }
+  // K5：×0 の ぎょう・れつが かならず ある（0〜9 を ぜんぶ つかう）
+  check('第54弾 かけざん ひゃくます K5：0〜9 を ぜんぶ つかう（×0 の ぎょう・れつが かならず ある）', Array.from({ length: 500 }, () => hyakuGen(5, 'K')).every((g) => [...g.rows].sort().join() === '0,1,2,3,4,5,6,7,8,9' && [...g.cols].sort().join() === '0,1,2,3,4,5,6,7,8,9'));
+  // K3 は 九九の ひょう そのもの
+  const k3 = hyakuGen(3, 'K');
+  check('第54弾 かけざん ひゃくます K3：九九の ひょう（1〜9 × 1〜9 じゅんばん）', k3.rows.join() === '1,2,3,4,5,6,7,8,9' && k3.cols.join() === '1,2,3,4,5,6,7,8,9' && hyAns(k3, 6, 7) === 56);
+  // たしざんの ひゃくます（H）は かわらない
+  check('第54弾 かけざん ひゃくます：たしざん・ひきざんの ひゃくます（H）は いままで どおり', Array.from({ length: 300 }, () => hyakuGen(3)).every((g) => g.ser === 'H' && g.op === '+' && g.n === 7));
+  // newQ：mode 'hyakuK' で かけざんの グリッド。unit は 'hyaku'（きろく・先生の ひょうは ひゃくますの ところ）
+  const st = { mode: HYK, qSeen: 0, okSeen: 0, combo: 0, hell: false, prev: null, dan: 4, cap: 5 };
+  const qs = Array.from({ length: 300 }, () => newQ(st));
+  check('第54弾 かけざん ひゃくます：newQ（mode hyakuK）は いまの K だんの グリッド（unit は hyaku）。ばらばらの だんは おなじ グリッドを つづけない',
+    qs.every((q) => q.mode === HYK && q.unit === 'hyaku' && q.ser === 'K' && q.hyaku && q.hyaku.op === '×' && q.hyaku.n === 9 && q.dan === 4 && !q.tier) && qs.every((q, i) => !i || q.hyaku.rows.join() + q.hyaku.cols.join() !== qs[i - 1].hyaku.rows.join() + qs[i - 1].hyaku.cols.join()));
+  const s1 = { ...st, dan: 1, prev: null }, q1 = [newQ(s1), newQ(s1)];
+  check('第54弾 かけざん ひゃくます：じゅんばんの だん（K1）は まいかい おなじ グリッドでも とまらない', q1.every((q) => q.hyaku.rows.join() === '1,2,3,4,5'));
+  const sf = { ...st, hell: true, combo: 5, dan: 3, prev: null }, sq = Array.from({ length: 600 }, () => newQ(sf)), up = sq.filter((q) => q.tier);
+  check('第54弾 かけざん ひゃくます：スーパーフィーバー中は ときどき 上の だん（K3 → K5 まで・K6 は ない）', up.length > 50 && up.every((q) => q.dan >= 4 && q.dan <= 5 && q.mode === HYK && q.hyaku.op === '×') && sq.every((q) => q.dan <= 5) && sq.filter((q) => !q.tier).every((q) => q.dan === 3), `${up.length}`);
+  // かいほう：せいちょうの「かけざん」が ひらいて いる ときだけ（learnUnitOpen(lgate, 'mul')）
+  check('第54弾 かけざん ひゃくます：かいほうの じょうけんは「かけざん」の たんげん（lgate.mul）。ひらく まえは えらべない・ひゃくます（H）は いつでも',
+    !learnUnitOpen({}, 'mul') && !learnUnitOpen({ mul: 0 }, 'mul') && learnUnitOpen({ mul: 1 }, 'mul') && learnUnitOpen({}, 'hyaku') && learnUnitOpen({ mul: 1 }, 'hyaku'));
+}
+
 console.log(fails ? `FAILED: ${fails} / ${n}` : `ALL OK（${n}）`);
 process.exit(fails ? 1 : 0);
