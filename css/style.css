@@ -3138,3 +3138,16 @@ main.kt .kt-acts .btn { min-height: 56px; font-size: 18px; }
   :root.oripa .np-pad .lq-key.del, :root.oripa .np-pad .lq-key.go { grid-column: span 1; } :root.oripa .np-pad.n4 .lq-key.go, :root.oripa .np-pad.n6 .lq-key.go { grid-column: span 2; }
   :root.oripa .np-rule { font-size: 22px; } :root.oripa .np-pad .lq-key { height: auto; min-height: 0; }
 }
+
+/* 第57弾：ミニイベント（ホームの バナー・がくしゅうの たんげんと もんだい画面の しるし） */
+.oripa-ev { margin: 8px 0 4px; padding: 10px 14px; border-radius: 16px; background: linear-gradient(90deg, #ff7eb3, #ffb86b); color: #fff; box-shadow: 0 3px 0 rgba(0,0,0,0.12); }
+.oripa-ev-line { margin: 0; font-weight: 900; font-size: 1.02em; line-height: 1.45; text-shadow: 0 1px 0 rgba(0,0,0,0.18); }
+.oripa-ev-line + .oripa-ev-line { margin-top: 4px; }
+.oripa-ev-line b { margin-right: 6px; color: #fff59d; }
+.lq-ev, .lq-evb { display: inline-block; padding: 2px 10px; border-radius: 999px; background: #ff7eb3; color: #fff; font-style: normal; font-weight: 900; letter-spacing: 0; white-space: nowrap; }
+.lq-ev { font-size: 0.9em; }
+.lq-evb { margin-left: 6px; font-size: 0.62em; vertical-align: 0.15em; }
+.tv-ev { border-color: #ff9ec4; background: #fff7fb; }
+.ev-dates label { font-weight: 800; } .ev-dates input { font: inherit; padding: 6px 8px; border-radius: 10px; border: 2px solid #f3b6cf; }
+.ev-table .ev-now .ev-st { color: #d6336c; } .ev-table .ev-soon .ev-st { color: #1c7ed6; } .ev-table .ev-end td { color: #8c7bb5; }
+.ev-table .btn { width: auto; padding: 4px 12px; }

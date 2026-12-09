@@ -299,8 +299,75 @@ check('⑫ パックを あけた 時刻は サーバーに のこり、おな�
   await goHome(B.page);
   await T.page.click('.tv [data-back]'); await T.page.locator('.oripa-doors').waitFor();
 }
+// ---- 第57弾：ミニイベント（先生が 先生画面で つくる → 子どもの ホームに バナー・コインが ○ばい。先生は いつでも けせる）----
+{
+  const jst = (n = 0) => new Date(Date.now() + 9 * 3600e3 + n * 86400e3).toISOString().slice(0, 10);
+  const md = (d) => `${+d.slice(5, 7)}月${+d.slice(8, 10)}日`;
+  const kidCall = (pg, fn, arg) => pg.evaluate(([f, a]) => new Promise((ok) => google.script.run.withSuccessHandler((r) => ok(`ok:${JSON.stringify(r)}`)).withFailureHandler((e) => ok(`ng:${e.message}`))[f](a)), [fn, arg]);
+  const listRows = () => T.page.evaluate(() => [...document.querySelectorAll('#ev-list tr[data-evid]')].map((r) => ({ id: r.dataset.evid, st: r.dataset.st, t: r.innerText.replace(/\s+/g, ' ') })));
+  const waitList = (n) => T.page.waitForFunction((k) => document.querySelectorAll('#ev-list tr[data-evid]').length === k, n, { timeout: 15000 });
+  // 先生画面の「ミニイベント」
+  await T.page.click('[data-teacher]'); await T.page.locator('#tv-ev').waitFor(); await T.page.locator('#ev-list h4').waitFor({ timeout: 15000 });
+  const units = await T.page.locator('#tv-ev [data-evu]').evaluateAll((xs) => xs.map((x) => x.innerText).join('・'));
+  const muls = await T.page.locator('#tv-ev [data-evn]').evaluateAll((xs) => xs.map((x) => x.innerText).join('・'));
+  const d0 = await T.page.evaluate(() => [document.getElementById('ev-s').value, document.getElementById('ev-e').value]);
+  check('第57弾 先生画面：「ミニイベント」に がくしゅうの たんげん（9つ）・はじまり／おわりの 日づけ（はじめは きょう〜6日ご）・ばいりつ 2・3・5・10。一覧は まだ ない',
+    units === 'たしざん・ひきざん・3つ いじょうの けいさん・まぜまぜ・ぶんしょうもんだい・かけざん・ひゃくます・フラッシュあんざん・ナンプレ' && muls === 'コイン 2ばい・コイン 3ばい・コイン 5ばい・コイン 10ばい' && d0[0] === jst(0) && d0[1] === jst(6) && await T.page.locator('#ev-none').count() === 1, `${units}｜${muls}｜${d0}`);
+  // 画面でも さきに 日づけを 見る（はじまり ＞ おわり・おわりが すぎて いる → おせない）
+  await T.page.fill('#ev-s', jst(3)); await T.page.fill('#ev-e', jst(1));
+  const g1 = await T.page.evaluate(() => { const b = document.querySelector('[data-evgo]'); return { dis: b.disabled, t: b.textContent }; });
+  await T.page.fill('#ev-s', jst(-4)); await T.page.fill('#ev-e', jst(-1));
+  const g2 = await T.page.evaluate(() => { const b = document.querySelector('[data-evgo]'); return { dis: b.disabled, t: b.textContent }; });
+  check('第57弾 先生画面：はじまりが おわりより あと・おわりが すぎて いる ときは「つくる」が おせない（わけを 出す）', g1.dis && /はじまりの 日が おわりの 日より あと/.test(g1.t) && g2.dis && /おわりの 日が もう すぎて/.test(g2.t), `${g1.t}｜${g2.t}`);
+  // サーバーでも しらべる（画面を とおさずに よんでも だめ）
+  const srvBad = await kidCall(T.page, 'mtgEventCreate', { u: 'add', s: jst(-4), e: jst(-1), n: 5 }), srvBad2 = await kidCall(T.page, 'mtgEventCreate', { u: 'add', s: jst(2), e: jst(1), n: 5 });
+  check('第57弾 サーバー：先生でも おわりが すぎた・はじまりが あとの イベントは つくれない', /^ng:.*すぎて/.test(srvBad) && /^ng:.*はじまりの 日が/.test(srvBad2), `${srvBad}｜${srvBad2}`);
+  // つくる：きょう〜あさって たしざん 5ばい（開催中）・あした〜 ひゃくます 10ばい（予定）
+  await T.page.click('[data-evu=add]'); await T.page.click('[data-evn="5"]'); await T.page.fill('#ev-s', jst(0)); await T.page.fill('#ev-e', jst(2));
+  const goT = await T.page.locator('[data-evgo]').innerText();
+  await T.page.click('[data-evgo]'); await waitList(1);
+  const msg1 = await T.page.locator('#ev-msg').innerText().catch(() => '');
+  await T.page.click('[data-evu=hyaku]'); await T.page.click('[data-evn="10"]'); await T.page.fill('#ev-s', jst(1)); await T.page.fill('#ev-e', jst(3));
+  await T.page.click('[data-evgo]'); await waitList(2);
+  const L1 = await listRows();
+  await T.page.locator('#tv-ev').scrollIntoViewIfNeeded(); await T.page.screenshot({ path: `${process.env.OUT || '/tmp'}/oripa_57_teacher.png`, fullPage: false });
+  check('第57弾 先生画面：つくると 一覧に 出る（開催中 → 予定 の じゅん。たんげん・きかん・ばいりつ・けす ボタン）',
+    /つくる：.*たしざんで コイン 5ばい/.test(goT) && /つくりました/.test(msg1) && /開催中/.test(msg1) && L1.length === 2 && L1[0].st === 'now' && /開催中 たしざん/.test(L1[0].t) && L1[0].t.includes(`${md(jst(0))}〜${md(jst(2))}`) && /5ばい/.test(L1[0].t) && L1[1].st === 'soon' && /予定 ひゃくます/.test(L1[1].t) && /10ばい/.test(L1[1].t), JSON.stringify(L1));
+  const evRows = book.sheets['ミニイベント'].sh.cells.slice(1).filter((r) => r && r[0]);
+  check('第57弾 サーバー：「ミニイベント」シートに のこる（メールアドレスは 書かない）', evRows.length === 2 && evRows[0][1] === 'add' && evRows[0][4] === '5' && !JSON.stringify(evRows).includes('@'));
+  // 子ども：ひらきなおすと ホームに バナー（やって いる ものだけ）・たしざんに しるし
+  await D.page.reload(); await D.page.locator('.oripa-doors').waitFor(); await D.page.locator('#oripa-ev').waitFor({ timeout: 10000 });
+  const ban = (await D.page.locator('#oripa-ev').innerText()).replace(/\s+/g, ' ');
+  await D.page.screenshot({ path: `${process.env.OUT || '/tmp'}/oripa_57_kid.png` });
+  await D.page.click('.oripa-doors [data-go=learn]'); await D.page.locator('.lq-menu').waitFor();
+  const rowAdd = (await D.page.locator('[data-unit=add]').innerText()).replace(/\s+/g, ' '), rowHy = (await D.page.locator('[data-unit=hyaku]').innerText()).replace(/\s+/g, ' ');
+  check('第57弾 子ども：ひらくと サーバーの イベントを もらい、ホームに「イベントちゅう！ たしざん を とくと コイン 5ばい（○月○日まで）」。予定の ひゃくますは まだ 出ない',
+    ban.includes(`イベントちゅう！ たしざん を とくと コイン 5ばい（${md(jst(2))}まで）`) && !/ひゃくます/.test(ban) && /イベント コイン 5ばい/.test(rowAdd) && !/イベント/.test(rowHy) && rpc.includes('mtgEvents'), `${ban}｜${rowAdd}`);
+  await D.page.click('[data-unit=add]'); await D.page.locator('#lq-board').waitFor();
+  const qd = await D.page.evaluate(() => window.__oripaTest.peek()), p0 = JSON.parse(await D.page.evaluate(() => localStorage.getItem('motg-sansu-oripa-v1'))).pts;
+  for (let i = 0; i < 60 && (await D.page.evaluate(() => { const q = window.__oripaTest.peek(); return q.busy || q.spin || q.word || q.ans == null; })); i++) await D.page.waitForTimeout(80);
+  const q1 = await D.page.evaluate(() => window.__oripaTest.peek());
+  for (const ch of String(q1.ans)) await D.page.click(`[data-key="${ch}"]`); await D.page.click('[data-ent]'); await D.page.waitForTimeout(300);
+  const p1 = JSON.parse(await D.page.evaluate(() => localStorage.getItem('motg-sansu-oripa-v1'))).pts, base = (10 + (Math.max(1, q1.dan) - 1) * 5) * Math.max(q1.lucky ? 3 : 1, q1.tier ? 4 : 1, q1.combo + 1 >= 10 ? 3 : q1.combo + 1 >= 5 ? 2 : 1);
+  check('第57弾 子ども：イベント中の たしざんは コインが 5ばい（GAS 版）', qd && p1 - p0 === base * 5, `${p1 - p0} base=${base}`);
+  // 子どもは つくれない・一覧も 見られない・けせない（直接 よんでも）
+  const kc = await kidCall(D.page, 'mtgEventCreate', { u: 'add', s: jst(0), e: jst(1), n: 10 }), kl = await kidCall(D.page, 'mtgEventList'), kd = await kidCall(D.page, 'mtgEventDelete', { id: L1[0].id });
+  check('第57弾：子どもは ミニイベントを つくれない・一覧を 見られない・けせない（サーバーが 先生か しらべる）', [kc, kl, kd].every((x) => /^ng:.*先生だけ/.test(x)) && (await listRows()).length === 2, `${kc}｜${kl}｜${kd}`);
+  // 先生は いつでも けせる（開催中でも）→ 子どもが ひらきなおすと バナーは きえる
+  await T.page.click(`[data-evdel="${L1[0].id}"]`); await T.page.locator('#sheet:not([hidden])').waitFor();
+  const sh = (await T.page.locator('#sheet:not([hidden])').innerText()).replace(/\s+/g, ' ');
+  await T.page.locator('#sheet:not([hidden]) button:has-text("けす")').click(); await waitList(1);
+  const L2 = await listRows();
+  for (let i = 0; i < 60 && (await D.page.evaluate(() => !!window.__oripaTest.peek()?.busy)); i++) await D.page.waitForTimeout(80);
+  await D.page.click('[data-menu]'); await D.page.locator('.lq-menu').waitFor(); await D.page.reload(); await D.page.locator('.oripa-doors').waitFor(); await D.page.waitForTimeout(500);
+  check('第57弾：先生は 開催中でも けせる（たしかめの おしらせ つき）→ 一覧から きえ、子どもが ひらきなおすと バナーも きえる',
+    /けしますか/.test(sh) && /たしざんで コイン 5ばい/.test(sh) && L2.length === 1 && L2[0].st === 'soon' && !(await D.page.locator('#oripa-ev').count()), JSON.stringify(L2));
+  await T.page.click(`[data-evdel="${L2[0].id}"]`); await T.page.locator('#sheet:not([hidden]) button:has-text("けす")').click(); await T.page.locator('#ev-none').waitFor({ timeout: 15000 });
+  check('第57弾：予定の イベントも けせる', !(await listRows()).length);
+  await T.page.click('.tv [data-back]'); await T.page.locator('.oripa-doors').waitFor();
+}
 // ⑨ あそびかたは かわらない：GAS の 上でも サーバーの きのう（リアルタイムたいせん など）は 出さない
-check('⑨ GAS の 上でも あそびかたは ファイル版と おなじ（サーバーは セーブ・先生か どうか・先生画面 だけ。リアルタイムたいせん など ほかの サーバーの よびだしは しない）', rpc.every((f) => /^mtgOripa(Load|Save|Import|Class)$|^mtgConfig$|^mtgAdminUpdate$|^mtgReward(Issue|Claim|List)$/.test(f)), [...new Set(rpc)].join(','));
+check('⑨ GAS の 上でも あそびかたは ファイル版と おなじ（サーバーは セーブ・先生か どうか・先生画面 だけ。リアルタイムたいせん など ほかの サーバーの よびだしは しない）', rpc.every((f) => /^mtgOripa(Load|Save|Import|Class)$|^mtgConfig$|^mtgAdminUpdate$|^mtgReward(Issue|Claim|List)$|^mtgEvents?(Create|List|Delete)?$/.test(f)), [...new Set(rpc)].join(','));
 check('エラーが 出ない', errors.length === 0, errors.slice(0, 3).join(' ｜ '));
 await browser.close(); server.close();
 console.log(fails.length ? `FAILED: ${fails.length}\n${fails.join('\n')}` : 'ALL OK');

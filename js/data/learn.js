@@ -145,6 +145,16 @@ export function newQ(st) {
 }
 // コインの ばいりつ：ラッキー・ゾロめ 3ばい／フィーバー（5れんぞく 2ばい・10れんぞく 3ばい）／はんいの そと。かさねず、いちばん 大きい もの だけ
 export const mult = (Q, combo) => Math.max(Q.lucky ? 3 : 1, combo >= 10 ? 3 : combo >= 5 ? 2 : 1, Q.tier ? SF_MULT[Q.jump] || 4 : 1);
+// 第57弾：ミニイベント（先生が つくる「○日〜○日、○○を とくと コイン ○ばい」。docs/SANSU_ORIPA.md 57章）
+//   rows：[{ id, u: たんげん, s: はじまり, e: おわり（YYYY-MM-DD。日本時間）, n: ばいりつ }]・today：サーバーで きめた きょう（YYYY-MM-DD）
+//   ひゃくますの けいれつ（かけざん・タイムアタック・さかさま）は「ひゃくます」の イベント。かさなった ときは いちばん 大きい ばいりつ だけ（かけあわせない）
+//   コインに かける じゅん：きほんの コイン × ばいりつ（フィーバー など）× イベント
+export const EV_MUL = [2, 3, 5, 10];
+export const evUnit = (mode) => (mode === HYK || mode === HYT || mode === HYU ? 'hyaku' : mode);
+export const evDay = (ms) => new Date(ms + 9 * 3600e3).toISOString().slice(0, 10); // 日本時間の 日づけ
+export const evLive = (x, today) => !!(x && today && x.s <= today && today <= x.e && EV_MUL.includes(x.n));
+export const evBest = (rows, unit, today) => (rows || []).filter((x) => x.u === unit && evLive(x, today)).reduce((b, x) => (!b || x.n > b.n || (x.n === b.n && x.e > b.e) ? x : b), null);
+export const evCoin = (g, ev) => g * (ev ? ev.n : 1);
 export const LEARN_COIN = 10; // 文しょう題の ①②の ステップ（いつも 10）・だんの ない もんだいの きほん
 // だんべつの コイン（2026-11-30）：1もんの きほんの コイン ＝ 10 ＋（だん − 1）× 5。「もんだいの だん」＝ その もんだいが 出た だん（はんいの そとは 上の だん）
 export const danCoin = (dan) => 10 + (Math.max(1, dan || 1) - 1) * 5;

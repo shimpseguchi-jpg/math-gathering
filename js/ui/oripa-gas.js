@@ -6,6 +6,7 @@
 // ・GAS の 上で ない とき（ファイル・試遊リンク）は なにも しない（いままで どおり 端末の 中だけ）
 // セーブ ＝ この アプリの キー ぜんぶ（motg-sansu-oripa で はじまる もの：コイン・GP・カード・デッキ・たんげん・TCGモード・かきかえ・おと など）
 import { gasRun, call } from './server.js';
+import { setEvents, evAge } from './oripa-event.js'; // 第57弾：ミニイベント
 
 const PRE = 'motg-sansu-oripa', MAIN = 'motg-sansu-oripa-v1', SEEN = 'motg-sansu-oripa:gas-seen'; // SEEN：この 端末で GAS 版を ひらいた ことが ある（セーブには 入れない）
 const SKIP = (k) => k === SEEN || k.endsWith(':mtg-server-conf') || k.endsWith(':mtg-debug'); // せっていの おぼえ・デバッグ・ひらいた しるしは のぞく
@@ -32,6 +33,7 @@ function flush() {
   clearTimeout(timer); timer = 0;
   if (!on) return;
   if (sending) { again = true; return; }
+  if (!localStorage.getItem(MAIN)) return; // 第57弾：この 端末の セーブが からっぽ（ブラウザの データを けした など）の ときは おくらない（サーバーの セーブを から で 上書き しない）
   const data = packOripa();
   if (data === last) return;
   sending = true;
@@ -63,12 +65,14 @@ export async function oripaSync() {
   on = true;
   localStorage.setItem(SEEN, '1');
   // 先生か どうか（本編の GAS 版と おなじ mtgConfig の admin）。わからない ときは 先生で ない
-  try { STATE.admin = !!(await call('mtgConfig', undefined, 10000, true))?.admin; } catch { STATE.admin = false; }
+  // 第57弾：ミニイベント（やって いる・これから）と サーバーの 時刻も いっしょに もらう（まって いる 時間を ふやさない）。もらえない ときは イベント なし
+  const [cf, ev] = await Promise.all([call('mtgConfig', undefined, 10000, true).catch(() => null), loadEvents()]);
+  STATE.admin = !!cf?.admin; STATE.ev = ev;
   // セーブが かわったら おくる：localStorage の 書きこみを 見はる（oripa-on.js の キーの つけかえの あと）
   const P = Storage.prototype, set = P.setItem, del = P.removeItem;
   P.setItem = function (k, v) { const x = set.call(this, k, v); if (this === localStorage) later(); return x; };
   P.removeItem = function (k) { const x = del.call(this, k); if (this === localStorage) later(); return x; };
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flush(); });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flush(); else if (evAge() > EV_AGAIN) loadEvents(); });
   window.addEventListener('pagehide', flush);
   return STATE;
 }
@@ -78,6 +82,12 @@ export const gasOn = () => on;
 const NO_KEY = 'motg-sansu-oripa:no';
 export const classNo = () => { const n = Math.floor(+localStorage.getItem(NO_KEY)); return n >= 1 && n <= 99 ? n : 0; };
 export const setClassNo = (n) => { localStorage.setItem(NO_KEY, String(n)); };
+// 第57弾：ミニイベント。子どもは ひらいた とき（と 10分 いじょう たって もどった とき）に もらう。つくる・一覧・けすは 先生だけ（サーバーでも しらべる）
+const EV_AGAIN = 10 * 60 * 1000;
+const loadEvents = () => call('mtgEvents', undefined, 10000, true).then((r) => { setEvents(r); return true; }).catch(() => false);
+export const eventCreate = (q) => call('mtgEventCreate', q, 30000);
+export const eventList = () => call('mtgEventList', undefined, 30000);
+export const eventDelete = (id) => call('mtgEventDelete', { id }, 30000);
 // 先生画面の 一覧（先生だけ。サーバーが 先生か しらべる）
 export const classList = () => call('mtgOripaClass', undefined, 30000);
 // 先生：ゲームを 最新に する（第32弾）。サーバーの mtgAdminUpdate（先生か どうかは サーバーでも しらべる）→ { from, at, sha, built }。GitHub から 7MB を とるので まちじかんは ながめ

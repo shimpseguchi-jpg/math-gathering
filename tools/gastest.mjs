@@ -234,7 +234,7 @@ throws(() => G.mtgAdminUpdate(), '子どもは 最新に できない');
 // ---- さんすうオリパ専用の Code.gs（gas/Code.gs。2026-12-02 第31弾）：本編の きのうは ない・いつも オリパ ----
 const OG = (u, o = {}) => makeGas0(u, o); // gas/Code.gs
 { const m = OG('taro@school.ed.jp'), O = m.G;
-  const keepFns = ['doGet', 'mtgConfig', 'mtgOripaLoad', 'mtgOripaSave', 'mtgOripaImport', 'mtgOripaClass', 'mtgQrHost', 'mtgQrGet', 'mtgQrAnswer', 'mtgQrPoll', 'mtgQrEnd', 'mtgRtCreate', 'mtgRtJoin', 'mtgRtSync', 'mtgRtEnd', 'mtgAdminUpdate', 'mtgRewardIssue', 'mtgRewardClaim', 'mtgRewardList']; // 第40弾：ごほうびの コード
+  const keepFns = ['doGet', 'mtgConfig', 'mtgOripaLoad', 'mtgOripaSave', 'mtgOripaImport', 'mtgOripaClass', 'mtgQrHost', 'mtgQrGet', 'mtgQrAnswer', 'mtgQrPoll', 'mtgQrEnd', 'mtgRtCreate', 'mtgRtJoin', 'mtgRtSync', 'mtgRtEnd', 'mtgAdminUpdate', 'mtgRewardIssue', 'mtgRewardClaim', 'mtgRewardList', 'mtgEventCreate', 'mtgEventList', 'mtgEventDelete', 'mtgEvents']; // 第40弾：ごほうびの コード
   const goneFns = ['mtgSaveUpload', 'mtgSaveDownload', 'mtgSubmitGhost', 'mtgRandomGhost', 'mtgReport', 'mtgResult', 'mtgRanking', 'mtgMyGhosts', 'mtgRaidAdd', 'mtgRaidState', 'mtgRaidDefend', 'mtgRaidSubmit', 'mtgRaidGhost', 'mtgDailySubmit', 'mtgDailyBoard', 'mtgRedeem', 'mtgAdminGet', 'mtgAdminSave', 'mtgMigrate'];
   const pub = Object.keys(O).filter((k) => /^(mtg|doGet)/.test(k) && typeof O[k] === 'function');
   ok(keepFns.every((f) => typeof O[f] === 'function') && goneFns.every((f) => typeof O[f] !== 'function') && pub.sort().join() === keepFns.slice().sort().join(),
@@ -426,6 +426,60 @@ const OG = (u, o = {}) => makeGas0(u, o); // gas/Code.gs
   const mm1 = O.mtgRewardClaim({ c: g1.c }); m.setUser('kiku@school.ed.jp'); const mm2 = O.mtgRewardClaim({ c: g1.c });
   ok(mm1.st === 'many' && mm2.st === 'ok', '第40弾：まちがいが 10回 つづくと しばらく うけつけない（many。ほかの 子は うけとれる）');
   ok(!(m.book.sheets['ひきつぎ']?.sh.cells || []).length || !JSON.stringify(m.book.sheets['ひきつぎ'].sh.cells).includes(c1.c), '第40弾：子どもの セーブ（ひきつぎ）は サーバーでは さわらない（ゲームが たして あずける）');
+  D.now = real; }
+// ---- 第57弾：ミニイベント（先生が つくる・一覧・けす。子どもは やって いる・これからを もらう。きょうは サーバーの 日づけ）----
+{ const m = OG('taro@school.ed.jp'), O = m.G, D = vm.runInContext('Date', O), real = D.now;
+  const at = (iso) => { D.now = () => Date.parse(iso); }; // サーバーの 時計
+  const day = (n) => { const t = new Date(Date.UTC(2026, 11, 9 + n)); return t.toISOString().slice(0, 10); }; // 2026-12-09 から n日
+  const evRows = () => (m.book.sheets['ミニイベント']?.sh.cells || []).slice(1).filter((r) => r && r.some((x) => x !== ''));
+  at('2026-12-09T03:00:00Z'); // 日本時間 12/9 12:00
+  // 先生だけ
+  for (const u of ['taro@school.ed.jp', '', 'nise@other.example.com']) {
+    m.setUser(u);
+    throws(() => O.mtgEventCreate({ u: 'add', s: day(0), e: day(3), n: 2 }), `第57弾：先生で ない アカウント（${u || 'ログイン なし'}）は ミニイベントを つくれない`);
+    throws(() => O.mtgEventList(), `第57弾：先生で ない アカウント（${u || 'ログイン なし'}）は 一覧を 見られない`);
+    throws(() => O.mtgEventDelete({ id: 'x' }), `第57弾：先生で ない アカウント（${u || 'ログイン なし'}）は けせない`);
+  }
+  ok(!evRows().length, '第57弾：先生で ない ときは シートに 書かない');
+  m.setUser(OWNER);
+  // 日づけ・たんげん・ばいりつの チェック
+  for (const [q, why] of [[{ u: 'add', s: day(3), e: day(1), n: 2 }, 'はじまりが おわりより あと'], [{ u: 'add', s: day(-5), e: day(-1), n: 2 }, 'おわりが きのう（すぎて いる）'], [{ u: 'add', s: '2026-02-30', e: day(1), n: 2 }, 'ない 日（2/30）'],
+    [{ u: 'add', s: '12/9', e: day(1), n: 2 }, '日づけの かたちが ちがう'], [{ u: 'add', s: day(0), e: '', n: 2 }, 'おわりが ない'], [{ u: 'kaki', s: day(0), e: day(1), n: 2 }, 'がくしゅうの たんげんで ない（かきかえ）'], [{ u: 'pack', s: day(0), e: day(1), n: 2 }, 'ない たんげん'],
+    [{ u: 'add', s: day(0), e: day(1), n: 4 }, 'ばいりつ 4'], [{ u: 'add', s: day(0), e: day(1), n: 1 }, 'ばいりつ 1'], [{ u: 'add', s: day(0), e: day(1), n: 20 }, 'ばいりつ 20']]) throws(() => O.mtgEventCreate(q), `第57弾：つくれない（${why}）`);
+  ok(!evRows().length, '第57弾：だめな ときは シートに 書かない');
+  const a = O.mtgEventCreate({ u: 'add', s: day(0), e: day(0), n: 2 }); // きょう 1日 だけ
+  const b = O.mtgEventCreate({ u: 'add', s: day(-3), e: day(2), n: 5 }); // きのうより まえから（おわりが すぎて いなければ よい）
+  const c = O.mtgEventCreate({ u: 'hyaku', s: day(2), e: day(4), n: 10 }); // これから
+  ok(a.st === 'now' && b.st === 'now' && c.st === 'soon' && a.n === 2 && a.u === 'add' && a.s === day(0) && /^[0-9a-f]{10}$/.test(a.id) && new Set([a.id, b.id, c.id]).size === 3, `第57弾：先生は つくれる（きょう 1日・まえから・これから）${JSON.stringify(a)}`);
+  const r0 = evRows();
+  ok(r0.length === 3 && r0[0][1] === 'add' && r0[0][2] === day(0) && r0[0][4] === '2' && !JSON.stringify(r0).includes('@'), '第57弾：「ミニイベント」シートに のこす（メールアドレスは 書かない）');
+  // 子どもが もらう（ログイン なしでも よい）・きょうは サーバーの 日づけ
+  m.setUser('taro@school.ed.jp');
+  const k0 = O.mtgEvents();
+  ok(k0.today === '2026-12-09' && k0.now === Date.parse('2026-12-09T03:00:00Z') && k0.rows.length === 3 && k0.rows.every((x) => x.id && x.u && x.s && x.e && x.n && !('at' in x)), `第57弾：子どもは やって いる・これからの イベントと サーバーの きょう・時刻を もらう ${k0.today}`);
+  m.setUser(''); ok(O.mtgEvents().rows.length === 3, '第57弾：ログイン して いなくても もらえる（コインの ばいりつ だけ）');
+  // 日本時間で 日が かわる（UTC では まだ 12/9）
+  at('2026-12-09T15:30:00Z'); // 日本時間 12/10 0:30
+  const k1 = O.mtgEvents();
+  ok(k1.today === '2026-12-10' && k1.rows.length === 2 && !k1.rows.some((x) => x.id === a.id), '第57弾：日本時間の 0じで 日が かわる（きのうで おわった イベントは もう 出さない）');
+  m.setUser(OWNER);
+  const L1 = O.mtgEventList();
+  ok(L1.today === '2026-12-10' && L1.rows.map((x) => x.st).join() === 'now,soon,end' && L1.rows[0].id === b.id && L1.rows[2].id === a.id, `第57弾：先生の 一覧は 開催中 → 予定 → 終了（サーバーの 日づけで きめる）${L1.rows.map((x) => x.st)}`);
+  throws(() => O.mtgEventCreate({ u: 'add', s: '2026-12-09', e: '2026-12-09', n: 3 }), '第57弾：日本時間で きょうが 12/10 なら おわりが 12/9 は つくれない');
+  ok(O.mtgEventCreate({ u: 'add', s: '2026-12-10', e: '2026-12-10', n: 3 }).st === 'now', '第57弾：おわりが きょう（12/10）なら つくれる');
+  at('2026-12-11T03:00:00Z'); ok(O.mtgEventList().rows.find((x) => x.id === c.id).st === 'now', '第57弾：はじまりの 日に なると 開催中');
+  at('2026-12-14T03:00:00Z'); ok(O.mtgEventList().rows.every((x) => x.st === 'end') && !O.mtgEvents().rows.length, '第57弾：ぜんぶ おわると 子どもには 出さない（一覧には 終了で のこる）');
+  at('2026-12-09T03:00:00Z');
+  // けす（いつでも）
+  const n0 = evRows().length;
+  ok(O.mtgEventDelete({ id: b.id }).ok === true && evRows().length === n0 - 1 && !O.mtgEvents().rows.some((x) => x.id === b.id) && !O.mtgEventList().rows.some((x) => x.id === b.id), '第57弾：先生は 開催中でも けせる（子どもにも もう 出ない）');
+  ok(O.mtgEventDelete({ id: c.id }).ok && O.mtgEventDelete({ id: c.id }).ok && evRows().length === n0 - 2, '第57弾：予定も けせる・もう ない ものを けしても こまらない');
+  ok(O.mtgEventDelete({ id: a.id }).ok && evRows().length === n0 - 3, '第57弾：終了も けせる');
+  throws(() => O.mtgEventDelete({}), '第57弾：けす イベントを えらんで いない ときは エラー');
+  // かんりしゃ シートの 先生も つかえる（ごほうびと おなじ しくみ）
+  O.mtgOripaClass(); m.book.sheets['かんりしゃ'].sh.cells[1] = ['kyoto@school.ed.jp', '3組'];
+  m.setUser('kyoto@school.ed.jp'); ok(O.mtgEventCreate({ u: 'mul', s: day(0), e: day(1), n: 3 }).u === 'mul' && O.mtgEventList().rows.length >= 1, '第57弾：「かんりしゃ」シートに 書いた 先生も つくれる');
+  m.book.sheets['かんりしゃ'].sh.cells[1] = ['', ''];
   D.now = real; }
 // ---- QR たいせんの 6けた コード（第26弾）：ゆうびんうけ（オリパ専用の Code.gs で）----
 { const QG = OG('taro@school.ed.jp'), G = QG.G, cache = QG.cache;

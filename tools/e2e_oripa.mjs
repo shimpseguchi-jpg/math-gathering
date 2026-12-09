@@ -3009,6 +3009,73 @@ check('はじめから やりなおす：コイン 200・せいちょうポイ�
   check('第56弾 さかさま・あなうめ iPad よこ：U5・U3 が 1画面・タップの かさなり なし', ipr.every((x) => x.sh <= 820 && !x.tp.pairs.length && !x.tp.near.length), JSON.stringify(ipr.map((x) => ({ d: x.d, sh: x.sh, tp: x.tp.pairs.concat(x.tp.near).map((y) => `${y.a}×${y.b}`) }))));
   await ip.close();
 }
+// ---- 第57弾：ミニイベント（先生が つくった「○日〜○日、○○を とくと コイン ○ばい」。単体版では ない。#dbg で いれて しらべる。docs/SANSU_ORIPA.md 57章）----
+{
+  const pg = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true });
+  await pg.addInitScript(() => { window.__pbNoWait = true; window.__pbNoBp = true; });
+  pg.on('pageerror', (e) => errors.push(e.message));
+  pg.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  await pg.goto(url); await pg.evaluate(() => localStorage.clear()); await pg.reload(); await pg.locator('.oripa-doors').waitFor();
+  const st = () => pg.evaluate((k) => JSON.parse(localStorage.getItem(k)), KEY);
+  const pk = () => pg.evaluate(() => window.__oripaTest.peek());
+  const jst = (n = 0) => new Date(Date.now() + 9 * 3600e3 + n * 86400e3).toISOString().slice(0, 10);
+  const md = (d) => `${+d.slice(5, 7)}月${+d.slice(8, 10)}日`;
+  const setEv = (rows) => pg.evaluate((r) => window.__oripaTest.ev({ rows: r, today: '', now: Date.now() }), rows);
+  const home = async () => { if (await pg.locator('.lq-menu [data-back]').count()) await pg.click('.lq-menu [data-back]'); else { await pg.click('.oripa-doors [data-go=learn]'); await pg.locator('.lq-menu').waitFor(); await pg.click('.lq-menu [data-back]'); } await pg.locator('.oripa-doors').waitFor(); };
+  const menu = async () => { if (await pg.locator('[data-menu]').count()) { await qReady(); await pg.locator('[data-menu]').first().click(); } else await pg.click('.oripa-doors [data-go=learn]'); await pg.locator('.lq-menu').waitFor(); };
+  const qReady = async () => { for (let i = 0; i < 120; i++) { if (await pg.locator('#lq-up').count()) await pg.click('#lq-up').catch(() => {}); const q = await pk(); if (q && !q.busy && !q.spin && !q.done && !q.word && q.ans != null && (await pg.locator('[data-ent]').count()) && !(await pg.locator('#lq-ask').count())) return q; await pg.waitForTimeout(80); } return pk(); };
+  const solve = async () => { const q = await qReady(); const c = (await st()).learn.combo; for (const d of String(q.ans)) await pg.click(`[data-key="${d}"]`); const p0 = (await st()).pts; await pg.click('[data-ent]'); await pg.waitForTimeout(250); return { q, combo: c, d: (await st()).pts - p0 }; };
+  // ① 単体版（GAS で ない）：イベントは ない
+  const b0 = await pg.locator('#oripa-ev').count(), e0 = await pg.evaluate(() => window.__oripaTest.evPeek());
+  check('第57弾 ミニイベント：単体版（サーバーに つながって いない）では イベントは ない（バナー なし）', b0 === 0 && !e0.rows.length && e0.today === '', JSON.stringify(e0));
+  // ② やって いる イベント：ホームに バナー「イベントちゅう！ ○○ を とくと コイン ○ばい（○月○日まで）」
+  await setEv([{ id: 'a1', u: 'add', s: jst(-1), e: jst(2), n: 3 }, { id: 'f1', u: 'mul', s: jst(1), e: jst(3), n: 10 }]);
+  await home();
+  const ban = (await pg.locator('#oripa-ev').innerText().catch(() => '')).replace(/\s+/g, ' ');
+  await pg.screenshot({ path: `${out}/oripa_57_home.png` });
+  check('第57弾 ミニイベント：やって いる ときは ホームに バナー「イベントちゅう！ たしざん を とくと コイン 3ばい（○月○日まで）」。これからの イベント（かけざん）は まだ 出さない・TCGの ことば なし',
+    ban.includes(`イベントちゅう！ たしざん を とくと コイン 3ばい（${md(jst(2))}まで）`) && !/かけざん/.test(ban) && !tcgWords(ban).length, ban);
+  // ③ がくしゅうの メニューと もんだい画面にも ばいりつ
+  await menu();
+  const rowAdd = (await pg.locator('[data-unit=add]').innerText()).replace(/\s+/g, ' '), rowMul = (await pg.locator('[data-unit=mul]').innerText()).replace(/\s+/g, ' ');
+  await pg.evaluate(() => window.__oripaTest.cross(0));
+  await pg.click('[data-unit=add]'); await pg.locator('#lq-board').waitFor();
+  const q0 = await qReady(), chip = await pg.locator('#lq-ev').innerText().catch(() => ''), dc = (await pg.locator('#lq-dcoin').textContent()).replace(/\s+/g, ' '); // スマホの はばでは（）の 中は かくれる
+  await pg.screenshot({ path: `${out}/oripa_57_unit.png` });
+  check('第57弾 ミニイベント：がくしゅうの メニューの たしざんに「イベント コイン 3ばい」（ほかの たんげんには ない）。もんだい画面にも しるしと「せいかいすると ○コイン（○×イベント3ばい）」',
+    /イベント コイン 3ばい/.test(rowAdd) && !/イベント/.test(rowMul) && /イベント コイン 3ばい/.test(chip) && dc.includes(`${danCoin(q0.dan) * multOf(q0, 1) * 3}`) && /イベント3ばい/.test(dc), `${rowAdd}｜${chip}｜${dc}`);
+  // ④ せいかいの コイン：きほん × ばいりつ（フィーバー など）× イベント
+  const r1 = await solve();
+  check('第57弾 ミニイベント：せいかいの コインが イベントの ばいりつで ふえる（きほん × ばいりつ × 3）', r1.d === danCoin(r1.q.dan) * multOf(r1.q, r1.combo + 1) * 3, `${r1.d} q.dan=${r1.q.dan} combo=${r1.combo}`);
+  await qReady(); await pg.evaluate(() => window.__oripaTest.poke({ combo: 4 }));
+  const r2 = await solve(), gp2 = (await st()).gp;
+  check('第57弾 ミニイベント：フィーバー（5れんぞく 2ばい）の あとに イベント 3ばい（きほん × 2 × 3）', r2.d === danCoin(r2.q.dan) * multOf(r2.q, 5) * 3 && multOf(r2.q, 5) >= 2, `${r2.d} q.dan=${r2.q.dan} lucky=${r2.q.lucky}`);
+  // ⑤ かさなった ときは 大きい ほう だけ（2ばい と 5ばい → 5ばい）
+  await setEv([{ id: 'a2', u: 'add', s: jst(0), e: jst(0), n: 2 }, { id: 'a3', u: 'add', s: jst(-2), e: jst(1), n: 5 }]);
+  await pg.evaluate(() => window.__oripaTest.poke({ combo: 0 }));
+  const r3 = await solve();
+  check('第57弾 ミニイベント：おなじ たんげんで かさなった ときは 大きい ばいりつ だけ（5ばい。2×5 に しない）', r3.d === danCoin(r3.q.dan) * multOf(r3.q, 1) * 5, `${r3.d}`);
+  // ⑥ 端末の 時計を かえても かわらない（サーバーの 時刻 ＋ たった 時間）
+  await pg.evaluate(() => { const r = Date.now; Date.now = () => r() + 30 * 86400e3; });
+  const r4 = await solve();
+  await pg.evaluate(() => { const r = Date.now; Date.now = () => r() - 30 * 86400e3; });
+  check('第57弾 ミニイベント：端末の 時計を 30日 すすめても イベントは そのまま（サーバーの 日づけで きめる）', r4.d === danCoin(r4.q.dan) * multOf(r4.q, r4.combo + 1) * 5, `${r4.d}`);
+  // ⑦ きかんの そと（もう おわった・まだ はじまって いない）：ふつうの コイン・バナーも しるしも ない
+  await setEv([{ id: 'o1', u: 'add', s: jst(-5), e: jst(-1), n: 10 }, { id: 'o2', u: 'add', s: jst(1), e: jst(5), n: 10 }]);
+  await pg.evaluate(() => window.__oripaTest.poke({ combo: 0 }));
+  const r5 = await solve(), chip5 = await pg.locator('#lq-ev').count();
+  check('第57弾 ミニイベント：きかんの そと（きのうまで・あしたから）は ふつうの コイン・しるし なし', r5.d === danCoin(r5.q.dan) * multOf(r5.q, 1) && !chip5, `${r5.d}`);
+  await menu(); await home();
+  check('第57弾 ミニイベント：きかんの そとは ホームの バナーも ない', !(await pg.locator('#oripa-ev').count()));
+  // ⑧ ひゃくます（タイムアタックなど の けいれつも）は「ひゃくます」の イベント。せいちょうポイントは かけない
+  await setEv([{ id: 'h1', u: 'hyaku', s: jst(0), e: jst(0), n: 2 }]);
+  await menu(); await pg.click('[data-unit=hyaku]'); await pg.locator('#hy-grid').waitFor();
+  const hc = await pg.locator('#lq-ev').innerText().catch(() => ''), hd = (await pg.locator('#lq-dcoin').textContent()).replace(/\s+/g, ' ');
+  check('第57弾 ミニイベント：ひゃくますの もんだい画面にも しるし（1マス 2コイン → 4コイン）', /イベント コイン 2ばい/.test(hc) && /1マス 4コイン/.test(hd), `${hc}｜${hd}`);
+  check('第57弾 ミニイベント：せいちょうポイントは イベントで ふえない', (await st()).gp === gp2);
+  await pg.evaluate(() => window.__oripaTest.evClear());
+  await pg.close();
+}
 check('そとへの 通信が ない（この ファイル 1つ だけ）', outside.length === 0, outside.slice(0, 3).join(' '));
 check('エラーが 出ない', errors.length === 0, errors.slice(0, 3).join(' ｜ '));
 await browser.close();

@@ -35,6 +35,7 @@ import { BP, bpState, bpUse, bpDots } from './bp.js';
 import { easyMenu } from './easybattle.js';
 import { cwMenu } from './candlewood.js'; // 第36弾：ろうそくの森（TCGモード）
 import { gasOn, classNo, STATE as GAS, rewardClaim } from './oripa-gas.js';
+import { evBannerHTML } from './oripa-event.js'; // 第57弾：ミニイベントの バナー
 import { numberPick, teacherView } from './oripa-class.js';
 import { fullCan, isFull, setFull, homeTip } from './fullscreen.js';
 import { soundOn, setSound, sfx } from './sfx.js';
@@ -333,6 +334,7 @@ function homeOripa() {
   const panel = (go, cls, ico, name, sub, em) => `<li><button type="button" class="pop-panel ${cls} ${nx === go ? 'next' : ''}" data-go="${go}"><b class="pop-ico">${ico}</b><span><i class="st-title">${name}</i><small>${sub}</small></span>${em ? `<em>${em}</em>` : ''}</button></li>`;
   app().innerHTML = `<main class="zukan construct pb oripa pop">
     <div class="oripa-head"><div><p class="pop-mode">がくしゅうモード</p><h2 class="oripa-title">Mathematics of the Gathering<small>〜さんすうオリパ〜</small></h2></div>${fullBtn()}</div>
+    ${evBannerHTML()}
     <ul class="pb-stats">
       <li><span>コイン</span><b id="pb-pts">${S.pts}</b><small>コイン</small></li>
       <li><span>せいちょうポイント</span><b id="pb-gp-home">${S.gp}</b><small>ポイント</small></li>
