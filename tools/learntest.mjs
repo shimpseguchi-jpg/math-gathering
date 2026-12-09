@@ -675,5 +675,29 @@ for (const u of ['add', 'sub', 'mix', 'mul']) {
     !learnUnitOpen({}, 'mul') && !learnUnitOpen({ mul: 0 }, 'mul') && learnUnitOpen({ mul: 1 }, 'mul') && learnUnitOpen({}, 'hyaku') && learnUnitOpen({ mul: 1 }, 'hyaku'));
 }
 
+// ---- 第55弾：ひゃくます れんぞくタイムアタック（3ぷん・5×5 を つぎつぎ）----
+{
+  const { HYT, TA_MS, TA_GRID, taGen, taQ, hyAns, HY_COIN, UNIT_NAME } = await import('../js/data/learn.js');
+  const N = 3000, cells = (g) => g.rows.flatMap((r, i) => g.cols.map((c, j) => hyAns(g, i, j)));
+  check('第55弾 タイムアタック：せいげん じかんは 3ぷん（180000ミリびょう）・なまえ・たんげんは ふやさない（先生画面は ひゃくます の まま）',
+    TA_MS === 180000 && UNIT_NAME[HYT] === 'れんぞくタイムアタック' && !UNITS.some((u) => u.id === HYT) && HY_COIN === 2);
+  const ax = (a, lo, hi) => a.length === 5 && new Set(a).size === 5 && a.every((x) => Number.isInteger(x) && x >= lo && x <= hi);
+  const ad = Array.from({ length: N }, () => taGen('add'));
+  check('第55弾 タイムアタック たしざん：5×5・じくは 1〜9（おなじ かず なし）・くりあがりの マスが どの グリッドも 5つ いじょう（H2 と おなじ）',
+    ad.every((g) => g.n === 5 && g.op === '+' && ax(g.rows, 1, 9) && ax(g.cols, 1, 9) && g.rows.flatMap((r) => g.cols.filter((c) => r + c >= 10)).length >= 5) && new Set(ad.flatMap((g) => g.rows)).size === 9 && TA_GRID.add.n === 5);
+  const sb = Array.from({ length: N }, () => taGen('sub'));
+  const subAns = sb.flatMap(cells);
+  check('第55弾 タイムアタック ひきざん：5×5・左 10〜18・上 1〜9・こたえは ぜったい マイナスに ならない（0 いじょう）・くりさがりの マスが 5つ いじょう',
+    sb.every((g) => g.n === 5 && g.op === '-' && ax(g.rows, 10, 18) && ax(g.cols, 1, 9) && g.rows.flatMap((r) => g.cols.filter((c) => r % 10 < c)).length >= 5) && subAns.every((a) => a >= 0) && Math.min(...subAns) >= 1, `min=${Math.min(...subAns)} max=${Math.max(...subAns)}`);
+  check('第55弾 タイムアタック：はんいの はしまで 出る（たしざん 1・9、ひきざん 左 10・18／上 1・9）', [1, 9].every((x) => ad.some((g) => g.rows.includes(x))) && [10, 18].every((x) => sb.some((g) => g.rows.includes(x))) && [1, 9].every((x) => sb.some((g) => g.cols.includes(x))));
+  // taQ：つぎの グリッド（まえと おなじ グリッドは 出さない）・だんは ない・unit は hyaku
+  const st = { mode: HYT, qSeen: 0, hell: false, prev: null };
+  const qs = Array.from({ length: 300 }, () => taQ(st, 'sub'));
+  check('第55弾 タイムアタック：つぎの グリッド（taQ）は mode hyakuT・unit hyaku・だん なし・さいしょは 左上・おなじ グリッドを つづけない',
+    qs.every((q) => q.mode === HYT && q.unit === 'hyaku' && q.dan === 0 && q.ta === 'sub' && q.hyaku.op === '-' && q.sel === '0-0' && !q.tier && !Object.keys(q.fix).length && mult(q, 0) === 1) && qs.every((q, i) => !i || q.hyaku.rows.join() + q.hyaku.cols.join() !== qs[i - 1].hyaku.rows.join() + qs[i - 1].hyaku.cols.join()) && st.qSeen === 300);
+  const hq = taQ({ ...st, hell: true }, 'add');
+  check('第55弾 タイムアタック：スーパーフィーバー中の グリッドは コイン 4ばい（フィーバーより 大きい ほう）', hq.tier === 1 && mult(hq, 0) === 4 && mult(hq, 12) === 4 && hq.hyaku.op === '+');
+}
+
 console.log(fails ? `FAILED: ${fails} / ${n}` : `ALL OK（${n}）`);
 process.exit(fails ? 1 : 0);

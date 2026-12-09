@@ -2,7 +2,7 @@
 // もんだいづくりは data/learn.js（けいさんオリパの 出題エンジンの うつし）。ここは 画面と えんしゅつ。
 // みためは パック＆バトルの ドットの わく。もんだいの 文と 数字は 大きく（ひらがな 中心）
 // えんしゅつ（#lfx）は いつも いちばん 手前。まちがえた ときは 小さく やさしい 表示 だけ（大きい 字・ゆれ・かみふぶきは 出さない）
-import { UNITS, UNIT_NAME, newQ, mult, cnt, opCh, SF_COMBO, LEARN_COIN, LEARN_GP, CLEAR_OK, rnd, pick, DAN, DAN_MAX, DAN_UP, DAN_DOWN, carries, borrows, exprOk, evalTerms, danCoin, qCoin, crossEqs, HY_COIN, hyAns, HYK } from '../data/learn.js';
+import { UNITS, UNIT_NAME, newQ, mult, cnt, opCh, SF_COMBO, LEARN_COIN, LEARN_GP, CLEAR_OK, rnd, pick, DAN, DAN_MAX, DAN_UP, DAN_DOWN, carries, borrows, exprOk, evalTerms, danCoin, qCoin, crossEqs, HY_COIN, hyAns, HYK, HYT, TA_MS, taQ } from '../data/learn.js';
 import { gxConfettiHTML } from './gacha.js';
 import { addEarn } from '../data/totals.js'; // 第30弾：あつめた コイン・せいちょうポイントの きろく
 import { notePackOk } from '../data/packwait.js'; // 第37弾：まって いる パックが もんだいで はやく なる
@@ -16,12 +16,14 @@ import { KT_UNITS, KT_LEN } from '../data/kanjitest.js'; // 第48弾：かんじ
 //   combo：いまの れんぞく せいかい, best：れんぞくの さいこう, sf：スーパーフィーバー 初とつにゅうの ごほうび, s20：20もん れんぞくの ごほうび }
 // だんの ある たんげん（たしざん・ひきざん・まぜまぜ・かけざん）は ほかに dan：いまの だん（1〜）, up：その だんで れんぞく せいかい, dn：れんぞく まちがい
 const k0 = () => ({ dan: 1, up: 0, dn: 0, top: 0, bt: {} }); // 第54弾：かけざん ひゃくます（K1〜K5）の すすみ
-const unit0 = (id) => (DAN[id] ? { ok: 0, clear: 0, tri: 0, dan: 1, up: 0, dn: 0, top: 0, ...(id === 'hyaku' ? { bt: {}, k: k0(), ser: 'H' } : {}) } : { ok: 0, clear: 0, tri: 0 }); // top：さいごの だんに じどうで とどいた（ごうかな えんしゅつは 1回 だけ）
+const unit0 = (id) => (DAN[id] ? { ok: 0, clear: 0, tri: 0, dan: 1, up: 0, dn: 0, top: 0, ...(id === 'hyaku' ? { bt: {}, k: k0(), ser: 'H', ta: {} } : {}) } : { ok: 0, clear: 0, tri: 0 }); // top：さいごの だんに じどうで とどいた（ごうかな えんしゅつは 1回 だけ）
 // ひゃくます（第49弾）は ほかに bt：だんごとの ベストタイム { 1: ミリびょう, … }（かんそう した だん だけ）。ok は さいしょの 入力で せいかいした マスの かず
 // 第54弾：k：かけざんの けいれつ（K1〜K5）の { dan, up, dn, top, bt }・ser：さいごに あそんだ けいれつ（'H'｜'K'）。ok は H と K で いっしょ（先生画面の「ひゃくます」の 列は H の だんと ok）
 const fixBt = (v, max = DAN_MAX.hyaku) => { const o = {}; for (let d = 1; d <= max; d++) { const x = Math.floor(+v?.[d]); if (x > 0) o[d] = Math.min(99 * 60000, x); } return o; };
 // kaki：かきかえ（第16弾。けいさんの たんげん UNITS とは べつ。だんは ない）{ ok：合格した 数, clear：初クリアの ごほうびを もらった }
 // ktest：かんじテスト（第48弾）の たんげんごとの ベストスコア { u4: 0〜7, … }（やった たんげん だけ。まえの セーブには ない → からっぽ）
+// 第55弾：れんぞくタイムアタックの ベスト { add|sub: { s：さいしょで せいかいした マス, g：できた グリッド } }。へんな あたいは すてる
+const fixTa = (v) => { const o = {}; for (const k of ['add', 'sub']) { const s = Math.floor(+v?.[k]?.s), g = Math.floor(+v?.[k]?.g); if (s >= 0) o[k] = { s: Math.min(9999, s), g: Math.max(0, Math.min(999, g || 0)) }; } return o; };
 export const freshLearn = () => ({ units: Object.fromEntries(UNITS.map((u) => [u.id, unit0(u.id)])), kaki: { ok: 0, clear: 0 }, ktest: {}, combo: 0, best: 0, sf: 0, s20: 0 });
 const fixKtest = (v) => { const o = {}; for (const u of KT_UNITS) { const x = Math.floor(+v?.[`u${u.id}`]); if (x >= 0) o[`u${u.id}`] = Math.min(KT_LEN, x); } return o; };
 export function fixLearn(v) {
@@ -37,6 +39,7 @@ export function fixLearn(v) {
       const k = x.k || {}; // 第54弾：まえの セーブには ない → K1 から
       f.units[u.id].k = { dan: Math.max(1, Math.min(DAN_MAX[HYK], n(k.dan) || 1)), up: Math.min(DAN_UP, n(k.up)), dn: Math.min(DAN_DOWN, n(k.dn)), top: k.top ? 1 : 0, bt: fixBt(k.bt, DAN_MAX[HYK]) };
       f.units[u.id].ser = x.ser === 'K' ? 'K' : 'H';
+      f.units[u.id].ta = fixTa(x.ta); // 第55弾：れんぞくタイムアタックの ベスト（まえの セーブには ない → からっぽ）
     }
   }
   return { ...f, kaki: { ok: n(v.kaki?.ok), clear: v.kaki?.clear ? 1 : 0 }, ktest: fixKtest(v.ktest), combo: Math.min(9999, n(v.combo)), best: Math.min(9999, n(v.best)), sf: v.sf ? 1 : 0, s20: v.s20 ? 1 : 0 };
@@ -51,7 +54,7 @@ const FP = (/p(slot|gacha|card|dice)/.exec(location.hash) || [])[1] || ''; // �
 const S = () => O.get(), L = () => S().learn;
 // 第54弾：かけざん ひゃくます（st.mode 'hyakuK'）の だんの すすみは units.hyaku.k。せいかいの かず・初クリアは units.hyaku
 const uSt = (m) => (m === HYK ? L().units.hyaku.k : L().units[m]);
-const uReal = (m) => L().units[m === HYK ? 'hyaku' : m];
+const uReal = (m) => L().units[m === HYK || m === HYT ? 'hyaku' : m];
 const dLab = (d, m = st?.mode) => (m === HYK ? `K${d}` : `${d}だん`); // だんの よびかた（かけざん ひゃくますは K1〜K5）
 const kOpen = () => O.unitOpen('mul'); // かけざん ひゃくますは かけざんの たんげんが ひらいて いる ときだけ
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -106,7 +109,7 @@ const oops = () => pop('<span>おしい！ もういちど かんがえよう</s
 function gp(n, why) { S().gp += n; addEarn(S(), 0, n); O.save(); pop(`<span>せいちょうポイント ＋${n}<small>${esc(why)}</small></span>`, 'gp', 2200); sfx.unlock(); }
 function reward() {
   const l = L(), u = uReal(st.mode);
-  if (!u.clear && u.ok >= CLEAR_OK) { u.clear = 1; gp(LEARN_GP.clear, `${UNIT_NAME[st.mode]}を ${CLEAR_OK}もん せいかい`); }
+  if (!u.clear && u.ok >= CLEAR_OK) { u.clear = 1; gp(LEARN_GP.clear, `${UNIT_NAME[st.mode === HYT ? 'hyaku' : st.mode]}を ${CLEAR_OK}もん せいかい`); }
   if (!l.s20 && st.combo >= 20) { l.s20 = 1; gp(LEARN_GP.s20, '20もん れんぞく せいかい'); }
   if (st.combo > l.best) l.best = st.combo;
 }
@@ -174,13 +177,14 @@ function danPick(u) {
     <ol class="lq-dans">${DAN[u].map(([n, ex], i) => i + 1 > cap
       ? `<li><button type="button" class="lq-dan lock" data-dlock="${i + 1}" aria-disabled="true"><b>${i + 1}だん</b><span>まだ ひらいて いない</span><small>れい ${esc(ex)}</small></button></li>`
       : `<li><button type="button" class="lq-dan ${i + 1 === cur && !kser ? 'on' : ''}" data-dan="${i + 1}"><b>${i + 1}だん</b><span>${esc(n)}</span><small>れい ${esc(ex)}${x.bt?.[i + 1] ? `・ベスト ${fmtT(x.bt[i + 1])}` : ''}</small></button></li>`).join('')}</ol>
-    ${u === 'hyaku' ? kPickHTML(x, kser) : ''}
+    ${u === 'hyaku' ? kPickHTML(x, kser) + taPickHTML(x) : ''}
   </main>`;
   app().onclick = (e) => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.back) { sfx.tap(); return learnMenu(); }
     if (b.dataset.dlock) { sfx.tap(); return O.goGrow('dan'); } // まだ ひらいて いない だん：「まだ ひらいて いない」だけ（TCG・せいちょうには ふれない）
     if (b.dataset.klock) { sfx.tap(); pop('<span>「かけざん」の たんげんが ひらくと えらべるよ</span>', 'mini', 1800); return; } // 第54弾：かけざん ひゃくますの かぎ
+    if (b.dataset.ta) { sfx.tap(); return taStart(b.dataset.ta === 'sub' ? 'sub' : 'add', false); } // 第55弾
     if (b.dataset.kdan && kOpen()) { Object.assign(x.k, { dan: +b.dataset.kdan, up: 0, dn: 0 }); x.ser = 'K'; O.save(); sfx.tap(); return start(HYK); }
     if (b.dataset.dan && +b.dataset.dan <= cap) { Object.assign(x, { dan: +b.dataset.dan, up: 0, dn: 0 }); if (u === 'hyaku') x.ser = 'H'; O.save(); sfx.tap(); return start(u); }
   };
@@ -193,6 +197,13 @@ function kPickHTML(x, kser) {
     <ol class="lq-kdans">${DAN[HYK].map(([n, ex], i) => (open
       ? `<li><button type="button" class="lq-dan ${kser && i + 1 === k.dan ? 'on' : ''}" data-kdan="${i + 1}"><b>K${i + 1}</b><span>${esc(n)}</span><small>れい ${esc(ex)}${k.bt?.[i + 1] ? `・ベスト ${fmtT(k.bt[i + 1])}` : ''}</small></button></li>`
       : `<li><button type="button" class="lq-dan lock" data-klock="${i + 1}" aria-disabled="true"><b>🔒 K${i + 1}</b><span>${esc(n)}</span><small>かけざんが ひらくと えらべる</small></button></li>`)).join('')}</ol>`;
+}
+// 第55弾：「れんぞくタイムアタック」（3ぷん）。たしざん・ひきざんを えらんで はじめる。えんざんごとの ベスト
+const TA_OPS = [['add', 'たしざん', '1〜9 ＋ 1〜9（くりあがり あり）', '8＋5'], ['sub', 'ひきざん', '10〜18 − 1〜9（こたえは マイナスに ならない）', '13−6']];
+function taPickHTML(x) {
+  return `<h3 class="lq-ksec" id="lq-tsec">れんぞくタイムアタック（${TA_MS / 60000}ぷん）</h3>
+    <p class="pb-guide">5×5 の ひゃくますを ${TA_MS / 60000}ぷんで つぎつぎ。さいしょの 入力で せいかいした マスの かずで きそうよ。</p>
+    <ol class="lq-kdans lq-tdans">${TA_OPS.map(([k, n, sub, ex]) => `<li><button type="button" class="lq-dan" data-ta="${k}"><b>${n}</b><span>${esc(sub)}</span><small>れい ${esc(ex)}${x.ta?.[k] ? `・ベスト ${x.ta[k].s}マス` : ''}</small></button></li>`).join('')}</ol>`;
 }
 // いま すすめる いちばん 上の だん（せいちょうで ひらく さかいめ。第22弾）
 const capOf = (u) => (DAN[u] ? Math.min(DAN_MAX[u], O.danCap ? O.danCap(u) : DAN_MAX[u]) : 0);
@@ -411,6 +422,7 @@ function crossCheck() {
   Q.sel = bad[0]; Q.miss++; st.combo = 0; danNg(); keep(); render(); oops();
 }
 function render() {
+  if (Q.hyaku && st.mode === HYT) return taRender(); // 第55弾
   if (Q.hyaku) return hyRender(); // 第49弾
   if (Q.flash) return flRender(); // 第50弾
   if (Q.nanpure) return npRender(); // 第51弾
@@ -539,8 +551,9 @@ function hyNextCell(i, j) {
   return null;
 }
 function hyTap(d) {
+  if (d.unhell && st.mode === HYT) { st.hell = false; sfAsked = true; Q.tier = 0; Q.jump = 0; sfx.tap(); return render(); } // 第55弾：じかんは とめない・いまの グリッドの まま
   if (d.unhell) { st.hell = false; sfAsked = true; sfx.tap(); next(); return render(); } // じぶんで やめる（ほかの もんだいと おなじ：つぎの グリッドへ）
-  if (Q.done) { if (d.hynext) hyNext(); return; }
+  if (Q.done) { if (d.hynext) hyNext(); if (d.tanext) taAgain(); return; }
   if (d.hyc) { if (Q.fix[d.hyc]) return; Q.sel = d.hyc; sfx.tap(); return render(); }
   const k = Q.sel; if (!k || Q.fix[k]) return;
   if (d.key != null) {
@@ -559,7 +572,9 @@ function hyJudge(k) {
   if (+Q.inp[k] !== hyAns(Q.hyaku, i, j)) {
     Q.ng[k] = true; Q.miss++;
     if (!Q.missed[k]) { Q.missed[k] = true; Q.ngd = false; danNg(); } // だん：1マスで 1かい だけ かぞえる
-    st.combo = 0; sfAsked = false; keep(); render(); oops();
+    st.combo = 0; sfAsked = false;
+    if (st.mode === HYT && st.hell) { st.hell = false; Q.tier = 0; Q.jump = 0; } // 第55弾：まちがえると スーパーフィーバーは おわり（のこりの じかんは ふつう）
+    keep(); render(); oops();
     return;
   }
   Q.fix[k] = true; Q.ng[k] = false;
@@ -567,11 +582,11 @@ function hyJudge(k) {
     Q.firstOk++; st.combo++; danOk();
     const g = HY_COIN * mult(Q, st.combo);
     S().pts += g; S().earned = (S().earned || 0) + g; addEarn(S(), g);
-    L().units.hyaku.ok++; reward();
+    L().units.hyaku.ok++; if (st.ta) st.ta.ok++; reward();
     beep(st.combo >= 5 ? 1046 : 880, 0.07, 0, 'triangle', 0.05);
   } else beep(660, 0.07, 0, 'triangle', 0.04);
   L().combo = st.combo; O.save();
-  if (Object.keys(Q.fix).length >= hyCells()) return hyDone();
+  if (Object.keys(Q.fix).length >= hyCells()) return st.mode === HYT ? taGridDone() : hyDone();
   Q.sel = hyNextCell(i, j);
   render();
 }
@@ -594,6 +609,72 @@ async function hyNext() {
   busy = false;
   if (!st || (st.mode !== 'hyaku' && st.mode !== HYK)) return;
   next(); render();
+}
+// ---- 第55弾：れんぞくタイムアタック（docs/SANSU_ORIPA.md 55章）----
+// せいげん じかん 3ぷん。5×5 を ぜんぶ うめると すぐ つぎの グリッド。スコアは さいしょの 入力で せいかいした マスの ごうけい。
+// 入力・はんてい・コイン（1マス 2 × フィーバー）・れんぞくは ひゃくますと おなじ。だんは ない。スーパーフィーバーの さそいは おわった あと だけ
+let taMs = TA_MS, taTimer = null, taRunN = 0; // taMs：テスト用に みじかく できる
+const taLeft = () => Math.max(0, st.ta.t0 + st.ta.ms - Date.now());
+const TA_SF = 'つぎの タイムアタックで、<b>さいしょの 入力で せいかいした マス</b>の コインが <b>4ばい</b>！<br>まちがえると ふつうに もどるよ。';
+function taStart(op, hell) {
+  clearInterval(taTimer);
+  st = { mode: HYT, qSeen: 0, okSeen: 0, combo: L().combo, hell: !!hell, prev: null, dan: 0, cap: 0, ta: { op, t0: Date.now(), ms: taMs, grids: 0, ok: 0, end: false, n: ++taRunN } }; sfAsked = false;
+  Q = taQ(st, op); lockUntil = 0;
+  render();
+  const run = st.ta;
+  taTimer = setInterval(() => {
+    if (!st || st.ta !== run || run.end) { clearInterval(taTimer); return; }
+    if (!document.getElementById('hy-grid')) { clearInterval(taTimer); run.end = true; return; } // とちゅうで もどった：この かいは おしまい（きろく しない）
+    if (taLeft() <= 0) return taEnd();
+    const e = document.getElementById('hy-time'); if (e) e.textContent = `⏳ のこり ${fmtT(taLeft())}`;
+  }, 100);
+}
+function taGridDone() {
+  st.ta.grids++; st.okSeen++;
+  notePackOk(S()); O.save(); // まって いる パック：1グリッドで 1もん ぶん
+  sfx.rare(); confetti(30);
+  pop(`<span>${st.ta.grids}こめ クリア！</span>`, 'mini', 900);
+  Q = taQ(st, st.ta.op); // すぐ つぎの グリッド（じかんは つづく）
+  render();
+}
+function taEnd() {
+  clearInterval(taTimer);
+  const r = st.ta; r.end = true;
+  Q.done = true; Q.sel = null;
+  const x = L().units.hyaku; x.ta = x.ta || {};
+  const b = x.ta[r.op]; r.best = b ? b.s : -1; r.rec = !b || r.ok > b.s;
+  if (r.rec) x.ta[r.op] = { s: r.ok, g: r.grids };
+  O.save(); sfx.rare(); confetti(70);
+  render();
+}
+// 「もういちど」：フィーバー中なら 1回 だけ スーパーフィーバーに さそう（ランの あいだは さそわない）
+async function taAgain() {
+  if (busy) return;
+  busy = true;
+  if (st && !st.hell && !sfAsked && st.combo >= SF_COMBO) { sfAsked = true; if (await askHell(TA_SF)) await enterHell(); }
+  busy = false;
+  if (!st || st.mode !== HYT) return;
+  taStart(st.ta.op, st.hell);
+}
+function taResultHTML() {
+  const r = st.ta, name = r.op === 'sub' ? 'ひきざん' : 'たしざん', best = r.rec ? r.ok : r.best;
+  return `<div class="hy-res ta-res" id="ta-res" role="status"><h3>タイムアップ！</h3>
+    <dl><div><dt>できた グリッド</dt><dd id="ta-rgrids">${r.grids}<small> こ</small></dd></div>
+    <div><dt>さいしょで せいかい</dt><dd id="ta-rok">${r.ok}<small> マス</small></dd></div>
+    <div><dt>${name}の ベスト</dt><dd id="ta-rbest">${best}<small> マス</small>${r.rec ? `<em>${r.best >= 0 ? 'ベスト こうしん！' : 'はじめての きろく'}</em>` : ''}</dd></div></dl></div>`;
+}
+function taRender() {
+  const c = st.combo, sf = st.hell || Q.tier, r = st.ta, m = mult(Q, c + 1);
+  const cb = c >= 2 ? `<span class="lq-combo ${c >= 10 ? 'c10' : c >= 5 ? 'c5' : ''}" id="lq-combo">${c >= 5 && !Q.tier ? `×${c >= 10 ? 3 : 2} ` : ''}${c}れんぞく！</span>` : '<span class="lq-combo" id="lq-combo"></span>';
+  let h = `<main class="zukan construct pb lq hy hyta pop ${sf ? 'hell' : ''} ${c >= 10 ? 'fv10' : c >= 5 ? 'fv' : ''} ${Q.done ? 'hy-done' : ''}" data-unit="hyaku">
+    <div class="lq-top"><button type="button" class="btn ghost nav-back" data-menu="1">◀ もどる</button><h2>れんぞく<wbr>タイムアタック <i class="lq-dan-chip" id="lq-dan">${r.op === 'sub' ? 'ひきざん' : 'たしざん'}</i></h2><span class="lq-coin">コイン <b id="lq-coin">${S().pts}</b></span></div>
+    <div class="lq-bar">${cb}<span class="hy-time ta-time" id="hy-time" aria-label="のこりの じかん">⏳ のこり ${fmtT(r.end ? 0 : taLeft())}</span>${Q.done ? '' : `<span class="ta-score" id="ta-score">${r.grids}こ・${r.ok}マス</span><span class="lq-dcoin" id="lq-dcoin">1マス <b>${HY_COIN * m}</b>コイン${m > 1 ? `<small>（${HY_COIN}×${m}ばい）</small>` : ''}</span>`}${st.hell && !Q.done ? '<button type="button" class="btn" data-unhell="1">ふつうに もどる</button>' : ''}</div>
+    <div class="lq-board hy-board ${Q.tier ? 'tier t1' : ''}" id="lq-board">`;
+  h += Q.done ? taResultHTML() : hyGridHTML();
+  const side = Q.done ? '<div class="hy-act"><button type="button" class="btn primary" data-tanext="1">もういちど</button><button type="button" class="btn" data-menu="1">たんげんを えらぶ</button></div>' : padHTML();
+  const flames = sf ? `<div class="lq-flames" aria-hidden="true">${Array.from({ length: 14 }, (_, i) => `<i style="animation-delay:-${(i * 137) % 500}ms"></i>`).join('')}</div>` : '';
+  app().innerHTML = `${h}</div><div class="lq-side">${side}</div>${flames}</main>`;
+  app().onclick = click;
 }
 // ---- 第51弾：ナンプレ（数独。docs/SANSU_ORIPA.md 51章）----
 // あきマスを タップ → 小さい 数字の ボタン（1〜n）。「こたえあわせ」で いっぺんに はんてい（けいさんクロスと おなじ）：
@@ -846,7 +927,8 @@ async function enterHell() {
   if (first) { sfx.unlock(); pop(`<span>せいちょうポイント ＋${LEARN_GP.sf}<small>はじめての スーパーフィーバー</small></span>`, 'gp', 2200); }
 }
 // テスト用（tools/e2e_oripa.mjs）：いまの もんだいと ようす
-export const learnPeek = () => (Q ? { type: Q.type || '', text: Q.text || '', cur: st.dan, dan: Q.dan || 0, blank: Q.blank ?? -1, terms: Q.terms || null, ops: Q.ops || null, r: Q.r, jump: Q.jump || 0, pm: Q.pm || '', mode: st.mode, a: Q.a, b: Q.b, c: Q.c, op: Q.op, o1: Q.o1, o2: Q.o2, ans: Q.ans, tri: !!Q.tri, tier: Q.tier || 0, lucky: !!Q.lucky, word: !!Q.word, step: Q.step, spin: !!Q.spin, pres: Q.pres || '', kw: Q.toks ? Q.toks.map((t, i) => (t.k ? i : -1)).filter((i) => i >= 0) : [], sol: Q.sol || null, numToks: Q.toks ? Q.toks.map((t, i) => (t.n != null ? [i, t.n] : null)).filter(Boolean) : [], extra: Q.extra || [], none: !!Q.none, why: Q.why || '', bad: Q.bad || 0, cross: Q.cross ? { ...Q.cross, eqs: crossEqs(Q.cross), inp: { ...Q.inp }, fix: { ...Q.fix }, ng: { ...Q.ng }, sel: Q.sel } : null, miss: Q.miss || 0, done: !!Q.done, combo: st.combo, nanpure: Q.nanpure ? { ...Q.nanpure, inp: { ...Q.inp }, fix: { ...Q.fix }, ng: { ...Q.ng }, sel: Q.sel } : null, flash: Q.flash ? { ...Q.flash, ph: Q.ph, idx: Q.idx, early: !!Q.early, shown: (Q.shown || []).slice(), reveal: !!Q.reveal, wrong: Q.wrong || '' } : null, hyaku: Q.hyaku ? { ...Q.hyaku, inp: { ...Q.inp }, fix: { ...Q.fix }, ng: { ...Q.ng }, missed: { ...Q.missed }, sel: Q.sel, firstOk: Q.firstOk, time: Q.time, best: Q.best || 0, rec: !!Q.rec } : null, hell: st.hell, qSeen: st.qSeen, okSeen: st.okSeen, busy } : null);
+export const learnPeek = () => (Q ? { type: Q.type || '', text: Q.text || '', cur: st.dan, dan: Q.dan || 0, blank: Q.blank ?? -1, terms: Q.terms || null, ops: Q.ops || null, r: Q.r, jump: Q.jump || 0, pm: Q.pm || '', mode: st.mode, a: Q.a, b: Q.b, c: Q.c, op: Q.op, o1: Q.o1, o2: Q.o2, ans: Q.ans, tri: !!Q.tri, tier: Q.tier || 0, lucky: !!Q.lucky, word: !!Q.word, step: Q.step, spin: !!Q.spin, pres: Q.pres || '', kw: Q.toks ? Q.toks.map((t, i) => (t.k ? i : -1)).filter((i) => i >= 0) : [], sol: Q.sol || null, numToks: Q.toks ? Q.toks.map((t, i) => (t.n != null ? [i, t.n] : null)).filter(Boolean) : [], extra: Q.extra || [], none: !!Q.none, why: Q.why || '', bad: Q.bad || 0, cross: Q.cross ? { ...Q.cross, eqs: crossEqs(Q.cross), inp: { ...Q.inp }, fix: { ...Q.fix }, ng: { ...Q.ng }, sel: Q.sel } : null, miss: Q.miss || 0, done: !!Q.done, combo: st.combo, nanpure: Q.nanpure ? { ...Q.nanpure, inp: { ...Q.inp }, fix: { ...Q.fix }, ng: { ...Q.ng }, sel: Q.sel } : null, flash: Q.flash ? { ...Q.flash, ph: Q.ph, idx: Q.idx, early: !!Q.early, shown: (Q.shown || []).slice(), reveal: !!Q.reveal, wrong: Q.wrong || '' } : null, hyaku: Q.hyaku ? { ...Q.hyaku, inp: { ...Q.inp }, fix: { ...Q.fix }, ng: { ...Q.ng }, missed: { ...Q.missed }, sel: Q.sel, firstOk: Q.firstOk, time: Q.time, best: Q.best || 0, rec: !!Q.rec } : null, hell: st.hell, qSeen: st.qSeen, okSeen: st.okSeen, busy, ta: st.ta ? { ...st.ta, left: st.ta.end ? 0 : taLeft() } : null } : null);
+export const learnTaMs = (ms) => { taMs = ms == null ? TA_MS : ms; }; // テスト用：れんぞくタイムアタックの じかん（つぎに はじめる かいから）
 export const learnPoke = (o) => { if (st) Object.assign(st, o); }; // テスト用：れんぞく などを きめる
 export const learnUps = () => upCount; // テスト用：じどうで だんが あがった 回数
 export const learnFlashK = (k) => { FLK = k == null ? 1 : k; }; // テスト用：フラッシュあんざんの ひょうじの かんかくの ばいりつ（null で もとに もどす）

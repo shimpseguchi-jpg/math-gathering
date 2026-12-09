@@ -22,6 +22,9 @@ export const UNIT_NAME = Object.fromEntries(UNITS.map((u) => [u.id, u.name]));
 // 第54弾：ひゃくますの かけざん けいれつ（K1〜K5）。UNITS には 入れない（メニュー・先生画面は「ひゃくます」の まま）。st.mode だけ 'hyakuK' で うごかす
 export const HYK = 'hyakuK';
 UNIT_NAME[HYK] = 'かけざん ひゃくます';
+// 第55弾：ひゃくますの「れんぞくタイムアタック」（3ぷんで 5×5 を つぎつぎ）。これも UNITS には 入れない（先生画面は「ひゃくます」の まま）
+export const HYT = 'hyakuT';
+UNIT_NAME[HYT] = 'れんぞくタイムアタック';
 
 export const SF_COMBO = 5; // なんもん れんぞくで「スーパーフィーバー はいる？」を きくか（フィーバーが はじまる 数と おなじ）
 export const SF_RATE = 0.3; // スーパーフィーバー中に はんいの そとの もんだいが まざる わりあい
@@ -576,10 +579,22 @@ export const HY_KDAN = [
   { n: 9, op: '×', rows: [1, 9], cols: [1, 9], max: 81 },
   { n: 10, op: '×', rows: [0, 9], cols: [0, 9], max: 81 },
 ];
+// 第55弾：れんぞくタイムアタック。せいげん じかん 3ぷん・5×5（H1〜H2 くらい）。たしざんは くりあがりの マスが 5つ いじょう（H2 と おなじ）。
+// ひきざんは こたえが マイナスに ならない ように 左（ひかれる かず）を 10〜18・上（ひく かず）を 1〜9（たしざんの はんたいの けいさん）。くりさがりの マスが 5つ いじょう
+export const TA_MS = 3 * 60 * 1000;
+export const TA_GRID = {
+  add: { n: 5, op: '+', rows: [1, 9], cols: [1, 9], ok: (g) => hyCount(g, (r, c) => r + c >= 10) >= 5 },
+  sub: { n: 5, op: '-', rows: [10, 18], cols: [1, 9], ok: (g) => hyCount(g, (r, c) => r % 10 < c) >= 5 },
+};
 export const hyAns = (g, i, j) => (g.op === '+' ? g.rows[i] + g.cols[j] : g.op === '×' ? g.rows[i] * g.cols[j] : g.rows[i] - g.cols[j]);
 const hyCount = (g, f) => { let k = 0; for (const r of g.rows) for (const c of g.cols) if (f(r, c)) k++; return k; };
 export function hyakuGen(d, ser = 'H') {
-  const T = ser === 'K' ? HY_KDAN : HY_DAN, s = T[Math.max(1, Math.min(T.length, d)) - 1];
+  const T = ser === 'K' ? HY_KDAN : HY_DAN;
+  return hyGenOf(T[Math.max(1, Math.min(T.length, d)) - 1], d, ser);
+}
+// 第55弾：れんぞくタイムアタックの グリッド（op：'add'／'sub'）
+export const taGen = (op) => hyGenOf(TA_GRID[op === 'sub' ? 'sub' : 'add'], 0, 'T');
+function hyGenOf(s, d, ser) {
   const ax = (r) => (s.seq ? Array.from({ length: s.n }, (_, i) => r[0] + i) : sample(r[0], r[1], s.n));
   for (;;) {
     const g = { n: s.n, op: s.op, rows: ax(s.rows), cols: ax(s.cols), dan: d, ser };
@@ -597,6 +612,16 @@ function hyakuQ(st, d, jump, ser = 'H') {
   // inp：マスの 入力（'i-j' → もじ）・fix：せいかいで ロック・ng：まちがい（赤）・miss：いちど でも まちがえた マス（コイン・れんぞくは つかない）
   const Q = { mode: ser === 'K' ? HYK : 'hyaku', unit: 'hyaku', ser, dan: d, hyaku: g, terms: [], ops: [], mids: [], blank: -1, r: null, ans: null, a: null, b: null, c: null, op: null,
     inp: {}, fix: {}, ng: {}, missed: {}, sel: '0-0', firstOk: 0, t0: 0, paused: 0, time: 0, input: '', miss: 0, done: false, word: false, tri: false, pt: 0, tier: jump ? 1 : 0, jump, lucky: false, zoro: false };
+  st.qSeen++; st.prev = Q;
+  return Q;
+}
+// 第55弾：れんぞくタイムアタックの つぎの グリッド（まえと おなじ グリッドは 出さない）。だんは ない（だんの すすみには かぞえない）
+export function taQ(st, op) {
+  const prev = st.prev || {};
+  let g, t = 0;
+  do g = taGen(op); while (prev.hyaku && g.rows.join() === prev.hyaku.rows.join() && g.cols.join() === prev.hyaku.cols.join() && ++t < 50);
+  const Q = { mode: HYT, unit: 'hyaku', ser: 'T', ta: op, dan: 0, hyaku: g, terms: [], ops: [], mids: [], blank: -1, r: null, ans: null, a: null, b: null, c: null, op: null,
+    inp: {}, fix: {}, ng: {}, missed: {}, sel: '0-0', firstOk: 0, t0: 0, paused: 0, time: 0, input: '', miss: 0, done: false, word: false, tri: false, pt: 0, tier: st.hell ? 1 : 0, jump: st.hell ? 2 : 0, lucky: false, zoro: false };
   st.qSeen++; st.prev = Q;
   return Q;
 }
