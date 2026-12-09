@@ -25,6 +25,9 @@ UNIT_NAME[HYK] = 'かけざん ひゃくます';
 // 第55弾：ひゃくますの「れんぞくタイムアタック」（3ぷんで 5×5 を つぎつぎ）。これも UNITS には 入れない（先生画面は「ひゃくます」の まま）
 export const HYT = 'hyakuT';
 UNIT_NAME[HYT] = 'れんぞくタイムアタック';
+// 第56弾：ひゃくますの「さかさま・あなうめ」（U1〜U5）。じくの かずを あてる。これも UNITS には 入れない
+export const HYU = 'hyakuU';
+UNIT_NAME[HYU] = 'さかさま・あなうめ';
 
 export const SF_COMBO = 5; // なんもん れんぞくで「スーパーフィーバー はいる？」を きくか（フィーバーが はじまる 数と おなじ）
 export const SF_RATE = 0.3; // スーパーフィーバー中に はんいの そとの もんだいが まざる わりあい
@@ -197,6 +200,11 @@ export const DAN = {
     ['5×5 かけざん（1〜5・こたえ 25まで）', '3×4'], ['7×7 かけざん（1〜7・こたえ 49まで）', '6×7'], ['9×9 かけざん（1〜9 じゅんばん・くくの ひょう）', '8×9'],
     ['9×9 かけざん（1〜9 ばらばら）', '7×6'], ['10×10 かけざん（0〜9 ばらばら・×0 も）', '0×8'],
   ],
+  // 第56弾：ひゃくますの さかさま・あなうめ（U1〜U5）。かたちは HY_UDAN。はじめから えらべる
+  hyakuU: [
+    ['5×5 たしざん さかさま（左の じくを あてる）', '□＋4＝11'], ['7×7 たしざん さかさま', '□＋6＝13'], ['5×5 たしざん あなうめ（かくれた じく 2つ）', '□＋5＝12'],
+    ['7×7 ひきざん さかさま（左の じく 10〜18）', '□−7＝8'], ['10×10 たしざん さかさま（0〜9）', '□＋0＝7'],
+  ],
   // 第50弾：フラッシュあんざん（F1〜F10）。かずの こすう・はんい・ひょうじの かんかくは FL_DAN
   flash: [
     ['3こ・1〜5・0.9びょう', '3＋5＋2'], ['3こ・1〜9・0.8びょう', '7＋4＋9'], ['4こ・1〜5・0.7びょう', '4こ'], ['4こ・1〜9・0.7びょう', '4こ'], ['5こ・1〜9・0.6びょう', '5こ'],
@@ -209,7 +217,7 @@ export const DAN = {
   ],
 };
 export const DAN_MAX = Object.fromEntries(Object.entries(DAN).map(([k, v]) => [k, v.length]));
-export const DAN_KEY = { add: 'A', sub: 'S', chain: 'T', mix: 'Z', mul: 'M', word: 'B', hyaku: 'H', flash: 'F', nanpure: 'P', hyakuK: 'K' };
+export const DAN_KEY = { add: 'A', sub: 'S', chain: 'T', mix: 'Z', mul: 'M', word: 'B', hyaku: 'H', flash: 'F', nanpure: 'P', hyakuK: 'K', hyakuU: 'U' };
 // 2026-12-01（第22弾）：せいちょうで ひらく さかいめ。1年生を 大きく こえる ところ（本格的な 2けたの くりあがり・くりさがり）から 先は、
 // せいちょう（TCGモードの「がくしゅう」の 枝）で ひらくまで すすめない。ここに かいた だん までは 成績で じどうに 上がり下がり（だんを えらぶ でも ここまで）。
 // かけざんは たんげんごと（さかいめ なし）
@@ -382,6 +390,7 @@ function danQ(st) {
   if (m === 'word') return wordQ(st, d, jump);
   if (m === 'hyaku') return hyakuQ(st, d, jump); // 第49弾
   if (m === HYK) return hyakuQ(st, d, jump, 'K'); // 第54弾：かけざん ひゃくます
+  if (m === HYU) return hyakuQ(st, d, jump, 'U'); // 第56弾：さかさま・あなうめ
   if (m === 'flash') return flashQ(st, d, jump); // 第50弾
   if (m === 'nanpure') return nanpureQ(st, d, jump); // 第51弾
   if (m === 'mix' && !jump && d >= CROSS_FROM && Math.random() < (st.xr ?? CROSS_RATE)) return crossQ(st, d); // 第44弾：けいさんクロス（st.xr：テスト用）
@@ -586,12 +595,39 @@ export const TA_GRID = {
   add: { n: 5, op: '+', rows: [1, 9], cols: [1, 9], ok: (g) => hyCount(g, (r, c) => r + c >= 10) >= 5 },
   sub: { n: 5, op: '-', rows: [10, 18], cols: [1, 9], ok: (g) => hyCount(g, (r, c) => r % 10 < c) >= 5 },
 };
+// 第56弾：さかさま・あなうめ（U1〜U5）。kind：rev（さかさま：マスの こたえが ぜんぶ 出て いて、左の じくが ぜんぶ かくれて いる）・ana（あなうめ：左と 上の じくが 1つずつ かくれて いて、その ぎょう・れつの マスが 2つずつ 出て いる）。
+// 左の じくは マスの こたえと 上の じくから 1つに きまる（たしざん：こたえ − 上・ひきざん：こたえ ＋ 上）
+export const HY_UDAN = [
+  { n: 5, op: '+', rows: [1, 9], cols: [1, 9], kind: 'rev' },
+  { n: 7, op: '+', rows: [1, 9], cols: [1, 9], kind: 'rev' },
+  { n: 5, op: '+', rows: [1, 9], cols: [1, 9], kind: 'ana', ok: (g) => hyCount(g, (r, c) => r + c >= 10) >= 5 },
+  { n: 7, op: '-', rows: [10, 18], cols: [1, 9], kind: 'rev' },
+  { n: 10, op: '+', rows: [0, 9], cols: [0, 9], kind: 'rev' },
+];
+export const HY_UCOIN = 4; // じく 1つ（さいしょの 入力で せいかい）の コイン（マス 2つ ぶん）。フィーバーの ばいりつを かける
+export const HY_ANA_GIV = 2; // あなうめ：かくれた ぎょう・れつに さいしょから 出て いる マスの かず（それぞれ）
+// あてる もの（key）の こたえ：'r3'＝左の じく 3ばんめ・'c2'＝上の じく 2ばんめ・'i-j'＝マス
+export const hyKeyAns = (g, k) => (k[0] === 'r' ? g.rows[+k.slice(1)] : k[0] === 'c' ? g.cols[+k.slice(1)] : hyAns(g, ...k.split('-').map(Number)));
+// あてる ものの じゅんばん：かくれた じく（左 → 上）→ マス（出て いない もの・左上から）
+export const hyTargets = (g) => {
+  const t = [...(g.hide?.r || []).map((i) => `r${i}`), ...(g.hide?.c || []).map((j) => `c${j}`)];
+  for (let i = 0; i < g.n; i++) for (let j = 0; j < g.n; j++) if (!g.giv?.[`${i}-${j}`]) t.push(`${i}-${j}`);
+  return t;
+};
 export const hyAns = (g, i, j) => (g.op === '+' ? g.rows[i] + g.cols[j] : g.op === '×' ? g.rows[i] * g.cols[j] : g.rows[i] - g.cols[j]);
 const hyCount = (g, f) => { let k = 0; for (const r of g.rows) for (const c of g.cols) if (f(r, c)) k++; return k; };
 export function hyakuGen(d, ser = 'H') {
-  const T = ser === 'K' ? HY_KDAN : HY_DAN;
-  return hyGenOf(T[Math.max(1, Math.min(T.length, d)) - 1], d, ser);
+  const T = ser === 'K' ? HY_KDAN : ser === 'U' ? HY_UDAN : HY_DAN, s = T[Math.max(1, Math.min(T.length, d)) - 1], g = hyGenOf(s, d, ser);
+  if (s.kind === 'rev') Object.assign(g, { kind: 'rev', hide: { r: g.rows.map((_, i) => i), c: [] }, giv: Object.fromEntries(g.rows.flatMap((_, i) => g.cols.map((__, j) => [`${i}-${j}`, true]))) });
+  if (s.kind === 'ana') { // 左と 上の じくを 1つずつ かくす。かくれた ぎょう・れつの マスを（こうさてんの マスを のぞいて）2つずつ 出す
+    const hr = rnd(0, s.n - 1), hc = rnd(0, s.n - 1), giv = {};
+    for (const j of sampleIdx(s.n, hc, HY_ANA_GIV)) giv[`${hr}-${j}`] = true;
+    for (const i of sampleIdx(s.n, hr, HY_ANA_GIV)) giv[`${i}-${hc}`] = true;
+    Object.assign(g, { kind: 'ana', hide: { r: [hr], c: [hc] }, giv });
+  }
+  return g;
 }
+const sampleIdx = (n, skip, k) => sample(0, n - 1, n).filter((x) => x !== skip).slice(0, k);
 // 第55弾：れんぞくタイムアタックの グリッド（op：'add'／'sub'）
 export const taGen = (op) => hyGenOf(TA_GRID[op === 'sub' ? 'sub' : 'add'], 0, 'T');
 function hyGenOf(s, d, ser) {
@@ -610,8 +646,8 @@ function hyakuQ(st, d, jump, ser = 'H') {
   let g, t = 0;
   do g = hyakuGen(d, ser); while (prev.hyaku && g.rows.join() === prev.hyaku.rows.join() && g.cols.join() === prev.hyaku.cols.join() && ++t < 50); // じゅんばんどおりの だんは まいかい おなじ
   // inp：マスの 入力（'i-j' → もじ）・fix：せいかいで ロック・ng：まちがい（赤）・miss：いちど でも まちがえた マス（コイン・れんぞくは つかない）
-  const Q = { mode: ser === 'K' ? HYK : 'hyaku', unit: 'hyaku', ser, dan: d, hyaku: g, terms: [], ops: [], mids: [], blank: -1, r: null, ans: null, a: null, b: null, c: null, op: null,
-    inp: {}, fix: {}, ng: {}, missed: {}, sel: '0-0', firstOk: 0, t0: 0, paused: 0, time: 0, input: '', miss: 0, done: false, word: false, tri: false, pt: 0, tier: jump ? 1 : 0, jump, lucky: false, zoro: false };
+  const Q = { mode: ser === 'K' ? HYK : ser === 'U' ? HYU : 'hyaku', unit: 'hyaku', ser, dan: d, hyaku: g, terms: [], ops: [], mids: [], blank: -1, r: null, ans: null, a: null, b: null, c: null, op: null,
+    inp: {}, fix: {}, ng: {}, missed: {}, sel: hyTargets(g)[0], firstOk: 0, t0: 0, paused: 0, time: 0, input: '', miss: 0, done: false, word: false, tri: false, pt: 0, tier: jump ? 1 : 0, jump, lucky: false, zoro: false };
   st.qSeen++; st.prev = Q;
   return Q;
 }

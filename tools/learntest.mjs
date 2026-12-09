@@ -699,5 +699,47 @@ for (const u of ['add', 'sub', 'mix', 'mul']) {
   check('第55弾 タイムアタック：スーパーフィーバー中の グリッドは コイン 4ばい（フィーバーより 大きい ほう）', hq.tier === 1 && mult(hq, 0) === 4 && mult(hq, 12) === 4 && hq.hyaku.op === '+');
 }
 
+// ---- 第56弾：ひゃくます さかさま・あなうめ（U1〜U5）----
+{
+  const { HYU, HY_UDAN, HY_UCOIN, HY_ANA_GIV, hyakuGen, hyAns, hyKeyAns, hyTargets, UNIT_NAME } = await import('../js/data/learn.js');
+  const N = 2000;
+  // [n, op, kind, 左の じく, 上の じく]
+  const SPEC = [[5, '+', 'rev', [1, 9], [1, 9]], [7, '+', 'rev', [1, 9], [1, 9]], [5, '+', 'ana', [1, 9], [1, 9]], [7, '-', 'rev', [10, 18], [1, 9]], [10, '+', 'rev', [0, 9], [0, 9]]];
+  check('第56弾 さかさま・あなうめ：だんは U1〜U5（DAN・DAN_MAX・HY_UDAN）・なまえ・たんげんは ふやさない・じくは 4コイン・はじめから えらべる',
+    DAN_MAX[HYU] === 5 && DAN[HYU].length === 5 && HY_UDAN.length === 5 && HY_UDAN.every((s, i) => s.n === SPEC[i][0] && s.op === SPEC[i][1] && s.kind === SPEC[i][2]) && UNIT_NAME[HYU] === 'さかさま・あなうめ' && !UNITS.some((u) => u.id === HYU) && HY_UCOIN === 4 && DAN_GATE[HYU] == null);
+  // こたえから 左の じくを もどす（たしざん：こたえ − 上・ひきざん：こたえ ＋ 上）／上の じくを もどす（たしざん：こたえ − 左・ひきざん：左 − こたえ）
+  const rowOf = (g, ans, j) => (g.op === '+' ? ans - g.cols[j] : ans + g.cols[j]);
+  const colOf = (g, ans, i) => (g.op === '+' ? ans - g.rows[i] : g.rows[i] - ans);
+  for (let d = 1; d <= 5; d++) {
+    const [n, op, kind, R, C] = SPEC[d - 1], gs = Array.from({ length: N }, () => hyakuGen(d, 'U'));
+    const ax = (a, [lo, hi]) => a.length === n && new Set(a).size === n && a.every((x) => Number.isInteger(x) && x >= lo && x <= hi);
+    const shape = gs.every((g) => g.n === n && g.op === op && g.kind === kind && g.dan === d && g.ser === 'U' && ax(g.rows, R) && ax(g.cols, C) && g.rows.every((r, i) => g.cols.every((c, j) => hyAns(g, i, j) >= 0)));
+    if (kind === 'rev') {
+      // さかさま：マスは ぜんぶ 出て いて、左の じくが ぜんぶ かくれて いる。どの マスから もどしても おなじ かずに なり、それは ほんとうの じく（1つに きまる）
+      const one = gs.every((g) => g.hide.r.length === n && !g.hide.c.length && Object.keys(g.giv).length === n * n && g.rows.every((r, i) => g.cols.every((c, j) => rowOf(g, hyAns(g, i, j), j) === r)));
+      const tg = gs.every((g) => hyTargets(g).join() === g.rows.map((_, i) => `r${i}`).join() && g.rows.every((r, i) => hyKeyAns(g, `r${i}`) === r));
+      check(`第56弾 さかさま U${d}：${n}×${n} ${op === '+' ? 'たしざん' : 'ひきざん'}・左 ${R.join('〜')}／上 ${C.join('〜')}。マスは ぜんぶ 出て いて 左の じくを あてる（${op === '+' ? 'こたえ − 上' : 'こたえ ＋ 上'}で 1つに きまる）`, shape && one && tg);
+    } else {
+      // あなうめ：左と 上の じくが 1つずつ かくれて いる。その ぎょう・れつの マスが 2つずつ 出て いて（こうさてんは 出さない）、出て いる マスから かくれた じくが わかる
+      const ok = gs.every((g) => {
+        const [hr] = g.hide.r, [hc] = g.hide.c, giv = Object.keys(g.giv).map((k) => k.split('-').map(Number));
+        const inRow = giv.filter(([i, j]) => i === hr && j !== hc), inCol = giv.filter(([i, j]) => j === hc && i !== hr);
+        return g.hide.r.length === 1 && g.hide.c.length === 1 && giv.length === 2 * HY_ANA_GIV && inRow.length === HY_ANA_GIV && inCol.length === HY_ANA_GIV && !g.giv[`${hr}-${hc}`]
+          && inRow.every(([i, j]) => rowOf(g, hyAns(g, i, j), j) === g.rows[hr]) && inCol.every(([i, j]) => colOf(g, hyAns(g, i, j), i) === g.cols[hc])
+          && hyTargets(g).length === 2 + n * n - 2 * HY_ANA_GIV && hyTargets(g)[0] === `r${hr}` && hyTargets(g)[1] === `c${hc}` && hyKeyAns(g, `c${hc}`) === g.cols[hc];
+      });
+      const pos = new Set(gs.map((g) => `${g.hide.r[0]}-${g.hide.c[0]}`)).size;
+      check(`第56弾 あなうめ U${d}：${n}×${n} たしざん。左と 上の じくが 1つずつ かくれて いて、その ぎょう・れつの マスが ${HY_ANA_GIV}つずつ 出て いる（こうさてんは かくす）。出て いる マスから かくれた じくが わかる（すいてい できる）・かくれる ばしょは ばらばら`, shape && ok && pos === n * n, `pos=${pos}`);
+    }
+  }
+  const st = { mode: HYU, qSeen: 0, okSeen: 0, combo: 0, hell: false, prev: null, dan: 3, cap: 5 };
+  const qs = Array.from({ length: 200 }, () => newQ(st));
+  check('第56弾 さかさま・あなうめ：newQ（mode hyakuU）は いまの U だんの グリッド（unit は hyaku）・さいしょは かくれた じくを えらぶ', qs.every((q) => q.mode === HYU && q.unit === 'hyaku' && q.ser === 'U' && q.dan === 3 && q.hyaku.kind === 'ana' && q.sel === `r${q.hyaku.hide.r[0]}` && !q.tier));
+  const sf = { ...st, hell: true, combo: 5, prev: null }, sq = Array.from({ length: 600 }, () => newQ(sf)), up = sq.filter((q) => q.tier);
+  check('第56弾 さかさま・あなうめ：スーパーフィーバー中は ときどき 上の だん（U3 → U5 まで）', up.length > 50 && up.every((q) => q.dan >= 4 && q.dan <= 5 && q.mode === HYU && q.hyaku.kind === 'rev') && sq.every((q) => q.dan <= 5), `${up.length}`);
+  // ほかの ひゃくます（H）の グリッドには かくれた じくが ない
+  check('第56弾 さかさま・あなうめ：たしざんの ひゃくます（H）は いままで どおり（かくれた じく なし・ぜんぶの マスを とく）', Array.from({ length: 100 }, () => hyakuGen(2)).every((g) => !g.kind && !g.hide && hyTargets(g).length === 25));
+}
+
 console.log(fails ? `FAILED: ${fails} / ${n}` : `ALL OK（${n}）`);
 process.exit(fails ? 1 : 0);
