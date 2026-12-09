@@ -2,7 +2,8 @@
 // もんだいづくりは data/learn.js（けいさんオリパの 出題エンジンの うつし）。ここは 画面と えんしゅつ。
 // みためは パック＆バトルの ドットの わく。もんだいの 文と 数字は 大きく（ひらがな 中心）
 // えんしゅつ（#lfx）は いつも いちばん 手前。まちがえた ときは 小さく やさしい 表示 だけ（大きい 字・ゆれ・かみふぶきは 出さない）
-import { UNITS, UNIT_NAME, newQ, mult, cnt, opCh, SF_COMBO, LEARN_COIN, LEARN_GP, CLEAR_OK, rnd, pick, DAN, DAN_MAX, DAN_UP, DAN_DOWN, carries, borrows, exprOk, evalTerms, danCoin, qCoin, crossEqs, HY_COIN, hyAns, HYK, HYT, TA_MS, taQ, HYU, HY_UCOIN, hyKeyAns, hyTargets } from '../data/learn.js';
+import { UNITS, UNIT_NAME, newQ, mult, cnt, opCh, SF_COMBO, LEARN_COIN, LEARN_GP, CLEAR_OK, rnd, pick, DAN, DAN_MAX, DAN_UP, DAN_DOWN, carries, borrows, exprOk, evalTerms, danCoin, qCoin, crossEqs, HY_COIN, hyAns, HYK, HYT, TA_MS, taQ, HYU, HY_UCOIN, hyKeyAns, hyTargets, evCoin } from '../data/learn.js';
+import { evFor, evChipHTML } from './oripa-event.js'; // 第57弾：ミニイベント
 import { gxConfettiHTML } from './gacha.js';
 import { addEarn } from '../data/totals.js'; // 第30弾：あつめた コイン・せいちょうポイントの きろく
 import { notePackOk } from '../data/packwait.js'; // 第37弾：まって いる パックが もんだいで はやく なる
@@ -127,7 +128,7 @@ export function learnMenu(o) {
     const kk = hs === HYK || hs === HYU, xs = hs === HYU ? l.units.hyaku.u : l.units.hyaku.k;
     const open = O.unitOpen(u.id), x = kk ? { ...l.units.hyaku, ...xs, ok: l.units.hyaku.ok, clear: l.units.hyaku.clear } : l.units[u.id], dn = DAN[u.id] ? x.dan : 0, dk = kk ? hs : u.id, dl = (d) => dLab(d, dk);
     return `<li class="lq-row"><button type="button" class="st-ep lq-unit ${open ? 'open' : 'lock'}" data-unit="${u.id}" ${open ? '' : 'data-locked="1"'}><b><i class="pb-num">${i + 1}</i><i class="lq-mark">${u.mark}</i></b>
-      <span><i class="st-title">${u.name}${open && dn ? ` <i class="lq-dan-chip">${dl(dn)}</i>` : ''}</i><small>${open ? `${dn ? esc(DAN[dk][dn - 1][0]) : u.sub}・せいかい ${x.ok}${u.id === 'hyaku' ? 'ます' : 'もん'}${x.clear ? '（クリア）' : ''}${u.id === 'hyaku' && x.bt?.[dn] ? `・ベスト ${fmtT(x.bt[dn])}` : ''}` : (O.lockText ? O.lockText(u.id) : 'まだ ひらいて いない')}</small></span>
+      <span><i class="st-title">${u.name}${open && dn ? ` <i class="lq-dan-chip">${dl(dn)}</i>` : ''}${evFor(u.id) ? ` <i class="lq-evb" data-evu="${u.id}">イベント コイン ${evFor(u.id).n}ばい</i>` : ''}</i><small>${open ? `${dn ? esc(DAN[dk][dn - 1][0]) : u.sub}・せいかい ${x.ok}${u.id === 'hyaku' ? 'ます' : 'もん'}${x.clear ? '（クリア）' : ''}${u.id === 'hyaku' && x.bt?.[dn] ? `・ベスト ${fmtT(x.bt[dn])}` : ''}` : (O.lockText ? O.lockText(u.id) : 'まだ ひらいて いない')}</small></span>
       <em>${open ? 'はじめる' : 'ロック'}</em></button>${open && dn ? `<button type="button" class="lq-danb" data-dpick="${u.id}"><b>${dl(dn)}</b><small>だんを えらぶ</small></button>` : ''}</li>`;
   };
   app().innerHTML = `<main class="zukan construct pb lq-menu pop">
@@ -444,7 +445,7 @@ function render() {
   const cb = c >= 2 ? `<span class="lq-combo ${c >= 10 ? 'c10' : c >= 5 ? 'c5' : ''}" id="lq-combo">${c >= 5 && !Q.tier ? `フィーバー×${c >= 10 ? 3 : 2}　` : ''}${c}れんぞく！</span>` : '<span class="lq-combo" id="lq-combo"></span>';
   let h = `<main class="zukan construct pb lq pop ${sf || Q.tier ? 'hell' : ''} ${c >= 10 ? 'fv10' : c >= 5 ? 'fv' : ''}" data-unit="${st.mode}">
     <div class="lq-top"><button type="button" class="btn ghost nav-back" data-menu="1">◀ もどる</button><h2>${sf ? 'スーパーフィーバー！' : UNIT_NAME[st.mode]}${st.dan ? ` <i class="lq-dan-chip" id="lq-dan">${st.dan}だん</i>` : ''}</h2><span class="lq-coin">コイン <b id="lq-coin">${S().pts}</b></span></div>
-    <div class="lq-bar">${cb}${danBar()}${sf ? '<button type="button" class="btn" data-unhell="1">ふつうに もどる</button>' : ''}</div>
+    <div class="lq-bar">${cb}${evChipHTML(st.mode)}${danBar()}${sf ? '<button type="button" class="btn" data-unhell="1">ふつうに もどる</button>' : ''}</div>
     <div class="lq-board ${Q.cross ? 'lx' : ''} ${c >= 10 ? 'c10' : c >= 5 ? 'c5' : c >= 2 ? `c${c}` : ''} ${Q.tier ? `tier t${Q.tier}` : Q.lucky && !Q.spin ? 'lucky' : ''}" id="lq-board">`;
   if (Q.tier) h += `<p class="lq-tag t${Q.jump === 3 ? 2 : 1}" id="lq-tag">スーパー：${Q.dan}だんの もんだい　コイン ${m}ばい</p>`;
   else if (Q.lucky && !Q.spin) h += `<p class="lq-tag">★ ${Q.zoro ? 'ゾロめ ボーナス' : 'ラッキーもんだい'}！ コイン 3ばい ★</p>`;
@@ -554,7 +555,7 @@ function hyRender() {
   const cb = c >= 2 ? `<span class="lq-combo ${c >= 10 ? 'c10' : c >= 5 ? 'c5' : ''}" id="lq-combo">${c >= 5 && !Q.tier ? `×${c >= 10 ? 3 : 2} ` : ''}${c}れんぞく！</span>` : '<span class="lq-combo" id="lq-combo"></span>'; // マスが おおいので みじかく（フィーバーは「×2」・ばんの ひかり・「1マス ○コイン」で わかる）
   let h = `<main class="zukan construct pb lq hy pop ${sf || Q.tier ? 'hell' : ''} ${c >= 10 ? 'fv10' : c >= 5 ? 'fv' : ''} ${Q.done ? 'hy-done' : ''} ${st.mode === HYK || st.mode === HYU ? 'hyk' : ''}" data-unit="hyaku">
     <div class="lq-top"><button type="button" class="btn ghost nav-back" data-menu="1">◀ もどる</button><h2>${sf ? 'スーパーフィーバー！' : UNIT_NAME[st.mode]} <i class="lq-dan-chip" id="lq-dan">${dLab(Q.dan)}</i></h2><span class="lq-coin">コイン <b id="lq-coin">${S().pts}</b></span></div>
-    <div class="lq-bar">${cb}<span class="hy-time" id="hy-time" aria-label="タイム">⏱ ${fmtT(Q.done ? Q.time : hyElapsed())}</span>${Q.done ? '' : danBar()}${sf && !Q.done ? '<button type="button" class="btn" data-unhell="1">ふつうに もどる</button>' : ''}</div>
+    <div class="lq-bar">${cb}${evChipHTML(st.mode)}<span class="hy-time" id="hy-time" aria-label="タイム">⏱ ${fmtT(Q.done ? Q.time : hyElapsed())}</span>${Q.done ? '' : danBar()}${sf && !Q.done ? '<button type="button" class="btn" data-unhell="1">ふつうに もどる</button>' : ''}</div>
     <div class="lq-board hy-board ${Q.tier ? `tier t${Q.tier}` : ''}" id="lq-board">`;
   if (Q.tier) h += `<p class="lq-tag t${Q.jump === 3 ? 2 : 1}" id="lq-tag">スーパー：${dLab(Q.dan)}の ひゃくます　コイン ${mult(Q, c)}ばい</p>`;
   h += Q.done ? hyResultHTML() : hyGridHTML();
@@ -601,7 +602,7 @@ function hyJudge(k) {
   Q.fix[k] = true; Q.ng[k] = false;
   if (!Q.missed[k]) { // さいしょの 入力で せいかい：コイン・れんぞく・だん
     Q.firstOk++; st.combo++; danOk();
-    const g = (hyHid(k) ? HY_UCOIN : HY_COIN) * mult(Q, st.combo); // 第56弾：じくは 4コイン（マス 2つ ぶん）
+    const g = evCoin((hyHid(k) ? HY_UCOIN : HY_COIN) * mult(Q, st.combo), evFor(st.mode)); // 第56弾：じくは 4コイン（マス 2つ ぶん）。第57弾：イベントの ばいりつは さいご
     S().pts += g; S().earned = (S().earned || 0) + g; addEarn(S(), g);
     L().units.hyaku.ok++; if (st.ta) st.ta.ok++; reward();
     beep(st.combo >= 5 ? 1046 : 880, 0.07, 0, 'triangle', 0.05);
@@ -689,7 +690,7 @@ function taRender() {
   const cb = c >= 2 ? `<span class="lq-combo ${c >= 10 ? 'c10' : c >= 5 ? 'c5' : ''}" id="lq-combo">${c >= 5 && !Q.tier ? `×${c >= 10 ? 3 : 2} ` : ''}${c}れんぞく！</span>` : '<span class="lq-combo" id="lq-combo"></span>';
   let h = `<main class="zukan construct pb lq hy hyta pop ${sf ? 'hell' : ''} ${c >= 10 ? 'fv10' : c >= 5 ? 'fv' : ''} ${Q.done ? 'hy-done' : ''}" data-unit="hyaku">
     <div class="lq-top"><button type="button" class="btn ghost nav-back" data-menu="1">◀ もどる</button><h2>れんぞく<wbr>タイムアタック <i class="lq-dan-chip" id="lq-dan">${r.op === 'sub' ? 'ひきざん' : 'たしざん'}</i></h2><span class="lq-coin">コイン <b id="lq-coin">${S().pts}</b></span></div>
-    <div class="lq-bar">${cb}<span class="hy-time ta-time" id="hy-time" aria-label="のこりの じかん">⏳ のこり ${fmtT(r.end ? 0 : taLeft())}</span>${Q.done ? '' : `<span class="ta-score" id="ta-score">${r.grids}こ・${r.ok}マス</span><span class="lq-dcoin" id="lq-dcoin">1マス <b>${HY_COIN * m}</b>コイン${m > 1 ? `<small>（${HY_COIN}×${m}ばい）</small>` : ''}</span>`}${st.hell && !Q.done ? '<button type="button" class="btn" data-unhell="1">ふつうに もどる</button>' : ''}</div>
+    <div class="lq-bar">${cb}${evChipHTML(st.mode)}<span class="hy-time ta-time" id="hy-time" aria-label="のこりの じかん">⏳ のこり ${fmtT(r.end ? 0 : taLeft())}</span>${Q.done ? '' : `<span class="ta-score" id="ta-score">${r.grids}こ・${r.ok}マス</span><span class="lq-dcoin" id="lq-dcoin">1マス <b>${HY_COIN * m * evN()}</b>コイン${coinSmall(HY_COIN, m)}</span>`}${st.hell && !Q.done ? '<button type="button" class="btn" data-unhell="1">ふつうに もどる</button>' : ''}</div>
     <div class="lq-board hy-board ${Q.tier ? 'tier t1' : ''}" id="lq-board">`;
   h += Q.done ? taResultHTML() : hyGridHTML();
   const side = Q.done ? '<div class="hy-act"><button type="button" class="btn primary" data-tanext="1">もういちど</button><button type="button" class="btn" data-menu="1">たんげんを えらぶ</button></div>' : padHTML();
@@ -720,7 +721,7 @@ function npRender() {
   const cb = c >= 2 ? `<span class="lq-combo ${c >= 10 ? 'c10' : c >= 5 ? 'c5' : ''}" id="lq-combo">${c >= 5 && !Q.tier ? `フィーバー×${c >= 10 ? 3 : 2}　` : ''}${c}れんぞく！</span>` : '<span class="lq-combo" id="lq-combo"></span>';
   let h = `<main class="zukan construct pb lq np pop ${sf || Q.tier ? 'hell' : ''} ${c >= 10 ? 'fv10' : c >= 5 ? 'fv' : ''}" data-unit="nanpure">
     <div class="lq-top"><button type="button" class="btn ghost nav-back" data-menu="1">◀ もどる</button><h2>${sf ? 'スーパーフィーバー！' : UNIT_NAME.nanpure} <i class="lq-dan-chip" id="lq-dan">${st.dan}だん</i></h2><span class="lq-coin">コイン <b id="lq-coin">${S().pts}</b></span></div>
-    <div class="lq-bar">${cb}${danBar()}${sf ? '<button type="button" class="btn" data-unhell="1">ふつうに もどる</button>' : ''}</div>
+    <div class="lq-bar">${cb}${evChipHTML(st.mode)}${danBar()}${sf ? '<button type="button" class="btn" data-unhell="1">ふつうに もどる</button>' : ''}</div>
     <div class="lq-board np-board ${Q.tier ? `tier t${Q.tier}` : ''}" id="lq-board">`;
   if (Q.tier) h += `<p class="lq-tag t${Q.jump === 3 ? 2 : 1}" id="lq-tag">スーパー：${Q.dan}だんの もんだい　コイン ${m}ばい</p>`;
   h += `<p class="np-rule" id="np-rule">たて・よこ・ふとい わくの 中に <b>1〜${g.n}</b> が 1つずつ</p>${npGridHTML()}`;
@@ -767,7 +768,7 @@ function flRender() {
   const cb = c >= 2 ? `<span class="lq-combo ${c >= 10 ? 'c10' : c >= 5 ? 'c5' : ''}" id="lq-combo">${c >= 5 && !Q.tier ? `フィーバー×${c >= 10 ? 3 : 2}　` : ''}${c}れんぞく！</span>` : '<span class="lq-combo" id="lq-combo"></span>';
   let h = `<main class="zukan construct pb lq fl pop ${sf || Q.tier ? 'hell' : ''} ${c >= 10 ? 'fv10' : c >= 5 ? 'fv' : ''}" data-unit="flash">
     <div class="lq-top"><button type="button" class="btn ghost nav-back" data-menu="1">◀ もどる</button><h2>${sf ? 'スーパーフィーバー！' : UNIT_NAME.flash} <i class="lq-dan-chip" id="lq-dan">${st.dan}だん</i></h2><span class="lq-coin">コイン <b id="lq-coin">${S().pts}</b></span></div>
-    <div class="lq-bar">${cb}${danBar()}${sf && Q.ph !== 'show' ? '<button type="button" class="btn" data-unhell="1">ふつうに もどる</button>' : ''}</div>
+    <div class="lq-bar">${cb}${evChipHTML(st.mode)}${danBar()}${sf && Q.ph !== 'show' ? '<button type="button" class="btn" data-unhell="1">ふつうに もどる</button>' : ''}</div>
     <div class="lq-board fl-board ${Q.tier ? `tier t${Q.tier}` : ''}" id="lq-board">`;
   if (Q.tier) h += `<p class="lq-tag t${Q.jump === 3 ? 2 : 1}" id="lq-tag">スーパー：${Q.dan}だんの もんだい　コイン ${m}ばい</p>`;
   const dots = () => `<span class="fl-dots" id="fl-dots" aria-hidden="true">${f.nums.map((_, i) => `<i class="${i <= Q.idx ? 'on' : ''}"></i>`).join('')}</span>`;
@@ -872,7 +873,7 @@ function danBar() {
   if (!Q.dan) return '';
   const hq = Q.hyaku && Q.sel && hyHid(Q.sel); // 第56弾：かくれた じくを えらんで いる ときは「じく 1つ 4コイン」
   const base = Q.hyaku ? (hq ? HY_UCOIN : HY_COIN) : danCoin(Q.dan), m = mult(Q, st.combo + 1), u = uSt(st.mode), top = st.dan >= DAN_MAX[st.mode], gate = !top && st.dan >= st.cap;
-  const coin = `<span class="lq-dcoin" id="lq-dcoin">${Q.word ? 'けいさんで' : hq ? 'じく 1つ' : Q.hyaku ? '1マス' : 'せいかいすると'} <b>${base * m}</b>コイン${m > 1 ? `<small>（${base}×${m}ばい）</small>` : ''}</span>`;
+  const coin = `<span class="lq-dcoin" id="lq-dcoin">${Q.word ? 'けいさんで' : hq ? 'じく 1つ' : Q.hyaku ? '1マス' : 'せいかいすると'} <b>${base * m * evN()}</b>コイン${coinSmall(base, m)}</span>`;
   const stars = top ? '<span class="lq-dstars top" id="lq-dstars">さいこうの だん！</span>'
     : gate ? '<span class="lq-dstars gate" id="lq-dstars">つぎの だんは まだ ひらいて いない</span>'
     : `<span class="lq-dstars" id="lq-dstars" aria-label="だんアップまで あと ${DAN_UP - u.up}もん">${Array.from({ length: DAN_UP }, (_, i) => `<i class="${i < u.up ? 'on' : ''}">★</i>`).join('')}</span>`;
@@ -881,14 +882,17 @@ function danBar() {
 const starsUp = () => { const e = document.getElementById('lq-dstars'); if (e && Q.dan) e.outerHTML = danBar().replace(/^<span class="lq-dcoin"[\s\S]*?<\/span>/, ''); };
 // れんぞく せいかいを セーブに のこす
 function keep() { L().combo = st.combo; O.save(); }
+// 第57弾：ミニイベントの ばいりつ（この たんげんで やって いる とき。ない ときは 1）。フィーバー などの ばいりつの あとに かける
+const evN = () => evFor(st.mode)?.n || 1;
+const coinSmall = (base, m) => { const e = evN(); return m > 1 || e > 1 ? `<small>（${base}${m > 1 ? `×${m}ばい` : ''}${e > 1 ? `×イベント${e}ばい` : ''}）</small>` : ''; };
 const coinUp = () => { const c = document.getElementById('lq-coin'); if (c) c.textContent = S().pts; };
 // 文しょう題の とちゅうの ステップ：いつも 10コイン（ばいりつは かけない）。小さく 出す
-function gainSmall(label) { S().pts += LEARN_COIN; S().earned = (S().earned || 0) + LEARN_COIN; addEarn(S(), LEARN_COIN); O.save(); pop(`<span>${label}<small>コイン ＋${LEARN_COIN}</small></span>`, 'p0', 900); coinUp(); }
+function gainSmall(label) { const g = evCoin(LEARN_COIN, evFor(st.mode)); S().pts += g; S().earned = (S().earned || 0) + g; addEarn(S(), g); O.save(); pop(`<span>${label}<small>コイン ＋${g}</small></span>`, 'p0', 900); coinUp(); } // 第57弾：イベント中は ここも ばいりつ
 function gain() {
-  const m = mult(Q, st.combo), g = qCoin(Q, st.combo); // だんべつの きほんの コイン × ばいりつ
+  const m = mult(Q, st.combo), e = evN(), g = evCoin(qCoin(Q, st.combo), evFor(st.mode)); // だんべつの きほんの コイン × ばいりつ × イベント（第57弾）
   S().pts += g; S().earned = (S().earned || 0) + g; addEarn(S(), g); notePackOk(S()); // 1もん せいかい（ぶんしょうもんだいは ③ けいさん まで できた とき）
   const ch = cheer(st.combo);
-  const body = `${ch[1]}<small>コイン ＋${g}${m > 1 ? `（${m}ばい！）` : ''}</small>`;
+  const body = `${ch[1]}<small>コイン ＋${g}${m > 1 || e > 1 ? `（${[m > 1 ? `${m}ばい` : '', e > 1 ? `イベント${e}ばい` : ''].filter(Boolean).join('×')}！）` : ''}</small>`;
   pop(ch[0] ? body : `<span>${body}</span>`, `p${ch[0]}`, [900, 850, 950, 1000][ch[0]]);
   coinUp();
 }

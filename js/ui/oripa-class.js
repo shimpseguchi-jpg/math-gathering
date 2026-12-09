@@ -3,7 +3,8 @@
 //   セーブ（motg-sansu-oripa:no）に 入り サーバーに のこる。ホームの「ばんごうを かえる」で なおせる。かさなりの チェックは しない（目じるし）
 // ・先生画面：先生（mtgConfig の admin）だけ。ぜんいんの がくしゅうの すすみを 出席番号の じゅんに ならべた 一覧（よむ だけ）
 import { periodSums } from '../data/totals.js'; // 第30弾
-import { classNo, setClassNo, classList, gameUpdate, STATE, rewardIssue, rewardList } from './oripa-gas.js';
+import { classNo, setClassNo, classList, gameUpdate, STATE, rewardIssue, rewardList, eventCreate, eventList, eventDelete } from './oripa-gas.js';
+import { UNITS as L_UNITS, UNIT_NAME, EV_MUL, evDay } from '../data/learn.js'; // 第57弾：ミニイベント
 import { sheet, esc } from './view.js';
 
 const MAX_NO = 40;
@@ -55,6 +56,7 @@ export async function teacherView(app, back) {
     </table></div>
     <div class="row-btns"><button type="button" class="btn" data-reload="1">さいしんに する</button></div>
     ${rwHTML()}
+    ${evHTML()}
     ${STATE.admin ? `<section class="tv-upd" aria-label="ゲームを 最新に する"><h3>ゲームを 最新に する</h3>
       <p class="zk-note">GitHub から あたらしい さんすうオリパを とって きます（1分ほど）。子どもの セーブは かわりません。先生の アカウント だけ（サーバーでも しらべます）。</p>
       <button type="button" class="btn primary" data-update="1">ゲームを 最新に する</button><p class="tv-upd-msg" id="tv-upd-msg" role="status"></p></section>` : ''}
@@ -65,9 +67,11 @@ export async function teacherView(app, back) {
     if (b.dataset.reload) return teacherView(app, back);
     if (b.dataset.update) return update(b);
     if (b.dataset.rwk || b.dataset.rwn || b.dataset.rwgo || b.dataset.rwlist) return rwTap(b);
+    if (b.dataset.evu || b.dataset.evn || b.dataset.evgo || b.dataset.evdel) return evTap(b);
   };
-  app().oninput = (e) => { if (e.target.id === 'rw-free') rwFree(); };
-  rwListLoad();
+  app().oninput = (e) => { if (e.target.id === 'rw-free') rwFree(); if (e.target.id === 'ev-s' || e.target.id === 'ev-e') evDates(); };
+  app().onchange = (e) => { if (e.target.id === 'ev-s' || e.target.id === 'ev-e') evDates(); };
+  rwListLoad(); evListLoad();
 }
 
 // ---- 第40弾：ごほうびの コードを 発行する（先生だけ。サーバーでも しらべる）----
@@ -122,6 +126,69 @@ async function rwListLoad() {
   const now = r.now || Date.now();
   document.getElementById('rw-list').innerHTML = `<h4>さいきん はっこうした コード（24じかん）</h4><table class="tv-table rw-table"><thead><tr><th scope="col">コード</th><th scope="col">ごほうび</th><th scope="col">つかえる まで</th><th scope="col">うけとった 人</th></tr></thead>
     <tbody>${r.rows.map((x) => `<tr data-rwc="${esc(x.c)}" class="${x.until < now ? 'rw-old' : ''}"><td>${esc(x.c)}</td><td>${esc(x.k === 'cut' ? `パックを ${rwLabel('cut', x.n)}` : `${RW_KINDS[x.k]?.name || x.k} ${x.n}`)}</td><td>${x.until < now ? 'おわり' : when(x.until)}</td><td class="tv-n" data-got="${x.got}">${x.got}人</td></tr>`).join('')}</tbody></table>`;
+}
+// ---- 第57弾：ミニイベント（先生だけ。サーバーでも しらべる。docs/SANSU_ORIPA.md 57章）----
+// 「○月○日から ○月○日まで、○○を とくと コイン ○ばい」。たんげんは がくしゅうの たんげん だけ。ばいりつは 2・3・5・10（コイン だけ。せいちょうポイントは かけない）
+// 日づけの チェック（はじまり ≦ おわり・おわりが すぎて いない）は サーバーの 日づけで サーバーが きめる。ここでも さきに 見る（ボタンを おせなく する）
+const EV = { u: 'add', n: 2, s: '', e: '', msg: '', today: '' };
+const EV_ST = { now: ['開催中', 'ev-now'], soon: ['予定', 'ev-soon'], end: ['終了', 'ev-end'] };
+const evMD = (d) => (d ? `${+d.slice(5, 7)}月${+d.slice(8, 10)}日` : '');
+const evTodayHere = () => EV.today || evDay(Date.now()); // サーバーの きょうが まだ ない ときだけ 端末の 日づけ（きめるのは サーバー）
+const evAdd = (d, n) => evDay(Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10) + n));
+function evHTML() {
+  return `<section class="tv-rw tv-ev" id="tv-ev" aria-label="ミニイベント"><h3>ミニイベント</h3>
+    <p class="zk-note">きかんと たんげんを えらぶと、その あいだ その たんげんを とくと コインが ふえます（せいちょうポイントは かわりません）。クラスの みんなの 端末に 出ます。おなじ たんげんで かさなった ときは 大きい ばいりつ だけ。日づけは サーバーの 日づけで きめます。</p>
+    <div id="ev-body">${evBody()}</div><div class="rw-list ev-list" id="ev-list"></div></section>`;
+}
+function evCheck() {
+  const t = evTodayHere();
+  if (!EV.s || !EV.e) return '日づけを えらんで ください';
+  if (EV.s > EV.e) return 'はじまりの 日が おわりの 日より あとに なって います';
+  if (EV.e < t) return 'おわりの 日が もう すぎて います';
+  return '';
+}
+function evBody() {
+  if (!EV.s) { EV.s = evTodayHere(); EV.e = evAdd(EV.s, 6); }
+  const ng = evCheck();
+  return `<div class="rw-row" role="group" aria-label="たんげん">${L_UNITS.map((u) => `<button type="button" class="btn ev-u ${EV.u === u.id ? 'primary' : ''}" data-evu="${u.id}" aria-pressed="${EV.u === u.id}">${u.name}</button>`).join('')}</div>
+    <div class="rw-row ev-dates"><label>はじまり <input id="ev-s" type="date" value="${EV.s}"></label><span>〜</span><label>おわり <input id="ev-e" type="date" value="${EV.e}"></label></div>
+    <div class="rw-row" role="group" aria-label="ばいりつ">${EV_MUL.map((n) => `<button type="button" class="btn ev-n ${EV.n === n ? 'primary' : ''}" data-evn="${n}" aria-pressed="${EV.n === n}">コイン ${n}ばい</button>`).join('')}</div>
+    <div class="rw-row"><button type="button" class="btn primary rw-go ev-go" data-evgo="1" ${ng ? 'disabled' : ''}>${ng ? esc(ng) : `つくる：${evMD(EV.s)}〜${evMD(EV.e)}、${UNIT_NAME[EV.u]}で コイン ${EV.n}ばい`}</button></div>
+    ${EV.msg ? `<p class="rw-msg" id="ev-msg" role="status">${esc(EV.msg)}</p>` : ''}`;
+}
+function evPaint() { const el = document.getElementById('ev-body'); if (el) el.innerHTML = evBody(); }
+function evDates() {
+  EV.s = document.getElementById('ev-s')?.value || ''; EV.e = document.getElementById('ev-e')?.value || '';
+  const go = document.querySelector('[data-evgo]'), ng = evCheck();
+  if (go) { go.disabled = !!ng; go.textContent = ng || `つくる：${evMD(EV.s)}〜${evMD(EV.e)}、${UNIT_NAME[EV.u]}で コイン ${EV.n}ばい`; }
+}
+async function evTap(b) {
+  if (b.dataset.evu) { EV.u = b.dataset.evu; EV.msg = ''; return evPaint(); }
+  if (b.dataset.evn) { EV.n = +b.dataset.evn; EV.msg = ''; return evPaint(); }
+  if (b.dataset.evgo) {
+    b.disabled = true; b.textContent = 'つくって います…';
+    try { const x = await eventCreate({ u: EV.u, s: EV.s, e: EV.e, n: EV.n }); EV.msg = `つくりました：${evMD(x.s)}〜${evMD(x.e)}、${UNIT_NAME[x.u]}で コイン ${x.n}ばい（${EV_ST[x.st]?.[0] || ''}）`; }
+    catch (e) { EV.msg = `つくれませんでした（${e?.message || e}）`; }
+    evPaint(); return evListLoad();
+  }
+  if (b.dataset.evdel) {
+    const v = await sheet(`<p>この ミニイベントを けしますか？</p><p class="zk-note">${esc(b.dataset.evname || '')}</p>`, [{ label: 'けす', value: 1, kind: 'primary' }, { label: 'やめる', value: 0 }], { title: 'ミニイベントを けす' });
+    if (!v) return;
+    b.disabled = true;
+    try { await eventDelete(b.dataset.evdel); EV.msg = 'けしました'; } catch (e) { EV.msg = `けせませんでした（${e?.message || e}）`; }
+    evPaint(); return evListLoad();
+  }
+}
+let evSeq = 0;
+async function evListLoad() {
+  const el = document.getElementById('ev-list'); if (!el) return;
+  const my = ++evSeq;
+  let r = null; try { r = await eventList(); } catch { /* 一覧が よめなくても つくれる */ }
+  if (my !== evSeq || !document.getElementById('ev-list')) return;
+  if (r?.today && r.today !== EV.today) { const fresh = !EV.today && EV.s === evDay(Date.now()); EV.today = r.today; if (fresh) { EV.s = EV.today; EV.e = evAdd(EV.s, 6); } evPaint(); }
+  const rows = r?.rows || [];
+  document.getElementById('ev-list').innerHTML = `<h4>ミニイベントの 一覧${EV.today ? `（きょうは ${evMD(EV.today)}）` : ''}</h4>${rows.length ? `<table class="tv-table rw-table ev-table"><thead><tr><th scope="col">じょうたい</th><th scope="col">たんげん</th><th scope="col">きかん</th><th scope="col">コイン</th><th scope="col"></th></tr></thead>
+    <tbody>${rows.map((x) => { const name = `${evMD(x.s)}〜${evMD(x.e)}、${UNIT_NAME[x.u] || x.u}で コイン ${x.n}ばい`; return `<tr data-evid="${esc(x.id)}" data-st="${x.st}" class="${EV_ST[x.st]?.[1] || ''}"><td><b class="ev-st">${EV_ST[x.st]?.[0] || x.st}</b></td><td>${esc(UNIT_NAME[x.u] || x.u)}</td><td>${evMD(x.s)}〜${evMD(x.e)}</td><td class="tv-n">${x.n}ばい</td><td><button type="button" class="btn ev-del" data-evdel="${esc(x.id)}" data-evname="${esc(name)}">けす</button></td></tr>`; }).join('')}</tbody></table>` : '<p class="zk-note" id="ev-none">まだ ありません</p>'}`;
 }
 // 第32弾：先生画面の「ゲームを 最新に する」。じっこう中・できた・できなかった を 出す。できたら ひらきなおしを たのむ（GAS の 画面は 中から よみこみなおせない ため）
 async function update(b) {

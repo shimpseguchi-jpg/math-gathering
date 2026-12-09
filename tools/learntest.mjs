@@ -741,5 +741,40 @@ for (const u of ['add', 'sub', 'mix', 'mul']) {
   check('第56弾 さかさま・あなうめ：たしざんの ひゃくます（H）は いままで どおり（かくれた じく なし・ぜんぶの マスを とく）', Array.from({ length: 100 }, () => hyakuGen(2)).every((g) => !g.kind && !g.hide && hyTargets(g).length === 25));
 }
 
+// ---- 第57弾：ミニイベント（コインの ばいりつ。フィーバーの あと・かさなりは 大きい ほう だけ・きかん そと は 1）----
+{
+  const L = await import('../js/data/learn.js'), E = await import('../js/ui/oripa-event.js');
+  const R = [{ id: 'a', u: 'add', s: '2026-12-08', e: '2026-12-10', n: 2 }, { id: 'b', u: 'add', s: '2026-12-09', e: '2026-12-09', n: 5 }, { id: 'c', u: 'hyaku', s: '2026-12-10', e: '2026-12-12', n: 3 }, { id: 'd', u: 'sub', s: '2026-12-01', e: '2026-12-31', n: 4 }];
+  check('第57弾：ばいりつは 2・3・5・10', L.EV_MUL.join() === '2,3,5,10');
+  check('第57弾：かさなった ときは 大きい ばいりつ だけ（2ばい と 5ばい → 5ばい。かけあわせて 10ばいに しない）', L.evBest(R, 'add', '2026-12-09')?.n === 5);
+  check('第57弾：かさならない 日は その イベント だけ（12/10 は 2ばい）', L.evBest(R, 'add', '2026-12-10')?.n === 2);
+  check('第57弾：はじまりの まえ・おわりの あとは ない（12/7・12/11）', L.evBest(R, 'add', '2026-12-07') === null && L.evBest(R, 'add', '2026-12-11') === null);
+  check('第57弾：はじまりの 日・おわりの 日は 入る', L.evBest(R, 'hyaku', '2026-12-10')?.n === 3 && L.evBest(R, 'hyaku', '2026-12-12')?.n === 3);
+  check('第57弾：ほかの たんげんには かからない・へんな ばいりつ（4）は つかわない', L.evBest(R, 'mul', '2026-12-09') === null && L.evBest(R, 'sub', '2026-12-09') === null);
+  check('第57弾：きょうが わからない（サーバーに つながって いない）ときは ない', L.evBest(R, 'add', '') === null && L.evBest(null, 'add', '2026-12-09') === null);
+  check('第57弾：ひゃくますの けいれつ（かけざん・タイムアタック・さかさま）は「ひゃくます」の イベント', [L.HYK, L.HYT, L.HYU, 'hyaku'].every((m) => L.evUnit(m) === 'hyaku') && L.evUnit('add') === 'add');
+  check('第57弾：日本時間の 日づけ（UTC 15:00 で 日が かわる）', L.evDay(Date.parse('2026-12-09T14:59:59Z')) === '2026-12-09' && L.evDay(Date.parse('2026-12-09T15:00:00Z')) === '2026-12-10');
+  // フィーバーの あとに かける：きほん × フィーバー × イベント
+  const Q = { dan: 3 }, ev = L.evBest(R, 'add', '2026-12-09');
+  const g0 = L.qCoin(Q, 0), g5 = L.qCoin(Q, 5), g10 = L.qCoin(Q, 10);
+  check('第57弾：フィーバー なし → きほん × イベント', L.evCoin(g0, ev) === L.danCoin(3) * 5, L.evCoin(g0, ev));
+  check('第57弾：フィーバー 2ばい の あとに イベント 5ばい（20 × 2 × 5 ＝ 200）', L.evCoin(g5, ev) === L.danCoin(3) * 2 * 5 && L.evCoin(g5, ev) === 200, L.evCoin(g5, ev));
+  check('第57弾：フィーバー 3ばい・スーパー（はんいの そと）も おなじ（ばいりつ（大きい もの）× イベント）', L.evCoin(g10, ev) === 20 * 3 * 5 && L.evCoin(L.qCoin({ dan: 3, tier: 1, jump: 3 }, 0), ev) === 20 * 6 * 5);
+  check('第57弾：イベント なしは そのまま', L.evCoin(g5, null) === g5);
+  // ゲームの がわ：サーバーの 時刻 ＋ たった 時間 で きょうを きめる（端末の 時計を かえても かわらない）
+  E.clearEvents();
+  check('第57弾：もらって いない ときは イベント なし（GAS で ない とき）', E.evFor('add') === null && !E.evActive().length && E.evBannerHTML() === '');
+  E.setEvents({ rows: R, today: '2026-12-09', now: Date.parse('2026-12-09T03:00:00Z') });
+  const realNow = Date.now; Date.now = () => Date.parse('2030-01-01T00:00:00Z'); // 端末の 時計を ずらす
+  const t1 = E.evToday(), f1 = E.evFor('add')?.n, h1 = E.evFor(L.HYT);
+  Date.now = realNow;
+  check('第57弾：端末の 時計を かえても サーバーの きょうで きめる', t1 === '2026-12-09' && f1 === 5 && h1 === null, `${t1} ${f1}`);
+  const ban = E.evBannerHTML();
+  check('第57弾：バナー「イベントちゅう！ ○○ を とくと コイン ○ばい（○月○日まで）」（たんげんごとに 1つ・大きい ほう）', ban.includes('イベントちゅう！ たしざん を とくと コイン 5ばい（12月9日まで）') && !ban.includes('2ばい') && !ban.includes('ひきざん') && !ban.includes('ひゃくます'), ban.replace(/<[^>]+>/g, ' '));
+  check('第57弾：もんだい画面の しるし', E.evChipHTML('add').includes('イベント コイン 5ばい') && E.evChipHTML('mul') === '');
+  E.setEvents({ rows: [{ id: 'z', u: 'add', s: '2026-12-01', e: '2026-12-08', n: 3 }], today: '2026-12-09', now: Date.parse('2026-12-09T03:00:00Z') });
+  check('第57弾：きかんの そと（もう おわった）は なにも 出さない', E.evFor('add') === null && E.evBannerHTML() === '');
+  E.clearEvents();
+}
 console.log(fails ? `FAILED: ${fails} / ${n}` : `ALL OK（${n}）`);
 process.exit(fails ? 1 : 0);

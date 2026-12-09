@@ -50,6 +50,7 @@ var SHEETS = {
   save: ['ひきつぎ', ['ひと', '日時', 'おおきさ', 'データ']],
   rw: ['ごほうび', ['コード', '発行した 日時', 'しゅるい', 'かず', 'つかえる まで', '発行した 先生（読めない 番号）']], // 第40弾：先生が 発行した ごほうびの コード
   rwGot: ['ごほうびの うけとり', ['コード', '発行した 日時', 'ひと（読めない 番号）', 'うけとった 日時']], // 第40弾：だれが どの コードを うけとったか（1人 1回）
+  ev: ['ミニイベント', ['ID', 'たんげん', 'はじまり', 'おわり', 'ばいりつ', 'つくった 日時', 'つくった 先生（読めない 番号）']], // 第57弾：先生が つくった ミニイベント（○日〜○日、○○で コイン ○ばい）
   game: ['ゲーム本体', ['index', 'cards', 'oripa']] // GitHub から とった さんすうオリパ（3れつめ。45000字ずつ 下へ）。1・2れつめは まえの 版の なごり（つかわない）。さわらない
 };
 // せってい シートの こうもく：[キー, はじめの あたい, せつめい]
@@ -554,6 +555,70 @@ function mtgRewardList() {
   rows.forEach(function (x) { x.got = cnt[x.c + ':' + x.at] || 0; });
   rows.sort(function (a, b) { return b.at - a.at; });
   return { rows: rows.slice(0, 20), now: now };
+}
+
+// ───── ミニイベント（2026-12-09 第57弾。docs/SANSU_ORIPA.md 57章）─────
+// 先生が 先生画面で つくる（mtgEventCreate）：「○月○日から ○月○日まで、○○（がくしゅうの たんげん）を とくと コイン ○ばい」
+// ・日づけは 日本時間の「YYYY-MM-DD」。はじまりの 日の 0じ 〜 おわりの 日の 24じ。きょうか どうかは サーバーの 日づけで きめる（端末の 時計は つかわない）
+// ・ばいりつは 2・3・5・10。コイン だけ（せいちょうポイントは かけない）。おなじ たんげんで かさなった ときは 大きい ほう だけ（ゲームが きめる）
+// ・「ミニイベント」シートに のこす（クラスの みんなの 端末で おなじ）。先生は いつでも けせる
+var EV_MUL = [2, 3, 5, 10];
+function evDay_(v) {
+  var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(v == null ? '' : v).trim());
+  if (!m) return '';
+  var d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
+  return d.getUTCFullYear() === +m[1] && d.getUTCMonth() === +m[2] - 1 && d.getUTCDate() === +m[3] ? m[0] : ''; // 2月30日 など ない 日は だめ
+}
+function evToday_(now) { return time_(now).slice(0, 10).replace(/\//g, '-'); } // 日本時間の きょう（YYYY-MM-DD）
+function evItem_(r) { return { id: str_(r[0]), u: str_(r[1]), s: evDay_(r[2]), e: evDay_(r[3]), n: num_(r[4]), at: ms_(r[5]) }; }
+function evSt_(x, today) { return x.e < today ? 'end' : x.s > today ? 'soon' : 'now'; } // end：おわった・soon：これから・now：やって いる
+// つくる：q = { u: たんげん, s: はじまり, e: おわり, n: ばいりつ } → { id, u, s, e, n, at, st }
+function mtgEventCreate(q) {
+  needAdmin_();
+  var u = String(q && q.u || ''), s = evDay_(q && q.s), e = evDay_(q && q.e), n = Math.floor(num_(q && q.n)), now = Date.now(), today = evToday_(now);
+  if (ORIPA_UNITS.indexOf(u) < 0) throw new Error('たんげんを えらんで ください');
+  if (!s || !e) throw new Error('日づけを えらんで ください');
+  if (s > e) throw new Error('はじまりの 日が おわりの 日より あとに なって います');
+  if (e < today) throw new Error('おわりの 日が もう すぎて います');
+  if (EV_MUL.indexOf(n) < 0) throw new Error('ばいりつは 2・3・5・10 から えらんで ください');
+  var me = who_();
+  return withLock_(function () {
+    var id = Utilities.getUuid().replace(/-/g, '').slice(0, 10);
+    add_('ev', [id, u, s, e, n, time_(now), me]);
+    var x = { id: id, u: u, s: s, e: e, n: n, at: ms_(time_(now)) };
+    x.st = evSt_(x, today);
+    return x;
+  });
+}
+// 先生画面の 一覧：ぜんぶ（やって いる・これから・おわった）→ { rows: [{ id, u, s, e, n, at, st }], today }
+//   ならび：やって いる → これから（はじまりが ちかい じゅん）→ おわった（あたらしい じゅん。30こ まで）
+function mtgEventList() {
+  needAdmin_();
+  var today = evToday_(Date.now()), rank = { now: 0, soon: 1, end: 2 };
+  var rows = rows_('ev').map(evItem_).filter(function (x) { return x.id && x.u && x.s && x.e; });
+  rows.forEach(function (x) { x.st = evSt_(x, today); });
+  rows.sort(function (a, b) { return rank[a.st] - rank[b.st] || (a.st === 'end' ? (b.e < a.e ? -1 : b.e > a.e ? 1 : 0) : (a.s < b.s ? -1 : a.s > b.s ? 1 : 0)) || b.at - a.at; });
+  var ended = 0;
+  return { rows: rows.filter(function (x) { return x.st !== 'end' || ++ended <= 30; }), today: today };
+}
+// けす：q = { id } → { ok: true, id }（もう ない ときも ok：2つの 画面から けしても こまらない）
+function mtgEventDelete(q) {
+  needAdmin_();
+  var id = String(q && q.id || '');
+  if (!id) throw new Error('けす イベントが ない');
+  return withLock_(function () {
+    var list = rows_('ev'), s = sh_('ev');
+    for (var i = list.length - 1; i >= 0; i--) if (str_(list[i][0]) === id) s.deleteRow(i + 2);
+    return { ok: true, id: id };
+  });
+}
+// 子ども（ゲームを ひらいた とき）：やって いる・これからの イベントと、サーバーの いまの 時刻 → { rows: [{ id, u, s, e, n }], today, now }
+//   ゲームは now と ひらいてから たった 時間で きょうを きめる（端末の 時計を かえても かわらない）。ログイン しなくても よい（コインの ばいりつ だけ）
+function mtgEvents() {
+  var now = Date.now(), today = evToday_(now);
+  var rows = rows_('ev').map(evItem_).filter(function (x) { return x.id && x.u && x.s && x.e && x.e >= today && EV_MUL.indexOf(x.n) >= 0; })
+    .map(function (x) { return { id: x.id, u: x.u, s: x.s, e: x.e, n: x.n }; });
+  return { rows: rows.slice(0, 50), today: today, now: now };
 }
 
 // ───── さんすうオリパを 最新に する（GitHub → スプレッドシート）─────
