@@ -20,6 +20,7 @@ import { S14 } from './set14.js';
 import { S15 } from './set15.js';
 import { S16 } from './set16.js';
 import { S17 } from './set17.js';
+import { S18 } from './set18.js'; // 第58弾：たびびとの ちょうせんの 限定レジェンド
 import { S13 } from './set13.js';
 import { SPW } from './pw.js';
 import { LESSONS, REG, foe1, shrink } from './kit.js';
@@ -932,7 +933,7 @@ function build(id, b = {}) {
   if ([...d.color].length >= 3) d.req2 = true; // 3色の カードは、3色の うち 2つの マナが いる
   return d;
 }
-const BEH = { ...S2B, ...S3, ...S4, ...S5, ...S6, ...SY, ...SPW, ...S9, ...S10, ...S11, ...S12, ...S13, ...S14, ...S15, ...S16, ...S17 };
+const BEH = { ...S2B, ...S3, ...S4, ...S5, ...S6, ...SY, ...SPW, ...S9, ...S10, ...S11, ...S12, ...S13, ...S14, ...S15, ...S16, ...S17, ...S18 };
 const setOf = (n) => SET_IDS[n].map((id) => build(id, BEH[id]));
 BASICS.K = build('B06', B06);
 
@@ -963,6 +964,10 @@ export const SET16 = setOf(16);
 export const SET17 = setOf(17);
 // レイドの 統率者カード：パックには 出ない（noPack）。統率者の カードプール だけ（docs/RAID_CARDS.md）
 export const SET13 = setOf(13).map((d) => ({ ...d, noPack: true }));
+// 第58弾：さんすうオリパ「たびびとの ちょうせん」の 限定レジェンド（docs/TABI.md）。パック・ショップ・アンティ・せっていの 弾・統率者には 出ない（noPack・tabi）
+// TB11〜TB15：たびびとの ちょうせんの デッキを うめる きほんカード（バニラクリーチャー）。もらえない（tabiBasic）
+export const SET18 = setOf(18).map((d) => ({ ...d, noPack: true, tabi: true, ...(/^TB1\d$/.test(d.id) ? { tabiBasic: true } : {}) }));
+export const TABI_BASIC = Object.fromEntries(SET18.filter((d) => d.tabiBasic).map((d) => [d.color, d]));
 LESSONS.push(...SET5.filter((d) => isSub({ def: d }, 'lesson')));
 // 弾（だん）：開発モードの せってい画面で、パックに 入れる 弾を えらぶ。released が ない 弾は 開発中（開発モードで えらんだ ときだけ パックに 入る）
 export const SETS = [
@@ -988,6 +993,8 @@ export const SETS = [
   { id: 17, name: '番外編（ばんがいへん）「魔法使（まほうつか）いの夜（よる）」', cards: SET17, extra: true },
   // レイド（raid）：パックにも せっていにも 出ない。レイドの 統率者デッキ だけ
   { id: 13, name: 'レイド「タルキール大戦（たいせん）」', cards: SET13, raid: true },
+  // たびびとの ちょうせん（第58弾）：レイドと おなじく パックにも せっていにも 出ない（raid）。たびびとを 3回 たおすと もらえる だけ
+  { id: 18, name: 'たびびとの ちょうせん', cards: SET18, raid: true, tabi: true },
 ];
 // ALL：出ている 弾（ふつうの パック）。ALL_DEV：開発中の 弾も ふくめた ぜんぶ（パックに 入らない 学習呪文などは のぞく）
 export const ALL = SETS.filter((x) => x.released).flatMap((x) => x.cards);

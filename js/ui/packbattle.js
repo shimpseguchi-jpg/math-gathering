@@ -34,7 +34,9 @@ import { addEarn, fixTotals, periodSums } from '../data/totals.js'; // 第30弾�
 import { BP, bpState, bpUse, bpDots } from './bp.js';
 import { easyMenu } from './easybattle.js';
 import { cwMenu } from './candlewood.js'; // 第36弾：ろうそくの森（TCGモード）
-import { gasOn, classNo, STATE as GAS, rewardClaim } from './oripa-gas.js';
+import { gasOn, classNo, STATE as GAS, rewardClaim, tabiClaim } from './oripa-gas.js';
+import { tabiMenu, tabiActive, tabiTestEnd } from './tabi.js'; // 第58弾：たびびとの ちょうせん
+import { fixTabi, tabiStart, tabiLeft } from '../data/tabi.js';
 import { evBannerHTML } from './oripa-event.js'; // 第57弾：ミニイベントの バナー
 import { numberPick, teacherView } from './oripa-class.js';
 import { fullCan, isFull, setFull, homeTip } from './fullscreen.js';
@@ -125,6 +127,7 @@ function load() {
         // あつめた きろく（第30弾）：tot が ない セーブは いま もって いる 数から、days が ない セーブは きょうから かぞえる
         if (!v.tot) delete s.tot; if (!v.days) delete s.days; // fresh() の ぶんは つかわない
         fixTotals(s);
+        if (v.tabi) s.tabi = fixTabi(v.tabi); // 第58弾：たびびとの ちょうせん（あいことばの 1じかん）
       }
       return s;
     }
@@ -350,6 +353,7 @@ function homeOripa() {
       ${panel('easy', 'p-easy', ICON.battle, 'かんたんバトル', 'クリーチャーを 5しゅるい えらんで あそぼう。かつと コイン！', bpMark('easy'))}
       ${S.tcg ? panel('tcg', 'p-tcg', ICON.battle, 'TCGモード', 'デッキを くんで バトル・せいちょう・ぜんぶの パック', '')
         : panel('gate', 'p-gate', '？', '？？？', 'なにかが ねむって いる…', '')}
+      ${tabiActive(S) ? panel('tabi', 'p-tabi', '旅', 'たびびとの ちょうせん', 'たびびとと カードで しょうぶ！（とくべつな 1じかん）', `のこり ${Math.ceil(tabiLeft(S.tabi, Date.now()) / 60000)}ふん`) : ''}
       ${S.tcg && gasOn() ? panel('gate', 'p-gate p-gate-rw', '？', '？？？', 'せんせいに もらった ごほうびの コードを 入れる', '') : ''}
     </ol>
     ${foot()}
@@ -357,16 +361,24 @@ function homeOripa() {
   app().onclick = async (e) => {
     const b = e.target.closest('button'); if (!b || b.disabled) return;
     if (await footTap(b, homeOripa)) return;
-    const go = { learn, trial, binder: () => { HUB = 'home'; collection(true); }, easy: () => { HUB = 'home'; lookPop(); easyMenu({ app: APP, get: () => S, save, back: home, bp: bpCtl('easy') }); }, gate: () => gate(), tcg: tcgMenu }[b.dataset.go];
+    const go = { learn, trial, binder: () => { HUB = 'home'; collection(true); }, easy: () => { HUB = 'home'; lookPop(); easyMenu({ app: APP, get: () => S, save, back: home, bp: bpCtl('easy') }); }, gate: () => gate(), tcg: tcgMenu, tabi: tabiGo }[b.dataset.go];
     if (go) return go();
   };
 }
+// 第58弾：たびびとの ちょうせん（js/ui/tabi.js）。ホームから 入る・ホームへ もどる
+const tabiCtx = () => ({ app: () => app(), get: () => S, save, back: () => { HUB = 'home'; homeOripa(); }, earn });
+function tabiGo() { HUB = 'home'; return tabiMenu(tabiCtx()); }
+// テスト用（#dbg）：たびびとの セーブを かえる・バトルの けっかを じかに つかう・ホームへ
+if (typeof location !== 'undefined' && /dbg/.test(location.hash)) window.__tabiTest = { set: (t) => { S.tabi = t == null ? undefined : fixTabi(t); save(); return S.tabi; }, get: () => S.tabi, end: (id, win) => tabiTestEnd(tabiCtx(), id, win), go: () => tabiGo(), home: () => homeOripa() };
 // 「？？？」：パスワードを 入れる 画面（まちがえても なにも へらない）
 // 第40弾：先生の ごほうびの コード（すうじ 6けた）も ここで 入れる。パスワード（アルファベット）とは かたちで わける。
 //   TCGモードが ひらいた あとも、GAS 版（学校の サーバーに つながって いる）では ホームに「？？？」が のこる
 // 2026-11-30：OS の キーボードは 出さない。アプリの 中の アルファベット キーボード（a〜z・1もじ けす・けってい・やめる）で 入れる。
 // 入力らん（input）は つかわない ので、iPad でも キーボードが 立ち上がらない。パソコンの キーボードでも 打てる
 const GATE_KEYS = ['1234567890', 'abcdefg', 'hijklmn', 'opqrstu', 'vwxyz']; // 第40弾：いちばん 上に すうじ（ごほうびの コード）
+// 第58弾：ひらがなの キーボード（たびびとの あいことば）。「かな」「ABC」で きりかえ。あいことばに てんてん・小さい 字は ない
+const KANA_KEYS = ['あいうえお', 'かきくけこ', 'さしすせそ', 'たちつてと', 'なにぬねの', 'はひふへほ', 'まみむめも', 'やゆよらり', 'るれろわを', 'んー'];
+let KB = 'abc';
 let PW = '';
 const pwShow = () => { const o = app().querySelector('#pop-pw'); if (o) { o.textContent = PW; o.classList.toggle('empty', !PW); } };
 function gateTry() {
@@ -374,7 +386,7 @@ function gateTry() {
   if (!v) return;
   PW = '';
   if (/\d/.test(v)) return rewardTry(v); // すうじ が ある：ごほうびの コード（第40弾）
-  if (v !== TCG_PASS) return gate('ng');
+  if (v !== TCG_PASS) return /^[ぁ-ゖー]+$/.test(v) ? tabiTry(v) : gate('ng'); // 第58弾：ひらがな ＝ たびびとの あいことば（さきに いつもの パスワードを みる）
   if (S.tcg) return gate('tcg');
   S.tcg = 1; save();
   return unlocked();
@@ -392,6 +404,11 @@ const GATE_MSG = {
   used: 'その コードの ごほうびは もう もらったよ。ごほうびは 1人 1かい だけ だよ。',
   nowait: 'いまは パックを まって いない ので、「パックを はやく」の ごほうびは つかえないよ。パックを あけた あとで 入れてね（この コードは まだ つかえるよ）。',
   many: 'まちがいが おおいので、すこし まってから 入れてね。',
+  tbgas: 'たびびとの あいことばは、学校の サーバーに つながって いる ときだけ つかえるよ。いまは つながって いないよ。',
+  tbbad: 'たびびとの あいことばは ひらがな だよ。もう いちど たしかめて 入れてね。',
+  tbnone: 'その あいことばは みつからないよ。せんせいに もう いちど きいてね。',
+  tbold: 'その あいことばは じかんぎれ だよ（つかえるのは せんせいが 出してから 3じかん）。せんせいに きいてね。',
+  tbused: 'その あいことばは もう つかったよ。あいことばは 1人 1かい だけ だよ。',
   net: 'サーバーに つながらなかったよ。すこし まってから もう いちど 入れてね。',
 };
 const rwWaiting = () => ORIPA && S.packAt > 0 && packWaitLeft(S.packAt, S.packOk, Date.now(), S.packRw) > 0;
@@ -414,6 +431,32 @@ async function rewardTry(v) {
   S.rwGot = [...got, r.id].slice(-30);
   save();
   return rewardYay(r.k, n);
+}
+// ---- 第58弾：たびびとの あいことば（サーバー mtgTabiClaim で 照合。1人 1回・発行から 3じかん）。入れた ときから 1じかん あそべる ----
+async function tabiTry(v) {
+  if (!gasOn()) return gate('tbgas');
+  if (!/^[ぁ-ゖー]{2,12}$/.test(v)) return gate('tbbad');
+  const busyEl = app().querySelector('[data-ok]'); if (busyEl) { busyEl.disabled = true; busyEl.textContent = 'しらべて いるよ…'; }
+  let r;
+  try { r = await tabiClaim(v); } catch { return gate('net'); }
+  const st = r?.st || 'net';
+  if (st !== 'ok' && st !== 'mine') return gate({ old: 'tbold', none: 'tbnone', bad: 'tbbad', many: 'many' }[st] || 'net');
+  const t = fixTabi(S.tabi);
+  if (!r.id || t.got.includes(r.id)) return gate('tbused'); // この セーブで もう つかった（mine：へんじが とどかなかった ときだけ ひらく）
+  S.tabi = tabiStart(t, Date.now(), r.id);
+  save();
+  return tabiYay();
+}
+function tabiYay() {
+  lookPop(); document.title = `たびびとの ちょうせん｜${ORIPA_NAME}`;
+  try { sfx.unlock(); } catch { /* おとが なくても よい */ }
+  app().innerHTML = `<main class="zukan construct pb pop pop-yay pop-tabi">
+    <p class="pop-mode">あいことば</p>
+    <h2>「たびびとの ちょうせん」が ひらいた！</h2>
+    <div class="pop-card"><p><b>いまから 1じかん、たびびとたちと カードで しょうぶ できるよ。</b></p><p>ホームの「たびびとの ちょうせん」から 入ってね。</p></div>
+    <div class="row-btns"><button type="button" class="btn primary" data-go="tabi">たびびとの ちょうせんへ</button><button type="button" class="btn" data-go="home">ホームへ</button></div>
+  </main>`;
+  app().onclick = (e) => { const b = e.target.closest('button'); if (!b) return; return b.dataset.go === 'tabi' ? tabiGo() : homeOripa(); };
 }
 function rewardYay(k, n) {
   lookPop(); document.title = `ごほうび｜${ORIPA_NAME}`;
@@ -440,20 +483,24 @@ function gate(err = '') {
     ${navTop('ホームへ')}
     <p class="pop-mode">がくしゅうモード</p>
     <h2>？？？</h2>
-    <p class="pb-guide">${S.tcg ? 'せんせいに もらった ごほうびの コード（すうじ 6けた）を 入れてね。' : 'パスワードを 入れてね。せんせいに おしえて もらった ことばだよ。ごほうびの コード（すうじ 6けた）も ここに 入れるよ。'}</p>
+    <p class="pb-guide">${S.tcg ? 'せんせいに もらった ごほうびの コード（すうじ 6けた）を 入れてね。' : 'パスワードを 入れてね。せんせいに おしえて もらった ことばだよ。ごほうびの コード（すうじ 6けた）も ここに 入れるよ。'}${gasOn() ? '「たびびとの あいことば」（ひらがな）は「かな」の キーボードで 入れてね。' : ''}</p>
     <div class="pop-pass">
       <p class="pop-pw-label">パスワード</p>
       <p id="pop-pw" class="pop-pw empty" role="status" aria-live="polite" aria-label="パスワード"></p>
       ${err ? `<p class="pop-err" role="alert" data-err="${esc(err)}">${GATE_MSG[err] || GATE_MSG.ng}</p>` : ''}
-      <div class="pop-kb" role="group" aria-label="すうじと アルファベットの キーボード">
+      ${gasOn() ? `<div class="pop-kb-mode" role="group" aria-label="キーボードの しゅるい"><button type="button" class="btn ${KB === 'abc' ? 'primary' : ''}" data-kb="abc" aria-pressed="${KB === 'abc'}">ABC・123</button><button type="button" class="btn ${KB === 'kana' ? 'primary' : ''}" data-kb="kana" aria-pressed="${KB === 'kana'}">かな</button></div>` : ''}
+      ${KB === 'kana' && gasOn() ? `<div class="pop-kb pop-kb-kana" role="group" aria-label="ひらがなの キーボード">
+        ${KANA_KEYS.map((r, i) => `<div class="pop-kb-row">${[...r].map((k) => `<button type="button" class="pop-key" data-key="${k}">${k}</button>`).join('')}${i === KANA_KEYS.length - 1 ? '<button type="button" class="pop-key pop-key-del" data-key="del" aria-label="1もじ けす">⌫<small>けす</small></button>' : ''}</div>`).join('')}
+      </div>` : `<div class="pop-kb" role="group" aria-label="すうじと アルファベットの キーボード">
         ${GATE_KEYS.map((r) => `<div class="pop-kb-row">${[...r].map((k) => `<button type="button" class="pop-key" data-key="${k}">${k}</button>`).join('')}${r === 'vwxyz' ? '<button type="button" class="pop-key pop-key-del" data-key="del" aria-label="1もじ けす">⌫<small>けす</small></button>' : ''}</div>`).join('')}
-      </div>
+      </div>`}
       <div class="row-btns pop-kb-act"><button type="button" class="btn primary" data-ok="1">けってい</button></div>
     </div>
   </main>`;
   app().onclick = (e) => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.key) return gateType(b.dataset.key);
+    if (b.dataset.kb) { const keep = PW; KB = b.dataset.kb; gate(err); PW = keep; return pwShow(); } // 入れた 字は のこす
     if (b.dataset.ok) return gateTry();
     if (b.dataset.back) { PW = ''; return homeOripa(); }
   };
@@ -462,7 +509,7 @@ function gate(err = '') {
 if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('keydown', (e) => {
   if (!ORIPA || e.ctrlKey || e.metaKey || e.altKey || !document.querySelector?.('main.pop-gate')) return;
   const k = e.key.normalize('NFKC').toLowerCase();
-  if (/^[a-z0-9]$/.test(k)) gateType(k);
+  if (/^[a-z0-9]$/.test(k) || /^[ぁ-ゖー]$/.test(k)) gateType(k);
   else if (e.key === 'Backspace') gateType('del');
   else if (e.key === 'Enter') gateTry();
   else if (e.key === 'Escape') { PW = ''; homeOripa(); }
@@ -556,8 +603,9 @@ function binderPages(only = null, flow = false) {
     ids.forEach((id) => seen.add(id));
     if (ids.length) sets.push({ name: p.name, ids });
   }
-  const extra = only ? [] : kinds().filter((id) => !seen.has(id)); // パックに ない カード（はじめの デッキ など）
-  if (extra.length) sets.push({ name: 'その ほか', ids: extra });
+  // パックに ない カード（はじめの デッキ など）。がくしゅうモードの バインダーは もって いる「たびびとの レジェンド」（第58弾）だけ
+  const extra = (only ? kinds().filter((id) => BY_ID[id]?.tabi && !BY_ID[id].tabiBasic) : kinds()).filter((id) => !seen.has(id));
+  if (extra.length) sets.push({ name: only ? 'たびびとの レジェンド' : 'その ほか', ids: extra });
   const pages = [{ cover: true }];
   if (flow) { const all = sets.flatMap((x) => x.ids); for (let i = 0; i < all.length; i += POCKETS) pages.push({ flow: true, ids: all.slice(i, i + POCKETS), from: i + 1, to: Math.min(all.length, i + POCKETS), of: all.length }); return { sets, pages }; }
   sets.forEach((st, si) => { st.first = pages.length; for (let i = 0; i < st.ids.length; i += POCKETS) pages.push({ set: si, ids: st.ids.slice(i, i + POCKETS), part: i / POCKETS + 1, parts: Math.ceil(st.ids.length / POCKETS) }); });

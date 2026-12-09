@@ -51,6 +51,8 @@ var SHEETS = {
   rw: ['ごほうび', ['コード', '発行した 日時', 'しゅるい', 'かず', 'つかえる まで', '発行した 先生（読めない 番号）']], // 第40弾：先生が 発行した ごほうびの コード
   rwGot: ['ごほうびの うけとり', ['コード', '発行した 日時', 'ひと（読めない 番号）', 'うけとった 日時']], // 第40弾：だれが どの コードを うけとったか（1人 1回）
   ev: ['ミニイベント', ['ID', 'たんげん', 'はじまり', 'おわり', 'ばいりつ', 'つくった 日時', 'つくった 先生（読めない 番号）']], // 第57弾：先生が つくった ミニイベント（○日〜○日、○○で コイン ○ばい）
+  tabi: ['たびびとの あいことば', ['あいことば', '発行した 日時', 'つかえる まで', '発行した 先生（読めない 番号）']], // 第58弾：「たびびとの ちょうせん」を ひらく あいことば
+  tabiGot: ['たびびとの あいことばの うけとり', ['あいことば', '発行した 日時', 'ひと（読めない 番号）', 'つかった 日時']], // 第58弾：だれが どの あいことばを つかったか（1人 1回）
   game: ['ゲーム本体', ['index', 'cards', 'oripa']] // GitHub から とった さんすうオリパ（3れつめ。45000字ずつ 下へ）。1・2れつめは まえの 版の なごり（つかわない）。さわらない
 };
 // せってい シートの こうもく：[キー, はじめの あたい, せつめい]
@@ -619,6 +621,60 @@ function mtgEvents() {
   var rows = rows_('ev').map(evItem_).filter(function (x) { return x.id && x.u && x.s && x.e && x.e >= today && EV_MUL.indexOf(x.n) >= 0; })
     .map(function (x) { return { id: x.id, u: x.u, s: x.s, e: x.e, n: x.n }; });
   return { rows: rows.slice(0, 50), today: today, now: now };
+}
+
+// ───── たびびとの ちょうせんの あいことば（2026-12-09 第58弾。docs/SANSU_ORIPA.md 58章）─────
+// 先生が 先生画面で 発行（mtgTabiIssue）→ ひらがなの ことば（だくてん・小さい 字 なし）。子どもは「？？？」に 入れる（mtgTabiClaim）
+// ・つかえるのは 発行から 3じかん（サーバーの 時計）。1つの あいことばは 1人（1セーブ）1回。クラス ぜんいんに おなじ ことばを 伝えて よい
+// ・ゲームは つかった ときから 1じかん「たびびとの ちょうせん」で あそべる（1じかんは ゲームが はかる）
+// ・すうじ だけ ＝ ごほうびの コード・アルファベット ＝ TCGモードの パスワード と かたちで わける
+var TABI_TTL = 3 * 3600 * 1000;
+var TABI_A = ['あかい', 'あおい', 'しろい', 'くろい', 'きいろい', 'ちいさな', 'おおきな', 'まるい', 'ひかる', 'ねむい', 'やさしい', 'たのしい', 'うれしい', 'ふしぎな', 'あたたかい', 'つめたい', 'あまい', 'すてきな', 'かしこい', 'はやい'];
+var TABI_B = ['ねこ', 'いぬ', 'くま', 'とり', 'さかな', 'いるか', 'たぬき', 'きつね', 'ふくろう', 'りす', 'かえる', 'ほたる', 'くも', 'ほし', 'つき', 'たいよう', 'はな', 'さくら', 'みかん', 'すいか', 'もも', 'ふね', 'ゆき', 'やま'];
+function tabiWord_(w) { w = String(w == null ? '' : w).replace(/[\s　]/g, ''); return /^[ぁ-ゖー]{2,12}$/.test(w) ? w : ''; }
+function tabiItem_(r) { return { w: str_(r[0]), at: ms_(r[1]), until: ms_(r[1]) + TABI_TTL }; }
+// 発行 → { w, at, until }
+function mtgTabiIssue() {
+  needAdmin_();
+  var me = who_();
+  return withLock_(function () {
+    var now = Date.now(), live = {};
+    rows_('tabi').forEach(function (r) { var x = tabiItem_(r); if (x.until > now) live[x.w] = 1; }); // まだ つかえる ことばとは かさねない
+    var w = '';
+    for (var t = 0; t < 300 && (!w || live[w]); t++) w = TABI_A[Math.floor(Math.random() * TABI_A.length)] + TABI_B[Math.floor(Math.random() * TABI_B.length)];
+    if (live[w]) throw new Error('あいことばを つくれませんでした。もう いちど おして ください');
+    add_('tabi', [w, time_(now), time_(now + TABI_TTL), me]);
+    return { w: w, at: ms_(time_(now)), until: ms_(time_(now)) + TABI_TTL };
+  });
+}
+// つかう：q = { w } → { st, id }
+//   st：ok（つかえた）・mine（もう この 人が つかった。id で ゲームが 2回 ひらかない）・old（3じかん すぎた）・none（ない）・bad（ひらがなで ない）・many（まちがいが おおい）
+function mtgTabiClaim(q) {
+  var me = oripaWho_(), w = tabiWord_(q && q.w), cache = CacheService.getScriptCache(), tk = 'tbtry:' + me, tries = num_(cache.get(tk));
+  if (tries >= RW_TRY) return { st: 'many' };
+  var miss = function (st) { cache.put(tk, String(tries + 1), RW_TRY_SEC); return { st: st }; };
+  if (!w) return miss('bad');
+  return withLock_(function () {
+    var list = rows_('tabi'), it = null, now = Date.now();
+    for (var i = list.length - 1; i >= 0; i--) if (str_(list[i][0]) === w) { var x = tabiItem_(list[i]); if (!it || x.until > now) { it = x; if (x.until > now) break; } }
+    if (!it) return miss('none');
+    var id = it.w + ':' + it.at;
+    var got = rows_('tabiGot').some(function (r) { return str_(r[0]) === it.w && ms_(r[1]) === it.at && str_(r[2]) === me; });
+    if (got) return { st: 'mine', id: id };
+    if (now > it.until) return { st: 'old' };
+    add_('tabiGot', [it.w, time_(it.at), me, time_(now)]);
+    return { st: 'ok', id: id };
+  });
+}
+// 先生画面：さいきん（24じかん）発行した あいことばと、つかった 人数 → { rows: [{ w, at, until, got }]（あたらしい じゅん）, now }
+function mtgTabiList() {
+  needAdmin_();
+  var now = Date.now(), cnt = {};
+  rows_('tabiGot').forEach(function (r) { var key = str_(r[0]) + ':' + ms_(r[1]); cnt[key] = (cnt[key] || 0) + 1; });
+  var rows = rows_('tabi').map(tabiItem_).filter(function (x) { return x.w && x.at > now - 24 * 3600 * 1000; });
+  rows.forEach(function (x) { x.got = cnt[x.w + ':' + x.at] || 0; });
+  rows.sort(function (a, b) { return b.at - a.at; });
+  return { rows: rows.slice(0, 20), now: now };
 }
 
 // ───── さんすうオリパを 最新に する（GitHub → スプレッドシート）─────

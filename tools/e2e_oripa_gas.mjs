@@ -366,8 +366,63 @@ check('⑫ パックを あけた 時刻は サーバーに のこり、おな�
   check('第57弾：予定の イベントも けせる', !(await listRows()).length);
   await T.page.click('.tv [data-back]'); await T.page.locator('.oripa-doors').waitFor();
 }
+// ---- 第58弾：たびびとの あいことば（先生が 先生画面で 発行 → 子どもが「？？？」で ひらがなを 入れる → 1じかん「たびびとの ちょうせん」。1人 1回・発行から 3じかん）----
+{
+  const st = async (pg) => JSON.parse(await pg.evaluate(() => localStorage.getItem('motg-sansu-oripa-v1')));
+  const kidCall = (pg, fn, arg) => pg.evaluate(([f, a]) => new Promise((ok) => google.script.run.withSuccessHandler((r) => ok(`ok:${JSON.stringify(r)}`)).withFailureHandler((e) => ok(`ng:${e.message}`))[f](a)), [fn, arg]);
+  const toGate = async (pg) => { await pg.click('.oripa-doors [data-go=gate]'); await pg.locator('.pop-gate').waitFor(); };
+  const typeKana = async (pg, w) => { await pg.evaluate(() => document.querySelectorAll('.pop-gate .pop-err').forEach((e) => e.remove())); if (!(await pg.locator('.pop-kb-kana').count())) await pg.click('[data-kb=kana]'); for (const ch of w) await pg.click(`.pop-kb-kana [data-key="${ch}"]`); await pg.click('.pop-gate [data-ok]'); };
+  const result = async (pg) => { await pg.locator('.pop-tabi, .pop-gate .pop-err').first().waitFor({ timeout: 15000 }); return (await pg.locator('.pop-tabi').count()) ? { ok: true, t: (await pg.locator('.pop-tabi').innerText()).replace(/\s+/g, ' ') } : { ok: false, err: await pg.locator('.pop-err').getAttribute('data-err'), t: (await pg.locator('.pop-err').innerText()).replace(/\s+/g, ' ') }; };
+  // 先生：先生画面の「たびびとの あいことば」→ はっこう
+  await T.page.click('[data-teacher]'); await T.page.locator('#tv-tb').waitFor();
+  await T.page.click('[data-tbgo]'); await T.page.locator('#tb-word').waitFor({ timeout: 15000 });
+  const w1 = await T.page.locator('#tb-word').getAttribute('data-word'), wt = (await T.page.locator('#tb-word').innerText()).replace(/\s+/g, ' ');
+  await T.page.screenshot({ path: `${out}/oripa_gas_58_issue.png` });
+  check('第58弾 先生画面：「たびびとの あいことば」の はっこう → ひらがなの あいことばと つかえる 時間', /^[ぁ-ゖー]{2,12}$/.test(w1) && wt.includes(w1) && /まで つかえます/.test(wt), wt);
+  // 子ども（はなこ：TCGモードは まだ）：「？？？」で かなの キーボード → あいことば → ひらく
+  const h0 = await st(D.page);
+  await toGate(D.page);
+  const guide = await D.page.locator('.pop-gate .pb-guide').innerText();
+  await D.page.click('[data-kb=kana]');
+  const kana = await D.page.locator('.pop-kb-kana [data-key]').evaluateAll((xs) => xs.map((x) => x.dataset.key).join(''));
+  await D.page.screenshot({ path: `${out}/oripa_gas_58_kana.png` });
+  check('第58弾 子ども：「？？？」に「かな」の キーボード（あいうえお〜ん・ー。あいことばの 字が ぜんぶ ある）', kana.startsWith('あいうえおかきくけこ') && [...w1].every((c) => kana.includes(c)) && /かな/.test(guide), kana);
+  await typeKana(D.page, w1); const r1 = await result(D.page);
+  const h1 = await st(D.page);
+  check('第58弾 子ども：あいことばを 入れると「たびびとの ちょうせん」が ひらく（入れた ときから 1じかん）', r1.ok && /ひらいた/.test(r1.t) && h1.tabi && Math.abs(h1.tabi.until - Date.now() - 3600e3) < 120000 && h1.tabi.got.length === 1 && h1.pts === h0.pts, JSON.stringify({ r1, tabi: h1.tabi }));
+  await D.page.click('.pop-tabi [data-go=tabi]'); await D.page.locator('main.tb-menu').waitFor();
+  check('第58弾 子ども：ひらいた 画面から「たびびとの ちょうせん」へ', (await D.page.locator('[data-npc]').count()) === 4);
+  await D.page.click('main.tb-menu [data-back]'); await D.page.locator('.oripa-doors').waitFor();
+  check('第58弾 子ども：ホームに「たびびとの ちょうせん」の パネル', (await D.page.locator('[data-go=tabi]').count()) === 1);
+  // 2回めは つかえない（1人 1回）・ほかの 子は つかえる
+  await toGate(D.page); await typeKana(D.page, w1); const r2 = await result(D.page);
+  check('第58弾：おなじ あいことばは 1人 1回（2回めは「もう つかったよ」・1じかんは のびない）', !r2.ok && r2.err === 'tbused' && /もう つかった/.test(r2.t) && (await st(D.page)).tabi.until === h1.tabi.until, JSON.stringify(r2));
+  await D.page.click('.pop-gate [data-back]'); await D.page.locator('.oripa-doors').waitFor();
+  await B.page.reload(); await B.page.locator('.oripa-doors').waitFor();
+  await toGate(B.page); await typeKana(B.page, w1); const r3 = await result(B.page);
+  check('第58弾：ほかの 子（TCGモードが ひらいた たろう）も おなじ あいことばで ひらく', r3.ok, JSON.stringify(r3));
+  await B.page.click('.pop-tabi [data-go=home]'); await B.page.locator('.oripa-doors').waitFor();
+  // じかんぎれ（発行から 3じかん すぎた）・ない あいことば・いつもの パスワード（nozomi）は さきに みる
+  await T.page.click('[data-tbgo]'); await T.page.waitForFunction((b) => { const c = document.querySelector('#tb-word')?.dataset.word; return c && c !== b; }, w1, { timeout: 15000 });
+  const wOld = await T.page.locator('#tb-word').getAttribute('data-word');
+  const rows = book.sheets['たびびとの あいことば'].sh.cells, row = rows.find((r) => r && r[0] === wOld);
+  row[1] = new Date(Date.now() - 4 * 3600e3 + 9 * 3600e3).toISOString().replace('T', ' ').slice(0, 19).replace(/-/g, '/'); // 4じかん まえに 発行
+  await toGate(J2.page); await typeKana(J2.page, wOld); const r4 = await result(J2.page);
+  await typeKana(J2.page, 'んんんん'); const r5 = await result(J2.page);
+  await J2.page.screenshot({ path: `${out}/oripa_gas_58_err.png` });
+  check('第58弾：じかんぎれ（3じかん）・ない あいことばは 子ども むけの ことばで わけが わかる（ひらかない）', r4.err === 'tbold' && /じかんぎれ/.test(r4.t) && r5.err === 'tbnone' && /みつからない/.test(r5.t) && !(await st(J2.page)).tabi?.until, JSON.stringify({ r4, r5 }));
+  await J2.page.click('.pop-gate [data-back]'); await J2.page.locator('.oripa-doors').waitFor();
+  // 先生の 一覧：つかった 人数
+  await T.page.click('.tv [data-reload]'); await T.page.locator('#tb-list table').waitFor({ timeout: 15000 });
+  const lst = await T.page.evaluate(() => Object.fromEntries([...document.querySelectorAll('#tb-list tr[data-tbw]')].map((r) => [r.dataset.tbw, r.querySelector('[data-got]').dataset.got])));
+  check('第58弾 先生画面：さいきん 発行した あいことばと つかった 人数（2人・じかんぎれ 0人）', lst[w1] === '2' && lst[wOld] === '0', JSON.stringify(lst));
+  // 子どもは 発行・一覧 できない
+  const ki = await kidCall(D.page, 'mtgTabiIssue'), kl = await kidCall(D.page, 'mtgTabiList');
+  check('第58弾：子どもには 発行の 入口が なく、直接 よんでも 発行・一覧 できない', ki.startsWith('ng:') && kl.startsWith('ng:') && await D.page.locator('#tv-tb').count() === 0, `${ki} ${kl}`);
+  await T.page.click('.tv [data-back]'); await T.page.locator('.oripa-doors').waitFor();
+}
 // ⑨ あそびかたは かわらない：GAS の 上でも サーバーの きのう（リアルタイムたいせん など）は 出さない
-check('⑨ GAS の 上でも あそびかたは ファイル版と おなじ（サーバーは セーブ・先生か どうか・先生画面 だけ。リアルタイムたいせん など ほかの サーバーの よびだしは しない）', rpc.every((f) => /^mtgOripa(Load|Save|Import|Class)$|^mtgConfig$|^mtgAdminUpdate$|^mtgReward(Issue|Claim|List)$|^mtgEvents?(Create|List|Delete)?$/.test(f)), [...new Set(rpc)].join(','));
+check('⑨ GAS の 上でも あそびかたは ファイル版と おなじ（サーバーは セーブ・先生か どうか・先生画面 だけ。リアルタイムたいせん など ほかの サーバーの よびだしは しない）', rpc.every((f) => /^mtgOripa(Load|Save|Import|Class)$|^mtgConfig$|^mtgAdminUpdate$|^mtgReward(Issue|Claim|List)$|^mtgEvents?(Create|List|Delete)?$|^mtgTabi(Issue|Claim|List)$/.test(f)), [...new Set(rpc)].join(','));
 check('エラーが 出ない', errors.length === 0, errors.slice(0, 3).join(' ｜ '));
 await browser.close(); server.close();
 console.log(fails.length ? `FAILED: ${fails.length}\n${fails.join('\n')}` : 'ALL OK');

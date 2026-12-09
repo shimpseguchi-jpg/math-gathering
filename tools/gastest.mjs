@@ -234,7 +234,7 @@ throws(() => G.mtgAdminUpdate(), '子どもは 最新に できない');
 // ---- さんすうオリパ専用の Code.gs（gas/Code.gs。2026-12-02 第31弾）：本編の きのうは ない・いつも オリパ ----
 const OG = (u, o = {}) => makeGas0(u, o); // gas/Code.gs
 { const m = OG('taro@school.ed.jp'), O = m.G;
-  const keepFns = ['doGet', 'mtgConfig', 'mtgOripaLoad', 'mtgOripaSave', 'mtgOripaImport', 'mtgOripaClass', 'mtgQrHost', 'mtgQrGet', 'mtgQrAnswer', 'mtgQrPoll', 'mtgQrEnd', 'mtgRtCreate', 'mtgRtJoin', 'mtgRtSync', 'mtgRtEnd', 'mtgAdminUpdate', 'mtgRewardIssue', 'mtgRewardClaim', 'mtgRewardList', 'mtgEventCreate', 'mtgEventList', 'mtgEventDelete', 'mtgEvents']; // 第40弾：ごほうびの コード
+  const keepFns = ['doGet', 'mtgConfig', 'mtgOripaLoad', 'mtgOripaSave', 'mtgOripaImport', 'mtgOripaClass', 'mtgQrHost', 'mtgQrGet', 'mtgQrAnswer', 'mtgQrPoll', 'mtgQrEnd', 'mtgRtCreate', 'mtgRtJoin', 'mtgRtSync', 'mtgRtEnd', 'mtgAdminUpdate', 'mtgRewardIssue', 'mtgRewardClaim', 'mtgRewardList', 'mtgEventCreate', 'mtgEventList', 'mtgEventDelete', 'mtgEvents', 'mtgTabiIssue', 'mtgTabiClaim', 'mtgTabiList']; // 第40弾：ごほうびの コード
   const goneFns = ['mtgSaveUpload', 'mtgSaveDownload', 'mtgSubmitGhost', 'mtgRandomGhost', 'mtgReport', 'mtgResult', 'mtgRanking', 'mtgMyGhosts', 'mtgRaidAdd', 'mtgRaidState', 'mtgRaidDefend', 'mtgRaidSubmit', 'mtgRaidGhost', 'mtgDailySubmit', 'mtgDailyBoard', 'mtgRedeem', 'mtgAdminGet', 'mtgAdminSave', 'mtgMigrate'];
   const pub = Object.keys(O).filter((k) => /^(mtg|doGet)/.test(k) && typeof O[k] === 'function');
   ok(keepFns.every((f) => typeof O[f] === 'function') && goneFns.every((f) => typeof O[f] !== 'function') && pub.sort().join() === keepFns.slice().sort().join(),
@@ -480,6 +480,54 @@ const OG = (u, o = {}) => makeGas0(u, o); // gas/Code.gs
   O.mtgOripaClass(); m.book.sheets['かんりしゃ'].sh.cells[1] = ['kyoto@school.ed.jp', '3組'];
   m.setUser('kyoto@school.ed.jp'); ok(O.mtgEventCreate({ u: 'mul', s: day(0), e: day(1), n: 3 }).u === 'mul' && O.mtgEventList().rows.length >= 1, '第57弾：「かんりしゃ」シートに 書いた 先生も つくれる');
   m.book.sheets['かんりしゃ'].sh.cells[1] = ['', ''];
+  D.now = real; }
+// ---- 第58弾：たびびとの ちょうせんの あいことば（先生が 発行・子どもが つかう。ひらがな・3じかん・1人 1回）----
+{ const m = OG('taro@school.ed.jp'), O = m.G, D = vm.runInContext('Date', O), real = D.now; let skew = 0; D.now = () => real() + skew;
+  const shRows = (n) => (m.book.sheets[n]?.sh.cells || []).slice(1).filter((r) => r && r.some((x) => x !== ''));
+  for (const u of ['taro@school.ed.jp', '', 'nise@other.example.com']) {
+    m.setUser(u);
+    throws(() => O.mtgTabiIssue(), `第58弾：先生で ない アカウント（${u || 'ログイン なし'}）は あいことばを 発行 できない`);
+    throws(() => O.mtgTabiList(), `第58弾：先生で ない アカウント（${u || 'ログイン なし'}）は 一覧を 見られない`);
+  }
+  ok(!shRows('たびびとの あいことば').length, '第58弾：先生で ない ときは シートに 書かない');
+  m.setUser(OWNER);
+  const a1 = O.mtgTabiIssue();
+  ok(/^[ぁ-ゖ]{4,12}$/.test(a1.w) && !/[がぎぐげござじずぜぞだぢづでどばびぶべぼぱぴぷぺぽぁぃぅぇぉっゃゅょゎ]/.test(a1.w) && a1.until - a1.at === 3 * 3600e3, `第58弾：先生は ひらがなの あいことばを 発行 できる（だくてん・小さい 字 なし・3じかん）${a1.w}`);
+  const many = new Set([a1.w]); for (let i = 0; i < 150; i++) many.add(O.mtgTabiIssue().w);
+  ok(many.size === 151, '第58弾：まだ つかえる あいことばとは かさならない（151こ）');
+  const r0 = shRows('たびびとの あいことば');
+  ok(r0.length === 151 && r0[0][0] === a1.w && !JSON.stringify(r0).includes('@'), '第58弾：あいことばと 発行した 日時を シートに のこす（メールアドレスは 書かない）');
+  // 子どもが つかう
+  m.setUser(''); throws(() => O.mtgTabiClaim({ w: a1.w }), '第58弾：ログイン なしでは つかえない');
+  m.setUser('taro@school.ed.jp');
+  const c1 = O.mtgTabiClaim({ w: a1.w });
+  ok(c1.st === 'ok' && c1.id === `${a1.w}:${a1.at}`, `第58弾：子どもが あいことばを つかう ${JSON.stringify(c1)}`);
+  const c2 = O.mtgTabiClaim({ w: ` ${a1.w} ` });
+  ok(c2.st === 'mine' && c2.id === c1.id && shRows('たびびとの あいことばの うけとり').length === 1, '第58弾：おなじ 子（セーブ）は 2回めは つかえない（mine。記録は 1行の まま）');
+  m.setUser('hanako@school.ed.jp'); const h1 = O.mtgTabiClaim({ w: a1.w });
+  ok(h1.st === 'ok', '第58弾：おなじ あいことばを クラスの ほかの 子も 1回ずつ つかえる');
+  ok(shRows('たびびとの あいことばの うけとり').every((r) => /^[0-9a-f]{24}:oripa$/.test(r[2])), '第58弾：つかった 人は 読めない 番号で のこす');
+  // ない・かたち
+  let free = 'ありがとう'; while (many.has(free)) free += 'あ';
+  ok(O.mtgTabiClaim({ w: free }).st === 'none' && O.mtgTabiClaim({ w: 'abc' }).st === 'bad' && O.mtgTabiClaim({ w: '123456' }).st === 'bad' && O.mtgTabiClaim({ w: 'あ' }).st === 'bad', '第58弾：ない ことば（none）・ひらがなで ない／みじかい（bad）');
+  // 3じかん（サーバーの 時計）
+  skew = 3 * 3600e3 + 1000;
+  m.setUser('jiro@school.ed.jp'); const o1 = O.mtgTabiClaim({ w: a1.w });
+  m.setUser('taro@school.ed.jp'); const o2 = O.mtgTabiClaim({ w: a1.w });
+  ok(o1.st === 'old' && o2.st === 'mine', '第58弾：発行から 3じかん すぎると じかんぎれ（old）。もう つかった 子には mine');
+  // じかんぎれの あとは おなじ ことばを また 発行 できる（あたらしい ほうが つかえる）
+  m.setUser(OWNER); const again = []; for (let i = 0; i < 400 && !again.length; i++) { const x = O.mtgTabiIssue(); if (x.w === a1.w) again.push(x); }
+  if (again.length) { m.setUser('taro@school.ed.jp'); const n2 = O.mtgTabiClaim({ w: a1.w }); ok(n2.st === 'ok' && n2.id !== c1.id, '第58弾：じかんぎれの あとに おなじ ことばが また 出たら、あたらしい ほうとして つかえる'); }
+  skew = 0;
+  // 一覧
+  m.setUser(OWNER); const L = O.mtgTabiList();
+  ok(L.rows.length === 20 && L.rows.every((x, i) => typeof x.got === 'number' && (!i || L.rows[i - 1].at >= x.at)), '第58弾：先生の 一覧は あたらしい じゅんに 20こ まで（つかった 人数 つき）');
+  // まちがいの 回数
+  m.setUser('ume@school.ed.jp'); for (let i = 0; i < 10; i++) O.mtgTabiClaim({ w: free });
+  ok(O.mtgTabiClaim({ w: [...many][5] }).st === 'many', '第58弾：まちがいが 10回 つづくと しばらく うけつけない（many）');
+  // かんりしゃ シートの 先生も 発行 できる
+  m.setUser(OWNER); O.mtgOripaClass(); m.book.sheets['かんりしゃ'].sh.cells[1] = ['kyoto@school.ed.jp', '3組'];
+  m.setUser('kyoto@school.ed.jp'); ok(/^[ぁ-ゖ]+$/.test(O.mtgTabiIssue().w), '第58弾：「かんりしゃ」シートに 書いた 先生も 発行 できる'); m.book.sheets['かんりしゃ'].sh.cells[1] = ['', ''];
   D.now = real; }
 // ---- QR たいせんの 6けた コード（第26弾）：ゆうびんうけ（オリパ専用の Code.gs で）----
 { const QG = OG('taro@school.ed.jp'), G = QG.G, cache = QG.cache;

@@ -226,9 +226,9 @@ for (const u of ['add', 'sub', 'mix', 'mul']) {
   // おためしパックの 中身（みならい・第1弾・第2弾）の レジェンドは ぜんぶ イラスト つき（4だんめ 14まい ＋ おためしレジェンドの 本編 8まい）
   const poolL = trialPack().ids.filter((id) => BY_ID[id].rar === 'L'), poolMiss = poolL.filter((id) => !CARD_ART[id]);
   check('イラストの 表：おためしパックの 中身の レジェンドは ぜんぶ イラスト つき', poolMiss.length === 0 && poolL.length === 22, `${poolL.length}まい・たりない：${poolMiss.join(' ') || 'なし'}`);
-  // 番外編（FGO・スターレイル・ゼンゼロ・まほよ）の レジェンドは ぜんぶ イラスト つき（2だんめ 45まい・3だんめ 15まい）
+  // 番外編（FGO・スターレイル・ゼンゼロ・まほよ）の レジェンドは ぜんぶ イラスト つき（2だんめ 45まい・3だんめ 15まい）（第58弾：たびびとの レジェンド 4まいで 表は 98まい）
   const exL = Object.values(BY_ID).filter((d) => d.rar === 'L' && /^(FG|SR|ZZ|MY)\d/.test(d.id)), exMiss = exL.filter((d) => !CARD_ART[d.id]).map((d) => d.id);
-  check('イラストの 表：番外編の レジェンドは ぜんぶ イラスト つき', exMiss.length === 0 && exL.length === 72 && keys.length === 94, `番外編 ${exL.length}まい・表 ${keys.length}まい・たりない：${exMiss.join(' ') || 'なし'}`);
+  check('イラストの 表：番外編の レジェンドは ぜんぶ イラスト つき', exMiss.length === 0 && exL.length === 72 && keys.length === 98, `番外編 ${exL.length}まい・表 ${keys.length}まい・たりない：${exMiss.join(' ') || 'なし'}`);
   const others = Object.values(BY_ID).filter((d) => !CARD_ART[d.id]), changed = others.filter((d) => { const h = fullCard(d); return /has-img|<img/.test(h) || !/<div class="fc-art">/.test(h); });
   check('イラストの ない カード（のこり ぜんぶ）は 今までどおり 色の マーク', changed.length === 0 && others.length > 100, `${others.length}まい・かわった：${changed.map((d) => d.id).join(' ') || 'なし'}`);
 }
@@ -775,6 +775,58 @@ for (const u of ['add', 'sub', 'mix', 'mul']) {
   E.setEvents({ rows: [{ id: 'z', u: 'add', s: '2026-12-01', e: '2026-12-08', n: 3 }], today: '2026-12-09', now: Date.parse('2026-12-09T03:00:00Z') });
   check('第57弾：きかんの そと（もう おわった）は なにも 出さない', E.evFor('add') === null && E.evBannerHTML() === '');
   E.clearEvents();
+}
+// ---- 第58弾：たびびとの ちょうせん（1じかん・デッキ・ほうしゅう・限定レジェンド）----
+{
+  const T = await import('../js/data/tabi.js');
+  const CD = await import('../js/data/cards.js');
+  const PBd = await import('../js/data/packbattle.js');
+  const H = 3600000, t0 = Date.parse('2026-12-09T01:00:00Z');
+  // 1じかん：入れた ときから 1じかん・とちゅうで 時計を もどしても のびない（いちばん おそく 見た 時刻 seen）
+  let t = T.tabiStart(T.fixTabi(null), t0, 'あかいねこ:1');
+  check('第58弾：あいことばを 入れた ときから 1じかん', T.tabiOn(t, t0) && T.tabiLeft(t, t0) === H && T.tabiLeft(t, t0 + 30 * 60000) === 30 * 60000);
+  check('第58弾：1じかん たつと おわる（ちょうど 1じかんで おわり）', T.tabiOn(t, t0 + H - 1) && !T.tabiOn(t, t0 + H) && !T.tabiOn(t, t0 + 2 * H));
+  T.tabiSeen(t, t0 + 40 * 60000);
+  check('第58弾：時計を もどしても のこり時間は ふえない（seen より まえは seen と みる）', T.tabiLeft(t, t0) === 20 * 60000 && T.tabiLeft(t, t0 - 5 * H) === 20 * 60000);
+  T.tabiSeen(t, t0 - 5 * H);
+  check('第58弾：もどした 時刻を 見ても seen は へらない', t.seen === t0 + 40 * 60000);
+  check('第58弾：おわった あと 時計を もどしても ひらかない', (() => { const u = T.tabiSeen(T.tabiStart(T.fixTabi(null), t0, 'x'), t0 + H + 1); return !T.tabiOn(u, t0) && !T.tabiOn(u, t0 + 10 * 60000); })());
+  check('第58弾：つかった あいことばを おぼえる（got）・こわれた セーブは はじめから', t.got.includes('あかいねこ:1') && JSON.stringify(T.fixTabi('x')) === JSON.stringify({ until: 0, seen: 0, got: [], wins: { chandra: 0, jace: 0, garruk: 0, gideon: 0 }, deck: null }) && !T.tabiOn(T.fixTabi(null), t0));
+  // デッキ：多色は どちらの 色でも・たりない ぶんは その 色の きほんカード（バニラクリーチャー）
+  const multi = CD.ALL.find((d) => colorsOf(d).length === 2 && colorsOf(d).includes('W') && colorsOf(d).includes('U') && !d.basic);
+  const cards = { [multi.id]: 1, W09: 1, U08: 2 };
+  check('第58弾：多色の カードは どちらの 色の なかまにも 入る（白でも 青でも）', T.tabiPool(cards, 'W').includes(multi.id) && T.tabiPool(cards, 'U').includes(multi.id) && !T.tabiPool(cards, 'R').includes(multi.id), multi.id);
+  check('第58弾：もって いない・きほんカードは 入らない', !T.tabiPool({ W09: 0, B01: 3 }, 'W').length);
+  const d1 = T.tabiDeck(cards, 'W', [multi.id, 'W09']);
+  check('第58弾：たりない しゅるいは 白の きほんカード（2/2 の バニラクリーチャー）で 10しゅるいに うめる', d1.ids.length === 10 && d1.basic === 8 && d1.ids.filter((id) => id === CD.TABI_BASIC.W.id).length === 8 && CD.TABI_BASIC.W.types.includes('creature') && CD.TABI_BASIC.W.pow === 2 && CD.TABI_BASIC.W.tou === 2 && !(CD.TABI_BASIC.W.kw || []).length);
+  check('第58弾：きほんカードは 5色 ぜんぶ（それぞれの 色の クリーチャー）', T.TABI_COLS.every((c) => CD.TABI_BASIC[c]?.color === c && CD.TABI_BASIC[c].types.includes('creature')));
+  check('第58弾：20まい（10しゅるい × 2まい）', T.tabiCards(d1).length === 20);
+  const big = Object.fromEntries(CD.ALL.filter((d) => d.color === 'R' && !d.basic).slice(0, 30).map((d) => [d.id, 1]));
+  const pk = Object.keys(big).slice(5, 8);
+  let rr = 7; const rng = () => ((rr = (rr * 16807) % 2147483647) / 2147483647);
+  const d2 = T.tabiDeck(big, 'R', pk, rng), d3 = T.tabiDeck(big, 'R', pk, rng);
+  check('第58弾：えらんだ 3しゅるい ＋ ランダムの 7しゅるい（おなじ 色・かさならない）', pk.every((id) => d2.ids.includes(id)) && new Set(d2.ids).size === 10 && d2.basic === 0 && d2.ids.every((id) => colorsOf(CD.BY_ID[id]).includes('R')));
+  check('第58弾：つくりなおすと ランダムの 7しゅるいが かわる（えらんだ 3しゅるいは のこる）', d2.ids.join() !== d3.ids.join() && pk.every((id) => d3.ids.includes(id)));
+  const d4 = T.tabiDeck(big, 'U', pk, rng);
+  check('第58弾：色を かえて つくりなおせる（ちがう 色の カードは えらべない）', d4.col === 'U' && d4.pick.length === 0 && d4.basic === 10);
+  // ほうしゅう：かつと GP ＋2・3回めは ＋5 と レジェンド（4回め いこうは ＋2 だけ）
+  const w = T.fixTabi(null), g = [1, 2, 3, 4].map(() => T.tabiWin(w, 'gideon'));
+  check('第58弾：かつと せいちょうポイント ＋2・3回めは ＋5 と 分身の レジェンド・4回めは ＋2', g.map((x) => x.gp).join() === '2,2,5,2' && g.map((x) => x.legend).join() === ',,TB04,' && w.wins.gideon === 4 && w.wins.jace === 0);
+  // 限定レジェンド：ここ だけ（パック・ショップ・アンティ・おためし・ALL に ない）
+  const TB = ['TB01', 'TB02', 'TB03', 'TB04'], TBB = Object.values(CD.TABI_BASIC).map((d) => d.id);
+  const packIds = new Set(PBd.packsFor().flatMap((p) => p.ids)), trial = new Set([...PBd.trialPack().ids, ...PBd.TRIAL_LEGENDS]);
+  const { ANTE_POOLS } = await import('../js/data/antepools.js');
+  const ante = new Set(Object.values(ANTE_POOLS).flat(2).map((x) => (typeof x === 'string' ? x : x?.id)));
+  check('第58弾：限定レジェンド・きほんカードは パック・おためし・アンティ・ALL に 出ない', [...TB, ...TBB].every((id) => !packIds.has(id) && !trial.has(id) && !ante.has(id) && !CD.ALL.some((d) => d.id === id)));
+  check('第58弾：限定レジェンドは 4まい（たびびと 4人の 分身・レジェンド・クリーチャー・イラスト つき）', TB.every((id) => CD.BY_ID[id]?.rar === 'L' && CD.BY_ID[id].types.includes('creature') && CD.BY_ID[id].tabi && CARD_ART[id]) && T.TABI_NPCS.map((n) => n.card).join() === TB.join());
+  check('第58弾：分身の こうか（チャンドラ 速攻・ジェイス 飛行・ガラク トランプル・ギデオン 警戒と ＋1/＋1）', CD.BY_ID.TB01.kw.includes('haste') && CD.BY_ID.TB02.kw.includes('flying') && CD.BY_ID.TB03.kw.includes('trample') && CD.BY_ID.TB04.kw.includes('vigilance') && typeof CD.BY_ID.TB04.anthem === 'function' && typeof CD.BY_ID.TB01.etb === 'function', JSON.stringify(TB.map((id) => CD.BY_ID[id].kw)));
+  check('第58弾：設定の 弾・ずかんには 出ない（raid）', CD.SETS.find((x) => x.id === 18)?.raid === true);
+  // たびびと：20まい・じぶんの 色 だけ・せりふ ぜんぶ
+  check('第58弾：たびびとの デッキは 20まい・その 色だけ・ふつうの カード', T.TABI_NPCS.every((n) => T.npcDeck(n).length === 20 && T.npcDeck(n).every((d) => d && colorsOf(d).length === 1 && colorsOf(d)[0] === n.col && !d.basic)));
+  check('第58弾：たびびと 4人 × 10の ばめんの せりふが ぜんぶ ある', T.TABI_NPCS.every((n) => T.TABI_SCENES.every((sc) => (T.TABI_LINES[n.id]?.[sc] || '').length > 4)) && T.TABI_SCENES.length === 10);
+  const said = {}, seq = [];
+  for (const [k, me, foe] of [[1, 20, 20], [2, 20, 20], [3, 12, 20], [4, 12, 20], [5, 12, 12], [6, 18, 9], [7, 18, 9]]) { const sc = T.tabiTurnScene(k, me, foe, said); if (sc) { said[sc] = 1; seq.push(sc); } }
+  check('第58弾：バトルの とちゅうの ばめん（はじめ → たびびと ゆうり → ちゅうばん → きみ ゆうり。どれも 1回）', seq.join() === 'start,foe,mid,me', seq.join());
 }
 console.log(fails ? `FAILED: ${fails} / ${n}` : `ALL OK（${n}）`);
 process.exit(fails ? 1 : 0);
