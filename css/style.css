@@ -2283,7 +2283,7 @@ main.gacha.lavish .big-card.legend { animation: gx-leg 1.2s ease-in-out infinite
 .lq-danb b { font-size: 22px; font-weight: 900; } .lq-danb small { font-size: 12px; color: #8a6d1d; }
 .lq-danb:active { transform: translateY(3px); box-shadow: 0 1px 0 #f0c869; }
 .lq-dan-chip { display: inline-block; margin-left: 6px; padding: 2px 10px; border-radius: 999px; background: #ffd166; color: #5b3a00; font-style: normal; font-size: 0.62em; font-weight: 900; vertical-align: 0.15em; letter-spacing: 0; }
-.lq-dans { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
+.lq-dans, .lq-kdans { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
 .lq-dan { width: 100%; display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: 12px; align-items: center; text-align: left; padding: 12px 14px; border: 3px solid #e6defa; border-radius: 18px; background: #fff; box-shadow: var(--pop-sh, 0 4px 0 rgba(0,0,0,.08)); font: inherit; color: var(--ink, #333); cursor: pointer; touch-action: manipulation; }
 .lq-dan b { grid-row: 1 / span 2; font-size: 22px; font-weight: 900; color: #5b4bd6; white-space: nowrap; }
 .lq-dan span { font-weight: 800; font-size: 15px; } .lq-dan small { color: #8b84a8; font-size: 14px; }
@@ -2596,6 +2596,9 @@ main.tv { max-width: 1180px; margin-inline: auto; }
 
 /* だんの さかいめ（第22弾）：まだ ひらいて いない だん */
 .lq-dan.lock { opacity: 0.55; border-style: dashed; cursor: default; }
+/* 第54弾：ひゃくますの だんを えらぶ 画面の「かけざんの ひゃくます（K1〜K5）」。かぎの ときは あんない */
+.lq-ksec { margin: 22px 0 8px; font-size: 20px; font-weight: 900; color: #5b4bd6; }
+.lq-klock { margin: 0 0 10px; padding: 10px 14px; border-radius: 14px; background: #fff7d6; border: 2px solid #ffd166; font-weight: 800; font-size: 16px; color: #6b4a00; }
 .lq-dstars.gate { font-size: 13px; font-weight: 800; color: #8c7bb5; }
 
 /* 第23弾：「もどる」（◀ いく さき）は どの 画面でも 左上（画面の いちばん 上の 行の 左はし）に 1つ。学習モード・TCGモードで みためは ちがって いい */
@@ -3072,6 +3075,7 @@ main.kt .kt-acts .btn { min-height: 56px; font-size: 18px; }
 /* スマホ たて：上の 2ぎょうを 1ぎょうずつに おさめ、数字の ボタンを すこし ひくく（10×10 でも 1画面） */
 @media (max-width: 560px) {
   .lq.hy:not(.hell) .lq-top h2 { font-size: clamp(15px, 4.4vw, 22px); white-space: nowrap; } /* スーパーフィーバーの ときは いままで どおり 2ぎょうに おれる */
+  .lq.hy.hyk:not(.hell) .lq-top h2 { white-space: normal; word-break: keep-all; overflow-wrap: normal; line-height: 1.15; } /* かけざん ひゃくますは なまえが ながいので 2ぎょうに おる */
   .lq.hy .lq-bar { gap: 4px 6px; margin: 4px 0; }
   .lq.hy .lq-combo { font-size: 14px; white-space: nowrap; }
   .lq.hy .hy-time { font-size: 13px; padding: 1px 8px; white-space: nowrap; }
