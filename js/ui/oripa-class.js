@@ -3,7 +3,7 @@
 //   セーブ（motg-sansu-oripa:no）に 入り サーバーに のこる。ホームの「ばんごうを かえる」で なおせる。かさなりの チェックは しない（目じるし）
 // ・先生画面：先生（mtgConfig の admin）だけ。ぜんいんの がくしゅうの すすみを 出席番号の じゅんに ならべた 一覧（よむ だけ）
 import { periodSums } from '../data/totals.js'; // 第30弾
-import { classNo, setClassNo, classList, gameUpdate, STATE, rewardIssue, rewardList, eventCreate, eventList, eventDelete } from './oripa-gas.js';
+import { classNo, setClassNo, classList, gameUpdate, STATE, rewardIssue, rewardList, eventCreate, eventList, eventDelete, tabiIssue, tabiList } from './oripa-gas.js';
 import { UNITS as L_UNITS, UNIT_NAME, EV_MUL, evDay } from '../data/learn.js'; // 第57弾：ミニイベント
 import { sheet, esc } from './view.js';
 
@@ -57,6 +57,7 @@ export async function teacherView(app, back) {
     <div class="row-btns"><button type="button" class="btn" data-reload="1">さいしんに する</button></div>
     ${rwHTML()}
     ${evHTML()}
+    ${tbHTML()}
     ${STATE.admin ? `<section class="tv-upd" aria-label="ゲームを 最新に する"><h3>ゲームを 最新に する</h3>
       <p class="zk-note">GitHub から あたらしい さんすうオリパを とって きます（1分ほど）。子どもの セーブは かわりません。先生の アカウント だけ（サーバーでも しらべます）。</p>
       <button type="button" class="btn primary" data-update="1">ゲームを 最新に する</button><p class="tv-upd-msg" id="tv-upd-msg" role="status"></p></section>` : ''}
@@ -68,10 +69,11 @@ export async function teacherView(app, back) {
     if (b.dataset.update) return update(b);
     if (b.dataset.rwk || b.dataset.rwn || b.dataset.rwgo || b.dataset.rwlist) return rwTap(b);
     if (b.dataset.evu || b.dataset.evn || b.dataset.evgo || b.dataset.evdel) return evTap(b);
+    if (b.dataset.tbgo) return tbTap(b);
   };
   app().oninput = (e) => { if (e.target.id === 'rw-free') rwFree(); if (e.target.id === 'ev-s' || e.target.id === 'ev-e') evDates(); };
   app().onchange = (e) => { if (e.target.id === 'ev-s' || e.target.id === 'ev-e') evDates(); };
-  rwListLoad(); evListLoad();
+  rwListLoad(); evListLoad(); tbListLoad();
 }
 
 // ---- 第40弾：ごほうびの コードを 発行する（先生だけ。サーバーでも しらべる）----
@@ -126,6 +128,36 @@ async function rwListLoad() {
   const now = r.now || Date.now();
   document.getElementById('rw-list').innerHTML = `<h4>さいきん はっこうした コード（24じかん）</h4><table class="tv-table rw-table"><thead><tr><th scope="col">コード</th><th scope="col">ごほうび</th><th scope="col">つかえる まで</th><th scope="col">うけとった 人</th></tr></thead>
     <tbody>${r.rows.map((x) => `<tr data-rwc="${esc(x.c)}" class="${x.until < now ? 'rw-old' : ''}"><td>${esc(x.c)}</td><td>${esc(x.k === 'cut' ? `パックを ${rwLabel('cut', x.n)}` : `${RW_KINDS[x.k]?.name || x.k} ${x.n}`)}</td><td>${x.until < now ? 'おわり' : when(x.until)}</td><td class="tv-n" data-got="${x.got}">${x.got}人</td></tr>`).join('')}</tbody></table>`;
+}
+// ---- 第58弾：たびびとの あいことば（先生だけ。サーバーでも しらべる。docs/SANSU_ORIPA.md 58章）----
+// 「はっこう」で ひらがなの あいことばが 出る。子どもは ホームの「？？？」に「かな」の キーボードで 入れる → 入れた ときから 1じかん「たびびとの ちょうせん」
+// つかえるのは 発行から 3じかん・1人 1回（クラス ぜんいんに おなじ あいことばを つたえて だいじょうぶ）
+const TB = { last: null, msg: '' };
+function tbHTML() {
+  return `<section class="tv-rw tv-tb" id="tv-tb" aria-label="たびびとの あいことば"><h3>たびびとの あいことば</h3>
+    <p class="zk-note">「はっこう」を おすと ひらがなの あいことばが 出ます。子どもは ホームの「？？？」で「かな」の キーボードに して 入れます。入れた ときから 1じかん「たびびとの ちょうせん」（たびびと 4人と カードで しょうぶ。この モードの 中だけ カードの こうかの 文が 出ます）で あそべます。つかえるのは 発行から 3じかん・1人 1回（クラス ぜんいんに おなじ あいことばを つたえて だいじょうぶ）。</p>
+    <div id="tb-body">${tbBody()}</div><div class="rw-list tb-list" id="tb-list"></div></section>`;
+}
+function tbBody() {
+  return `<div class="rw-row"><button type="button" class="btn primary rw-go" data-tbgo="1">はっこう：たびびとの あいことば</button></div>
+    ${TB.msg ? `<p class="rw-msg" id="tb-msg" role="status">${esc(TB.msg)}</p>` : ''}
+    ${TB.last ? `<div class="rw-code tb-word" id="tb-word" data-word="${esc(TB.last.w)}"><p>あいことば</p><b>${esc(TB.last.w)}</b><p>${when(TB.last.until)} まで つかえます</p></div>` : ''}`;
+}
+async function tbTap(b) {
+  b.disabled = true; b.textContent = 'はっこう して います…';
+  try { TB.last = await tabiIssue(); TB.msg = ''; } catch (e) { TB.msg = `はっこう できませんでした（${e?.message || e}）`; }
+  const el = document.getElementById('tb-body'); if (el) el.innerHTML = tbBody();
+  return tbListLoad();
+}
+let tbSeq = 0;
+async function tbListLoad() {
+  const el = document.getElementById('tb-list'); if (!el) return;
+  const my = ++tbSeq;
+  let r = null; try { r = await tabiList(); } catch { /* 一覧が よめなくても 発行は できる */ }
+  if (my !== tbSeq || !document.getElementById('tb-list') || !r?.rows?.length) return;
+  const now = r.now || Date.now();
+  document.getElementById('tb-list').innerHTML = `<h4>さいきん はっこうした あいことば（24じかん）</h4><table class="tv-table rw-table"><thead><tr><th scope="col">あいことば</th><th scope="col">つかえる まで</th><th scope="col">つかった 人</th></tr></thead>
+    <tbody>${r.rows.map((x) => `<tr data-tbw="${esc(x.w)}" class="${x.until < now ? 'rw-old' : ''}"><td>${esc(x.w)}</td><td>${x.until < now ? 'おわり' : when(x.until)}</td><td class="tv-n" data-got="${x.got}">${x.got}人</td></tr>`).join('')}</tbody></table>`;
 }
 // ---- 第57弾：ミニイベント（先生だけ。サーバーでも しらべる。docs/SANSU_ORIPA.md 57章）----
 // 「○月○日から ○月○日まで、○○を とくと コイン ○ばい」。たんげんは がくしゅうの たんげん だけ。ばいりつは 2・3・5・10（コイン だけ。せいちょうポイントは かけない）

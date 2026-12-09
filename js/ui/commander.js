@@ -202,7 +202,7 @@ export async function commanderMenu(back) {
 // ---- 塔の 統率者戦（2026-10-26）：すきな 伝説の クリーチャーを 統率者に えらぶ（デモ なので ぜんぶ えらべる） ----
 const LEGEND_TABS = [['all', 'すべて'], ['W', '白'], ['U', '青'], ['K', '黒'], ['R', '赤'], ['G', '緑'], ['multi', '多色'], ['C', 'むしょく']];
 const ORDER = 'WUKRG';
-export const legendCreatures = () => [...new Map(SETS.flatMap((st) => st.cards).filter((d) => d.legend && (d.types || []).includes('creature')).map((d) => [d.id, d])).values()]
+export const legendCreatures = () => [...new Map(SETS.flatMap((st) => st.cards).filter((d) => d.legend && !d.tabi && (d.types || []).includes('creature')).map((d) => [d.id, d])).values()]
   .sort((a, b) => { const ca = colorsOf(a), cb = colorsOf(b); const k = (cs) => (cs.length === 1 ? ORDER.indexOf(cs[0]) : cs.length ? 5 + cs.length : 9); return k(ca) - k(cb) || ca.join('').localeCompare(cb.join('')) || a.cost - b.cost; });
 export const cmdColorText = colorText;
 // o.only(def)：えらべる ものだけ（こうちくモード：もって いる 伝説の クリーチャー）

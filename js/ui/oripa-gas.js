@@ -96,6 +96,10 @@ export const gameUpdate = () => call('mtgAdminUpdate', undefined, 300000);
 export const rewardIssue = (k, n) => call('mtgRewardIssue', { k, n }, 30000);
 export const rewardList = () => call('mtgRewardList', undefined, 30000);
 export const rewardClaim = (c, wait) => call('mtgRewardClaim', { c, wait: !!wait }, 30000);
+// 第58弾：たびびとの あいことば（先生が 発行・子どもが ？？？で 入れる）
+export const tabiIssue = () => call('mtgTabiIssue', undefined, 30000);
+export const tabiList = () => call('mtgTabiList', undefined, 30000);
+export const tabiClaim = (w) => call('mtgTabiClaim', { w }, 30000);
 // いまの セーブで おわらせる（テスト・「はじめから やりなおす」の あとなど）
 export const oripaFlush = flush;
 

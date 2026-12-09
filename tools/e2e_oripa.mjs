@@ -3076,6 +3076,103 @@ check('はじめから やりなおす：コイン 200・せいちょうポイ�
   await pg.evaluate(() => window.__oripaTest.evClear());
   await pg.close();
 }
+// ---- 第58弾：たびびとの ちょうせん（単体版では あいことばは つかえない。#dbg で セーブに 1じかんを 入れて しらべる。docs/SANSU_ORIPA.md 58章）----
+{
+  const pg = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true });
+  await pg.addInitScript(() => { window.__pbNoWait = true; window.__pbNoBp = true; window.__tabiCutMs = 80; });
+  pg.on('pageerror', (e) => errors.push(e.message));
+  pg.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  await pg.goto(url); await pg.evaluate(() => localStorage.clear()); await pg.reload(); await pg.locator('.oripa-doors').waitFor();
+  const st = () => pg.evaluate((k) => JSON.parse(localStorage.getItem(k)), KEY);
+  const sheetT = () => pg.evaluate(() => document.querySelector('#sheet:not([hidden]) .sheet-title')?.textContent || '');
+  const sheetOk = async () => { for (let i = 0; i < 20 && !(await pg.locator('#sheet:not([hidden]) button').count()); i++) await pg.waitForTimeout(100); const t = await sheetT(); await pg.locator('#sheet:not([hidden]) button').first().click(); await pg.waitForTimeout(200); return t; };
+  const tabi = (t) => pg.evaluate((x) => { window.__tabiTest.set(x); window.__tabiTest.home(); }, t);
+  const log = () => pg.evaluate(() => (globalThis.__tabiLog || []).map((x) => `${x.npc}:${x.scene}`));
+  // ① 単体版：あいことば（ひらがな）は つかえない（サーバーが ない）。かなの キーボードも 出さない
+  await pg.click('.oripa-doors [data-go=gate]'); await pg.locator('main.pop-gate').waitFor();
+  const kb0 = await pg.locator('[data-kb]').count();
+  await pg.evaluate(() => { for (const k of 'あかいねこ') document.dispatchEvent(new KeyboardEvent('keydown', { key: k })); document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' })); });
+  await pg.waitForTimeout(200);
+  const e0 = await pg.locator('.pop-err').getAttribute('data-err').catch(() => '');
+  check('第58弾 たびびと：単体版では あいことば（ひらがな）は つかえない（かなの キーボード なし・「サーバーに つながって いる ときだけ」）', kb0 === 0 && e0 === 'tbgas' && !(await st()).tabi, e0);
+  await pg.click('[data-back]');
+  // ② 1じかんの あいだ だけ ホームに パネル（のこり 時間）。TCGの ことば なし
+  const now = await pg.evaluate(() => Date.now());
+  check('第58弾 たびびと：あそべる 時間で ない ときは ホームに パネルが ない', !(await pg.locator('[data-go=tabi]').count()));
+  await tabi({ until: now + 3600e3, seen: now, got: ['a:1'], wins: {} });
+  const pnl = (await pg.locator('[data-go=tabi]').innerText().catch(() => '')).replace(/\s+/g, ' ');
+  check('第58弾 たびびと：あそべる 1じかんは ホームに「たびびとの ちょうせん」（のこり ○ふん）・TCGの ことば なし', /たびびとの ちょうせん/.test(pnl) && /のこり 60ふん/.test(pnl) && !tcgWords(pnl).length, pnl);
+  // ③ デッキ：色 → 3しゅるい（こうかの 文が 出る）→ 10しゅるい × 2
+  const w0 = Object.entries((await st()).cards).filter(([id, n]) => n > 0 && BY_ID[id]?.color === 'W' && !BY_ID[id].basic).length; // はじめの デッキの 白の カード（w0しゅるい）
+  await pg.evaluate((k) => { const s = JSON.parse(localStorage.getItem(k)); s.cards = { ...s.cards, WU01: 1, U08: 1, U40: 1, U17: 1, U37: 1 }; localStorage.setItem(k, JSON.stringify(s)); }, KEY);
+  await pg.reload(); await pg.locator('.oripa-doors').waitFor();
+  await pg.click('[data-go=tabi]'); await pg.locator('main.tb-menu').waitFor();
+  const m0 = (await pg.locator('main').innerText()).replace(/\s+/g, ' ');
+  check('第58弾 たびびと：メニュー（のこり 時間・たびびと 4人・★0／3・デッキが ない うちは えらべない）', /のこり 5\dふん|のこり 60ふん/.test(m0) && (await pg.locator('[data-npc]').count()) === 4 && (await pg.locator('[data-npc]:disabled').count()) === 4 && /★0／3/.test(m0), m0.slice(0, 120));
+  await pg.click('[data-build]'); await pg.locator('.tb-cols').waitFor();
+  const colW = await pg.locator('[data-col=W]').innerText(), colU = await pg.locator('[data-col=U]').innerText();
+  check('第58弾 たびびと：多色（白青）の カードは 白にも 青にも かぞえる', colW.replace(/\s+/g, ' ').includes(`もって いる ${w0 + 1}しゅるい`) && /もって いる 5しゅるい/.test(colU.replace(/\s+/g, ' ')), `${colW} / ${colU}`.replace(/\s+/g, ' '));
+  await pg.click('[data-col=U]'); await pg.locator('main.tb-pick').waitFor();
+  const full = await pg.evaluate(() => [...document.querySelectorAll('.tb-pool .card')].filter((e) => !e.classList.contains('plain')).length);
+  check('第58弾 たびびと：この モードでは カードの こうかを ぜんぶ 出す（plain で ない）', full === 5 && (await pg.locator('.tb-pool .card.plain').count()) === 0, String(full));
+  await pg.click('[data-info="U08"]'); await pg.waitForTimeout(200);
+  const sh = await pg.evaluate(() => { const c = document.querySelector('#sheet:not([hidden])').cloneNode(true); c.querySelectorAll('rt').forEach((r) => r.remove()); return c.textContent.replace(/\s+/g, ''); });
+  await sheetOk();
+  check('第58弾 たびびと：「？」で カードの こうかの 文を ぜんぶ 見られる', !!ruleBit('U08') && sh.includes(ruleBit('U08')), ruleBit('U08'));
+  for (const id of ['WU01', 'U08', 'U40']) await pg.click(`[data-pick="${id}"]`);
+  await pg.click('[data-make]'); await sheetOk(); await pg.locator('main.tb-menu').waitFor();
+  const d1 = (await st()).tabi.deck;
+  check('第58弾 たびびと：えらんだ 3しゅるい ＋ もって いる のこり 2しゅるい ＋ 青の きほんカード 5しゅるい（2まいずつ 20まい）', d1.col === 'U' && ['WU01', 'U08', 'U40'].every((id) => d1.ids.includes(id)) && d1.ids.filter((id) => id === 'TB12').length === 5 && d1.basic === 5 && (await pg.locator('.tb-dc').count()) === 10, JSON.stringify(d1));
+  await pg.click('[data-build]'); await pg.click('[data-col=W]'); await pg.click('[data-pick="WU01"]');
+  for (const b of (await pg.locator('[data-pick]:not([data-pick="WU01"])').all()).slice(0, 2)) await b.click();
+  await pg.click('[data-make]'); await sheetOk(); await pg.locator('main.tb-menu').waitFor();
+  const d2 = (await st()).tabi.deck;
+  check('第58弾 たびびと：色を かえて つくりなおせる（白：多色の WU01 も えらべる・たりない ぶんは 白の きほんカード）', d2.col === 'W' && d2.ids[0] === 'WU01' && d2.basic === Math.max(0, 10 - (w0 + 1)) && d2.ids.filter((id) => id === 'TB11').length === d2.basic, JSON.stringify(d2));
+  // ④ しょうぶ：えらんだ とき・はじめの カットイン（たびびとの 絵 ＋ せりふ）→ 本編の バトル
+  await pg.evaluate(() => { window.__tabiCutMs = 4000; });
+  await pg.click('[data-npc=jace]');
+  await pg.locator('#tabi-cut[data-scene=pick]').waitFor();
+  const cut = await pg.evaluate(() => { const c = document.getElementById('tabi-cut'); return { img: c.querySelector('img')?.naturalWidth || 0, who: c.querySelector('.tc-who').textContent, line: c.querySelector('.tc-line').textContent }; });
+  await pg.screenshot({ path: `${out}/oripa_58_cut.png` });
+  await pg.locator('#tabi-cut').click(); await pg.evaluate(() => { window.__tabiCutMs = 80; });
+  check('第58弾 たびびと：えらんだ ときの カットイン（ジェイスの 絵・名前・せりふ）・タップで とじる', cut.img > 0 && cut.who === 'ジェイス' && cut.line.length > 5 && !(await pg.locator('#tabi-cut').count()), JSON.stringify(cut));
+  const vs = await sheetT();
+  await sheetOk();
+  await pg.locator('.battle').waitFor(); await pg.waitForTimeout(600);
+  const bt = (await pg.locator('.bt-title').innerText()).replace(/\s+/g, ' ');
+  check('第58弾 たびびと：しょうぶ → 本編の バトル（あいて ジェイス）・はじめの カットイン', /ジェイスと しょうぶ/.test(vs) && /ジェイス/.test(bt) && (await log()).join() === 'jace:pick,jace:start', `${vs} ${bt} ${(await log()).join()}`);
+  await pg.screenshot({ path: `${out}/oripa_58_battle.png` });
+  // ⑤ バトルの とちゅうで 1じかんが おわっても、その バトルは つづく（かったら ほうしゅうも もらえる）→ おわった あと メニューで「じかん おわり」
+  await pg.evaluate((k) => { const s = JSON.parse(localStorage.getItem(k)); window.__tabiTest.set({ ...s.tabi, until: Date.now() - 1000 }); }, KEY);
+  await pg.waitForTimeout(1500);
+  const still = await pg.locator('.battle').count();
+  const gp0 = (await st()).gp;
+  await pg.evaluate(() => { window.__tabiTest.end('jace', true); });
+  const t1 = await sheetOk(); const t2 = await sheetOk();
+  const s5 = await st();
+  check('第58弾 たびびと：とちゅうで 時間に なっても バトルは つづく・かったら GP ＋2・そのあと「じかん おわり」で ホームへ', still === 1 && t1 === 'かった！' && t2 === 'じかん おわり' && s5.gp === gp0 + 2 && s5.tabi.wins.jace === 1 && (await pg.locator('.oripa-doors').count()) === 1 && !(await pg.locator('[data-go=tabi]').count()), `${still} ${t1} ${t2} ${s5.gp - gp0}`);
+  // ⑥ 3回 かつと 分身の レジェンド（ずっと のこる・バインダーにも）・★3／3。コインは ふえない
+  await tabi({ ...s5.tabi, until: Date.now() + 3600e3, seen: Date.now() });
+  await pg.click('[data-go=tabi]'); await pg.locator('main.tb-menu').waitFor();
+  const pts0 = (await st()).pts, gp1 = (await st()).gp;
+  await pg.evaluate(() => { window.__tabiTest.end('jace', true); }); await sheetOk(); await pg.locator('main.tb-menu').waitFor();
+  await pg.evaluate(() => { window.__tabiTest.end('jace', true); });
+  const k1 = await sheetOk();
+  await pg.locator('#tabi-cut[data-scene=legend], .sheet .tb-legend').first().waitFor().catch(() => {});
+  const k2 = await sheetOk(); await pg.locator('main.tb-menu').waitFor();
+  const s6 = await st(), star = (await pg.locator('[data-npc=jace] .tb-star').innerText()).replace(/\s+/g, ' ');
+  check('第58弾 たびびと：3回めの かちで GP ＋5 と ジェイスの 分身（TB02）・★3／3・コインは ふえない', k1 === 'かった！' && k2 === 'レジェンド ゲット！' && s6.cards.TB02 === 1 && s6.gp === gp1 + 2 + 5 && s6.pts === pts0 && /★3／3/.test(star) && s6.tabi.wins.jace === 3, `${k1} ${k2} ${s6.gp - gp1} ${star}`);
+  const lg = await log();
+  check('第58弾 たびびと：かち・レジェンドの せりふ', lg.filter((x) => x === 'jace:win').length === 3 && lg.includes('jace:legend'), lg.join());
+  await pg.evaluate(() => { window.__tabiTest.end('jace', false); }); const k3 = await sheetOk(); await pg.locator('main.tb-menu').waitFor();
+  check('第58弾 たびびと：まけた ときは せりふ と おしらせ だけ（なにも へらない・ふえない）', k3 === 'まけて しまった' && (await st()).gp === s6.gp && (await log()).includes('jace:lose'));
+  await pg.click('[data-back]'); await pg.locator('.oripa-doors').waitFor();
+  await pg.click('.oripa-doors [data-go=binder]'); await pg.waitForTimeout(300);
+  let bd = false;
+  for (let i = 0; i < 40 && !bd; i++) { bd = (await pg.locator('[data-card="TB02"]').count()) > 0; if (!bd) { if (!(await pg.locator('[data-next]:not([disabled])').count())) break; await pg.click('[data-next]'); await pg.waitForTimeout(60); } }
+  check('第58弾 たびびと：もらった レジェンドは がくしゅうモードの カードバインダーにも のる', bd);
+  await pg.close();
+}
 check('そとへの 通信が ない（この ファイル 1つ だけ）', outside.length === 0, outside.slice(0, 3).join(' '));
 check('エラーが 出ない', errors.length === 0, errors.slice(0, 3).join(' ｜ '));
 await browser.close();

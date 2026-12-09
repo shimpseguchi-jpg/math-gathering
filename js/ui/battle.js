@@ -95,7 +95,7 @@ const isSpell = (d) => d.types.includes('instant') || d.types.includes('sorcery'
 
 export function startBattle(o) {
   const floor = o.floor || FLOORS[o.floorId]();
-  B = { mode: 'main', phase: 1, combatDone: false, busy: false, onEnd: o.onEnd, quit: o.quit, floorName: o.floorName, sel: new Map(), atk: [], blocks: new Map(), blockMap: new Map(), seen: 0, lore: new Set(), cutSeen: new Set() };
+  B = { mode: 'main', phase: 1, combatDone: false, busy: false, onEnd: o.onEnd, quit: o.quit, floorName: o.floorName, sel: new Map(), atk: [], blocks: new Map(), blockMap: new Map(), seen: 0, lore: new Set(), cutSeen: new Set(), hook: o.hook || null }; // hook（第58弾）：{ turn(s)（じぶんの ターンの はじめ）, over(s)（けっかの まえ）} どちらも Promise を かえして よい
   cutClear();
   B.s = newGame({ deck: o.deck, floor, diff: o.diff, seed: o.seed ?? Math.floor(Math.random() * 1e9), ai: humanAI(), log: true, emblem: o.emblem, bless: o.bless, buff: o.buff, cmd: o.cmd, cmdOpt: o.cmdOpt, life: o.life });
   // チュートリアル（o.tutorial：ボタンを しぼる）・ストーリーの コーチ（o.coach：ことばだけ。どの そうさも できる）
@@ -353,6 +353,7 @@ async function startTurn() {
   if (checkOver()) return;
   render();
   fx.banner('あなたの ターン');
+  if (B.hook?.turn) { B.busy = true; try { await B.hook.turn(s); } finally { B.busy = false; } if (B?.s === s && !s.over) render(); } // 第58弾：たびびとの せりふ
 }
 
 async function endTurn() {
@@ -408,14 +409,15 @@ function checkOver(lines) {
   render();
   const win = s.over === 'win', draw = s.over === 'draw';
   const winText = s.floor.winText || 'かった！'; // 次元渡りの 侵略者の ボスは「勝利……？」（いつか レイドの ボスで もどって くる かも。2026-11-05）
-  fx.result(win ? 'win' : draw ? 'draw' : 'lose', win ? winText : undefined).then(() => sheet0(`${lines ? `<ol class="elog">${lines.map((l) => `<li>${ruby(l)}</li>`).join('')}</ol>` : ''}<p class="big-result ${win ? 'win' : draw ? 'draw' : 'lose'}">${win ? winText : draw ? 'ひきわけ' : 'まけた…'}</p><p>${s.stats.playerTurns}ターン　ぴったり ${s.stats.exact}回</p>${sayBox(s.floor.lines?.[s.over])}`,
+  const pre = B.hook?.over ? Promise.resolve(B.hook.over(s)).catch(() => {}) : Promise.resolve(); // 第58弾：とどめの せりふ
+  pre.then(() => fx.result(win ? 'win' : draw ? 'draw' : 'lose', win ? winText : undefined).then(() => sheet0(`${lines ? `<ol class="elog">${lines.map((l) => `<li>${ruby(l)}</li>`).join('')}</ol>` : ''}<p class="big-result ${win ? 'win' : draw ? 'draw' : 'lose'}">${win ? winText : draw ? 'ひきわけ' : 'まけた…'}</p><p>${s.stats.playerTurns}ターン　ぴったり ${s.stats.exact}回</p>${sayBox(s.floor.lines?.[s.over])}`,
     [{ label: 'つぎへ', value: 1, kind: 'primary' }], { title: B.floorName, dismiss: false })
     .then(() => B.onEnd({
       win, draw, turns: s.stats.playerTurns, exact: s.stats.exact, phase: s.stats.phase, cmdFinish: !!s.cmdFinish, finisher: s.finisher || null,
       // トロフィー用
       potions: s.P.hand.filter((c) => c.def.potion).map((c) => c.def.id), // 次元渡り：使わなかった ポーション
       life: s.P.life, floor: s.floor.id, exactTurnMax: s.stats.exactTurnMax || 0, bigHit: s.stats.bigHit || 0, maxPower: s.stats.maxPower || 0, maxCreatures: s.stats.maxCreatures || 0,
-    })));
+    }))));
   return true;
 }
 
