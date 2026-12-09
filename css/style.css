@@ -2283,7 +2283,7 @@ main.gacha.lavish .big-card.legend { animation: gx-leg 1.2s ease-in-out infinite
 .lq-danb b { font-size: 22px; font-weight: 900; } .lq-danb small { font-size: 12px; color: #8a6d1d; }
 .lq-danb:active { transform: translateY(3px); box-shadow: 0 1px 0 #f0c869; }
 .lq-dan-chip { display: inline-block; margin-left: 6px; padding: 2px 10px; border-radius: 999px; background: #ffd166; color: #5b3a00; font-style: normal; font-size: 0.62em; font-weight: 900; vertical-align: 0.15em; letter-spacing: 0; }
-.lq-dans { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
+.lq-dans, .lq-kdans { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
 .lq-dan { width: 100%; display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: 12px; align-items: center; text-align: left; padding: 12px 14px; border: 3px solid #e6defa; border-radius: 18px; background: #fff; box-shadow: var(--pop-sh, 0 4px 0 rgba(0,0,0,.08)); font: inherit; color: var(--ink, #333); cursor: pointer; touch-action: manipulation; }
 .lq-dan b { grid-row: 1 / span 2; font-size: 22px; font-weight: 900; color: #5b4bd6; white-space: nowrap; }
 .lq-dan span { font-weight: 800; font-size: 15px; } .lq-dan small { color: #8b84a8; font-size: 14px; }

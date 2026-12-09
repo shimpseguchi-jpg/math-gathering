@@ -190,7 +190,7 @@ function kPickHTML(x, kser) {
   const open = kOpen(), k = x.k;
   return `<h3 class="lq-ksec" id="lq-ksec">かけざんの ひゃくます（K1〜K5）</h3>
     ${open ? '' : '<p class="lq-klock" id="lq-klock">🔒 「かけざん」の たんげんが ひらくと えらべるよ</p>'}
-    <ol class="lq-dans lq-kdans">${DAN[HYK].map(([n, ex], i) => (open
+    <ol class="lq-kdans">${DAN[HYK].map(([n, ex], i) => (open
       ? `<li><button type="button" class="lq-dan ${kser && i + 1 === k.dan ? 'on' : ''}" data-kdan="${i + 1}"><b>K${i + 1}</b><span>${esc(n)}</span><small>れい ${esc(ex)}${k.bt?.[i + 1] ? `・ベスト ${fmtT(k.bt[i + 1])}` : ''}</small></button></li>`
       : `<li><button type="button" class="lq-dan lock" data-klock="${i + 1}" aria-disabled="true"><b>🔒 K${i + 1}</b><span>${esc(n)}</span><small>かけざんが ひらくと えらべる</small></button></li>`)).join('')}</ol>`;
 }
