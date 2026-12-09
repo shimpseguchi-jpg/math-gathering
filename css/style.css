@@ -2598,6 +2598,12 @@ main.tv { max-width: 1180px; margin-inline: auto; }
 .lq-dan.lock { opacity: 0.55; border-style: dashed; cursor: default; }
 /* 第54弾：ひゃくますの だんを えらぶ 画面の「かけざんの ひゃくます（K1〜K5）」。かぎの ときは あんない */
 .lq-ksec { margin: 22px 0 8px; font-size: 20px; font-weight: 900; color: #5b4bd6; }
+.hy-grid .hy-q { cursor: pointer; padding: 0; font: inherit; font-weight: 900; font-size: calc(var(--s) * 0.46); touch-action: manipulation; color: #c2410c; background: #fff3e0; border: 2px dashed #fb923c; } /* 第56弾：かくれた じく */
+.hy-grid .hy-q.sel { background: #ffd166; border-style: solid; border-color: #f59e0b; color: #5b3a00; }
+.hy-grid .hy-q.ok { background: #d9f7e3; border: 2px solid #34c06a; color: #11703a; }
+.hy-grid .hy-q.ng { background: #ffe1e1; border: 2px solid #ef4444; color: #b91c1c; }
+.hy-grid .hy-x.giv { background: #eef2ff; color: #3730a3; font-weight: 900; border-style: solid; } /* さいしょから 出て いる マス */
+.hy-grid .hy-x.wait { background: repeating-linear-gradient(45deg, #faf7ff, #faf7ff 6px, #f1ecff 6px, #f1ecff 12px); }
 .ta-score { font-weight: 900; font-size: 16px; color: #5b4bd6; white-space: nowrap; } .ta-time { font-variant-numeric: tabular-nums; }
 .lq-klock { margin: 0 0 10px; padding: 10px 14px; border-radius: 14px; background: #fff7d6; border: 2px solid #ffd166; font-weight: 800; font-size: 16px; color: #6b4a00; }
 .lq-dstars.gate { font-size: 13px; font-weight: 800; color: #8c7bb5; }
