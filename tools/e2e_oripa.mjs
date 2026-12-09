@@ -2773,6 +2773,120 @@ check('はじめから やりなおす：コイン 200・せいちょうポイ�
   check('第54弾 かけざん ひゃくます iPad よこ：K5（10×10）が 1画面・タップの かさなり なし', ipq.mode === 'hyakuK' && ipq.hyaku.n === 10 && ipsh <= 820 && !iptp.pairs.length && !iptp.near.length, JSON.stringify({ ipsh, tp: iptp.pairs.concat(iptp.near).map((x) => `${x.a}×${x.b}`) }));
   await ip.close();
 }
+// ---- 第55弾：ひゃくます れんぞくタイムアタック（3ぷん・5×5 を つぎつぎ。docs/SANSU_ORIPA.md 55章）----
+{
+  const { tapOverlaps, navCheck } = await import(pathToFileURL(join(ROOT, 'tools/tapcheck.mjs')).href);
+  const pg = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true });
+  await pg.clock.install(); // じかんを すすめて「3ぷんで おわる」を たしかめる（ふだんは ふつうに すすむ）
+  await pg.addInitScript(() => { window.__pbNoWait = true; window.__pbNoBp = true; });
+  pg.on('pageerror', (e) => errors.push(e.message));
+  pg.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  await pg.goto(url); await pg.evaluate(() => localStorage.clear()); await pg.reload(); await pg.locator('.oripa-doors').waitFor();
+  const st = () => pg.evaluate((k) => JSON.parse(localStorage.getItem(k)), KEY);
+  const seed = async (src) => { await pg.evaluate(([k, s]) => { const v = JSON.parse(localStorage.getItem(k)); new Function('v', s)(v); localStorage.setItem(k, JSON.stringify(v)); }, [KEY, src]); await pg.reload(); await pg.locator('.oripa-doors').waitFor(); await pg.click('.oripa-doors [data-go=learn]'); await pg.locator('.lq-menu').waitFor(); };
+  const pk = () => pg.evaluate(() => window.__oripaTest.peek());
+  const ansOf = (g, k) => { const [i, j] = k.split('-').map(Number); return g.op === '+' ? g.rows[i] + g.cols[j] : g.rows[i] - g.cols[j]; };
+  const wrongOf = (a) => (String(a + 1).length === String(a).length ? a + 1 : a - 1);
+  const typeIn = async (v) => { for (const ch of String(v)) await pg.click(`[data-key="${ch}"]`); };
+  const cur = async () => { const q = await pk(); return { q, g: q.hyaku, k: q.hyaku.sel, a: ansOf(q.hyaku, q.hyaku.sel) }; };
+  // いまの グリッドの のこりを ぜんぶ せいかいで うめる（はやく）
+  const fillGrid = () => pg.evaluate(() => { const g0 = window.__oripaTest.peek().ta.grids; for (let s = 0; s < 60; s++) { const q = window.__oripaTest.peek(); if (q.done || q.ta.grids > g0) break; const g = q.hyaku, k = g.sel, [i, j] = k.split('-').map(Number), a = g.op === '+' ? g.rows[i] + g.cols[j] : g.rows[i] - g.cols[j]; if (g.ng[k]) document.querySelector('[data-del]').click(); for (const ch of String(a)) document.querySelector(`[data-key="${ch}"]`).click(); } });
+  const toPick = async () => { if (await pg.locator('[data-menu]').count()) await pg.locator('[data-menu]').first().click(); await pg.locator('.lq-menu').waitFor(); await pg.click('[data-dpick=hyaku]'); await pg.locator('.lq-danpick').waitFor(); };
+  // ① 入口：ひゃくますの「だんを えらぶ」の 下に「れんぞくタイムアタック（3ぷん）」・たしざん／ひきざんを えらぶ
+  await pg.click('.oripa-doors [data-go=learn]'); await pg.locator('.lq-menu').waitFor();
+  await seed('delete v.learn.units.hyaku; v.learn.combo = 0;');
+  await toPick();
+  const tp0 = await pg.evaluate(() => ({ sec: document.querySelector('#lq-tsec')?.textContent || '', btn: [...document.querySelectorAll('[data-ta]')].map((b) => b.dataset.ta + ':' + b.textContent.replace(/\s+/g, ' ')) }));
+  await pg.locator('#lq-tsec').scrollIntoViewIfNeeded(); await pg.screenshot({ path: `${out}/oripa_55_pick.png` });
+  check('第55弾 タイムアタック：ひゃくますの だんを えらぶ 画面に「れんぞくタイムアタック（3ぷん）」。たしざん・ひきざんを えらんで はじめる（かけざんが まだでも えらべる）',
+    /れんぞくタイムアタック（3ぷん）/.test(tp0.sec) && tp0.btn.length === 2 && /^add:たしざん/.test(tp0.btn[0]) && /^sub:ひきざん/.test(tp0.btn[1]) && !/ベスト/.test(tp0.btn.join()), JSON.stringify(tp0));
+  const c0 = (await st()).pts, hd0 = (await st()).learn.units.hyaku?.dan ?? 1;
+  // ② たしざんで スタート：3ぷん・5×5（1〜9）・のこり じかんの ひょうじ
+  await pg.click('[data-ta=add]'); await pg.locator('#hy-grid').waitFor();
+  const q0 = await pk(), t0 = await pg.locator('#hy-time').innerText(), h0 = (await pg.locator('.lq-top h2').innerText()).replace(/\s+/g, '');
+  check('第55弾 タイムアタック：はじめると 3ぷん（のこり 3:00 から へる）・5×5 の たしざん（じくは 1〜9）・見出しは「れんぞくタイムアタック」と「たしざん」',
+    q0.mode === 'hyakuT' && q0.ta.op === 'add' && q0.ta.ms === 180000 && q0.ta.left > 179000 && q0.ta.grids === 0 && q0.ta.ok === 0 && q0.hyaku.n === 5 && q0.hyaku.op === '+' && [...q0.hyaku.rows, ...q0.hyaku.cols].every((x) => x >= 1 && x <= 9) && /のこり (3:00|2:59)/.test(t0) && /れんぞくタイムアタック/.test(h0) && /たしざん/.test(h0) && (await pg.locator('#hy-grid .hy-x').count()) === 25, `${t0}｜${h0}`);
+  // ③ マスの はんてい：せいかい（みどり・コイン 2・スコア 1）／まちがい（赤・れんぞく 0・コイン なし）→ なおしても スコアに 入らない
+  let c = await cur(); await typeIn(c.a);
+  const q1 = await pk(), s1 = await st();
+  c = await cur(); await typeIn(wrongOf(c.a)); const q2 = await pk(), s2 = await st(), cls2 = await pg.locator(`[data-hyc="${c.k}"]`).getAttribute('class');
+  await typeIn(c.a); const q3 = await pk(), s3 = await st();
+  check('第55弾 タイムアタック：せいかいは みどり（コイン 2・スコア 1）。まちがいは 赤（れんぞく 0・コイン なし）・なおしても スコア・コインに 入らない',
+    q1.hyaku.fix['0-0'] && s1.pts === c0 + 2 && q1.ta.ok === 1 && s1.learn.combo === 1 && q2.hyaku.ng[c.k] && /\bng\b/.test(cls2) && s2.learn.combo === 0 && s2.pts === s1.pts && q3.hyaku.fix[c.k] && q3.ta.ok === 1 && s3.pts === s1.pts && s3.learn.units.hyaku.ok === 1, JSON.stringify({ d: s1.pts - c0, ok: q3.ta.ok }));
+  // フィーバー（れんぞく 5 → 1マス 4コイン）
+  await pg.evaluate(() => window.__oripaTest.poke({ combo: 4 }));
+  c = await cur(); const p5 = (await st()).pts; await typeIn(c.a); const s5 = await st();
+  check('第55弾 タイムアタック：フィーバーの ばいりつ（れんぞく 5 → 1マス 2×2＝4コイン）', s5.pts === p5 + 4 && s5.learn.combo === 5, `${s5.pts - p5}`);
+  const tp = await tapOverlaps(pg), nv = await navCheck(pg), sh = await pg.evaluate(() => document.scrollingElement.scrollHeight);
+  await pg.screenshot({ path: `${out}/oripa_55_play.png` });
+  check('第55弾 タイムアタック スマホ たて：1画面・タップの かさなり なし', sh <= 844 && !tp.pairs.length && !tp.near.length && nv.ok, JSON.stringify({ sh, tp: tp.pairs.concat(tp.near).map((x) => `${x.a}×${x.b}`), nv: nv.why }));
+  // ④ グリッドを ぜんぶ うめる → すぐ つぎの グリッド（かんそう画面は 出ない・じかんは つづく・とちゅうで スーパーフィーバーに さそわない）
+  const g1 = (await pk()).hyaku;
+  await fillGrid(); await pg.waitForTimeout(200);
+  const q4 = await pk(), s4 = await st();
+  await pg.clock.runFor(1500);
+  check('第55弾 タイムアタック：5×5 を ぜんぶ うめると すぐ つぎの グリッド（からっぽ・ちがう グリッド・左上から）。かんそう画面は 出ない・じかんは つづく・さそわない',
+    q4.ta.grids === 1 && !q4.done && !(await pg.locator('#ta-res').count()) && !(await pg.locator('#hy-res').count()) && Object.keys(q4.hyaku.fix).length === 0 && q4.hyaku.sel === '0-0' && (q4.hyaku.rows.join() + q4.hyaku.cols.join()) !== (g1.rows.join() + g1.cols.join()) && q4.ta.ok === 24 && q4.ta.left < q0.ta.left && q4.ta.t0 === q0.ta.t0 && !(await pg.locator('#lq-ask').count()) && s4.learn.units.hyaku.ok === 24, JSON.stringify({ g: q4.ta.grids, ok: q4.ta.ok, left: q4.ta.left }));
+  c = await cur(); await typeIn(c.a); // 2こめの グリッドに 1マス（スコア 25）
+  // ⑤ 3ぷんで おわる：のこり 0 → かんそう画面（できた グリッド・さいしょで せいかい・ベスト）。ベストは えんざん べつに セーブ
+  await pg.clock.runFor(170000); const q5a = await pk();
+  await pg.clock.runFor(10000); await pg.locator('#ta-res').waitFor();
+  const q5 = await pk(), s6 = await st(), res = (await pg.locator('#ta-res').innerText()).replace(/\s+/g, ' ');
+  await pg.screenshot({ path: `${out}/oripa_55_res.png` });
+  check('第55弾 タイムアタック：3ぷんで おわる（2:59 すぎでは まだ・3:00 で タイムアップ）。かんそう画面に できた グリッド・さいしょで せいかいした マス・たしざんの ベスト（はじめての きろく）',
+    !q5a.done && q5a.ta.left > 0 && q5.done && q5.ta.end && q5.ta.left === 0 && /タイムアップ/.test(res) && /できた グリッド 1 こ/.test(res) && /さいしょで せいかい 25 マス/.test(res) && /たしざんの ベスト 25 マス/.test(res) && /はじめての きろく/.test(res), `${res}｜${q5a.ta.left}`);
+  check('第55弾 タイムアタック：ベストは えんざん べつに セーブ（たしざん：25マス・1グリッド）。ひゃくますの だん（先生画面の 列）は かわらない・せいかいの マスは ひゃくますの きろくに 入る',
+    JSON.stringify(s6.learn.units.hyaku.ta) === '{"add":{"s":25,"g":1}}' && (s6.learn.units.hyaku.dan ?? 1) === hd0 && s6.learn.units.hyaku.ok === 25 && !tcgWords(res + (await pg.locator('main').innerText())).length, JSON.stringify(s6.learn.units.hyaku));
+  await pg.click('[data-key="1"]', { force: true }).catch(() => {}); const q5b = await pk();
+  check('第55弾 タイムアタック：おわった あとは マスに 入力 できない（数字の ボタンも ない）', !(await pg.locator('.lq-pad [data-key]').count()) && q5b.ta.ok === 25);
+  // ⑥ スーパーフィーバー：さそいは おわった あと（「もういちど」）だけ。はいると つぎの かいは 1マス 4ばい・まちがえると ふつうに もどる
+  const cmb = (await st()).learn.combo;
+  await pg.click('[data-tanext]'); await pg.locator('#lq-ask').waitFor();
+  const askT = await pg.locator('#lq-ask').innerText();
+  await pg.click('#lq-ask [data-v="1"]'); await pg.clock.runFor(2000); await pg.locator('#hy-grid').waitFor();
+  const q7 = await pk(), p7 = (await st()).pts;
+  c = await cur(); await typeIn(c.a); const s7 = await st();
+  c = await cur(); await typeIn(wrongOf(c.a)); const q8 = await pk();
+  await typeIn(c.a); c = await cur(); const p8 = (await st()).pts; await typeIn(c.a); const s8 = await st();
+  check('第55弾 タイムアタック：フィーバー中に おわる →「もういちど」で スーパーフィーバーに さそう（タイムアタックの せつめい）→ はいる：つぎの かいは 1マス 2×4＝8コイン・まちがえると ふつうに もどる（つぎの マスは 2コイン）',
+    cmb >= 5 && /スーパーフィーバー/.test(askT) && /4ばい/.test(askT) && q7.hell && q7.tier === 1 && q7.ta.grids === 0 && q7.ta.ok === 0 && q7.ta.left > 179000 && s7.pts === p7 + 8 && !q8.hell && q8.tier === 0 && s8.pts === p8 + 2, JSON.stringify({ cmb, d7: s7.pts - p7, d8: s8.pts - p8 }));
+  // とちゅうで もどる → その かいは おしまい（きろく しない）
+  await toPick(); await pg.clock.runFor(181000); const s9 = await st();
+  check('第55弾 タイムアタック：とちゅうで もどると その かいは おわり（ベストは かわらない・かんそう画面も 出ない）', JSON.stringify(s9.learn.units.hyaku.ta) === '{"add":{"s":25,"g":1}}' && !(await pg.locator('#ta-res').count()) && (await pg.locator('.lq-danpick').count()) === 1, JSON.stringify(s9.learn.units.hyaku.ta));
+  // ⑦ ひきざん：こたえが マイナスに ならない・ベストは たしざんと べつ。おそい（すくない）ときは かえない
+  const tpB = (await pg.locator('[data-ta=add]').innerText()).replace(/\s+/g, ' ');
+  await pg.click('[data-ta=sub]'); await pg.locator('#hy-grid').waitFor();
+  const subG = [];
+  for (let k = 0; k < 3; k++) { subG.push((await pk()).hyaku); await fillGrid(); }
+  await pg.clock.runFor(181000); await pg.locator('#ta-res').waitFor();
+  const qs = await pk(), ss = await st(), resS = (await pg.locator('#ta-res').innerText()).replace(/\s+/g, ' ');
+  const subOk = subG.every((g) => g.op === '-' && g.rows.every((r) => r >= 10 && r <= 18) && g.cols.every((x) => x >= 1 && x <= 9) && g.rows.every((r) => g.cols.every((x) => r - x >= 0)));
+  check('第55弾 タイムアタック ひきざん：グリッドが つぎつぎ かわる（3こ）・こたえは マイナスに ならない（左 10〜18 − 上 1〜9）。ベストは たしざんと べつ（ひきざん 75マス・3グリッド）。だんを えらぶ 画面に ベスト',
+    subOk && qs.ta.grids === 3 && qs.ta.ok === 75 && /ひきざんの ベスト 75 マス/.test(resS) && JSON.stringify(ss.learn.units.hyaku.ta) === '{"add":{"s":25,"g":1},"sub":{"s":75,"g":3}}' && /ベスト 25マス/.test(tpB), `${resS}｜${tpB}`);
+  await pg.click('[data-menu]'); await pg.locator('.lq-menu').waitFor(); await pg.click('[data-dpick=hyaku]'); await pg.locator('.lq-danpick').waitFor();
+  await pg.click('[data-ta=sub]'); await pg.locator('#hy-grid').waitFor(); c = await cur(); await typeIn(c.a);
+  await pg.clock.runFor(181000); await pg.locator('#ta-res').waitFor();
+  const sl = await st(), resL = (await pg.locator('#ta-res').innerText()).replace(/\s+/g, ' ');
+  check('第55弾 タイムアタック：ベストより すくない ときは ベストを かえない（ひきざんの ベスト 75 の まま）', sl.learn.units.hyaku.ta.sub.s === 75 && /ひきざんの ベスト 75 マス/.test(resL) && !/こうしん|はじめて/.test(resL), resL);
+  // ⑧ セーブの よみなおし：へんな あたいは なおす（まえの セーブ（ta なし）でも よめる）
+  await pg.click('[data-menu]'); await pg.locator('.lq-menu').waitFor();
+  await seed("v.learn.units.hyaku.ta = { add: { s: -3 }, sub: { s: 12.7, g: 'x' }, mul: { s: 5 } };");
+  await pg.click('[data-dpick=hyaku]'); await pg.locator('.lq-danpick').waitFor(); await pg.click('[data-ta=add]'); await pg.locator('#hy-grid').waitFor();
+  await pg.clock.runFor(181000); await pg.locator('#ta-res').waitFor(); const sf = await st();
+  check('第55弾 タイムアタック：セーブの へんな あたいは なおす（マイナス・しらない えんざんは すてる・はした は きりすて）', JSON.stringify(sf.learn.units.hyaku.ta) === '{"sub":{"s":12,"g":0},"add":{"s":0,"g":0}}', JSON.stringify(sf.learn.units.hyaku.ta));
+  await pg.close();
+  // ⑨ iPad よこ：1画面・タップの かさなり なし
+  const ip = await browser.newPage({ viewport: { width: 1180, height: 820 }, hasTouch: true });
+  await ip.addInitScript(() => { window.__pbNoWait = true; window.__pbNoBp = true; });
+  ip.on('pageerror', (e) => errors.push(e.message));
+  await ip.goto(url); await ip.locator('.oripa-doors').waitFor();
+  await ip.click('.oripa-doors [data-go=learn]'); await ip.locator('.lq-menu').waitFor();
+  await ip.click('[data-dpick=hyaku]'); await ip.locator('.lq-danpick').waitFor(); await ip.click('[data-ta=sub]'); await ip.locator('#hy-grid').waitFor(); await ip.waitForTimeout(450);
+  const ipsh = await ip.evaluate(() => document.scrollingElement.scrollHeight), iptp = await tapOverlaps(ip);
+  await ip.screenshot({ path: `${out}/oripa_55_ipad.png` });
+  check('第55弾 タイムアタック iPad よこ：1画面・タップの かさなり なし', ipsh <= 820 && !iptp.pairs.length && !iptp.near.length, JSON.stringify({ ipsh, tp: iptp.pairs.concat(iptp.near).map((x) => `${x.a}×${x.b}`) }));
+  await ip.close();
+}
 check('そとへの 通信が ない（この ファイル 1つ だけ）', outside.length === 0, outside.slice(0, 3).join(' '));
 check('エラーが 出ない', errors.length === 0, errors.slice(0, 3).join(' ｜ '));
 await browser.close();
