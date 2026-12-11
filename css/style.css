@@ -3201,3 +3201,10 @@ main.kt .kt-acts .btn { min-height: 56px; font-size: 18px; }
 @media (max-width: 520px) { .tabi-cut .tc-art { width: 96px; } }
 @keyframes tcIn { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .tabi-cut { animation: none; } }
+
+/* ---- 第59弾：かんたんバトル（がくしゅうモード）の バトル画面は、ターンで 背景の 色が かわる ----
+   画面ぜんたいの 背景（:root）に 色を つける。:root は 画面を かきかえても のこるので、ターンが かわると 0.5びょうで ふわっと かわる。
+   じぶんの ターン：あたたかい クリーム（#fff0d9）・あいての ターン：あわい 水色（#e1effa）。メニュー・「デッキを えらぶ」は いままで どおり */
+:root[data-theme="pop"]:has(main.eb-battle.eb-learn) { background: #fff0d9; transition: background-color 0.5s ease; }
+:root[data-theme="pop"]:has(main.eb-battle.eb-learn.foe-turn) { background-color: #e1effa; }
+:root[data-theme="pop"]:has(main.eb-battle.eb-learn) body { background: transparent; }

@@ -112,7 +112,8 @@ function render(msg) {
     const k = `${side}:${c.id}`;
     if (!c.def && hasArt(BY_ID[c.id]) && !B.cutSeen.has(k)) { B.cutSeen.add(k); cutIn(BY_ID[c.id], side === 'E'); }
   }
-  app().innerHTML = `<main class="pb oripa pop eb eb-battle ${s.who === 'E' ? 'foe-turn' : ''} ${B.opts?.cls || ''}">
+  // 第59弾：がくしゅうモード（opts なし）の バトル画面は、ターンで 画面の 背景の 色が かわる（eb-learn。じぶん：あたたかい 色・あいて：つめたい 色。css/style.css）
+  app().innerHTML = `<main class="pb oripa pop eb eb-battle ${s.who === 'E' ? 'foe-turn' : ''} ${B.opts ? B.opts.cls || '' : 'eb-learn'}">
     <div class="nav-row"><button type="button" class="btn ghost nav-back" data-quit="1" ${B.busy ? 'disabled' : ''}>◀ やめる</button>${B.opts?.head || ''}</div>
     <div class="eb-side eb-eside"><b class="eb-who">${face({ ...f, n: '' })}<span>${ruby(f.who)}</span></b>
       <span class="eb-life" id="eb-elife">ライフ <b>${s.E.life}</b></span><span class="eb-mana" id="eb-emana">マナ ${s.E.mana}/${s.E.max}</span>
