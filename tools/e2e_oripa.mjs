@@ -223,11 +223,13 @@ check('①c がくしゅうモード（TCGモードが ひらく まえ）から
   const waitMine = async (answer = 'ブロック しない') => { const asked = []; for (let i = 0; i < 300; i++) { if (await page.locator('#sheet:not([hidden]) .eb-ask').count()) { asked.push(await text('#sheet:not([hidden]) .sheet-body')); await sheetClick(answer); continue; } if (await page.locator('.eb-end').count()) break; const st = await ebs(); if (st && st.who === 'P' && !(await page.locator('[data-end]').isDisabled().catch(() => true))) break; await page.waitForTimeout(50); } return asked; };
   const pts0 = (await state()).pts;
   await page.click('.oripa-doors [data-go=easy]'); await page.locator('.eb-menu').waitFor(); await shot('01d_easy_menu');
+  { const mb = await page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor); check('第59弾 かんたんバトル：メニューの 背景は いままで どおり（#fff8ee）', mb === 'rgb(255, 248, 238)', mb); }
   const m0 = { foes: await page.locator('.eb-foe').count(), dis: await page.locator('.eb-foe:disabled').count(), names: await page.locator('.eb-foe .st-title').evaluateAll((xs) => xs.map((x) => x.innerText.replace(/\s+/g, ' '))), faces: await page.locator('.eb-foe img.pb-face').evaluateAll((xs) => xs.map((x) => x.naturalWidth)) };
   const menuT = await text('main');
   check('①d がくしゅうモードの ホームの「かんたんバトル」から 入れる（TCGモードは まだ ひらいて いない）。あいては ステージ 1 の 3人（顔グラ つき）。デッキを えらぶ まえは たたかえない。「TCGモード」の ことばは 出ない', (await state()).tcg === 0 && m0.foes === 3 && m0.dis === 3 && m0.names.join() === EASY_FOES.map((f) => f.who).join() && m0.faces.every((w) => w === 96) && !/TCG/.test(menuT), JSON.stringify(m0));
   // デッキを えらぶ：クリーチャー だけ えらべる（ほかは グレーで おせない）
   await page.click('[data-pick]'); await page.locator('.eb-pickscr').waitFor(); await shot('01d_easy_pick');
+  { const pb = await page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor); check('第59弾 かんたんバトル：「デッキを えらぶ」の 背景は いままで どおり（#fff8ee）', pb === 'rgb(255, 248, 238)', pb); }
   const pk = await page.evaluate(() => ({ on: [...document.querySelectorAll('.eb-opt[data-id]')].map((x) => [x.dataset.id, x.disabled]), no: [...document.querySelectorAll('.eb-opt.eb-no')].map((x) => [x.dataset.no, x.disabled, getComputedStyle(x).filter]) }));
   const stP = await state(), ownIn = [...TRIAL_SCOPE].filter((id) => stP.cards[id] > 0);
   const pickPlain = await plainOf('.eb-opt .card');
@@ -270,7 +272,19 @@ check('①c がくしゅうモード（TCGモードが ひらく まえ）から
   const toastT = await page.evaluate(() => document.getElementById('toast')?.textContent || ''), b3 = await ebs();
   check('①d コストぶんの マナで 出す（マナ 1 → 0）。マナが たりない カードは 出せない。出た ターンの クリーチャーは こうげき できない（タップしても こうげき しない）', stillBig === 1 && b2.P.mana === 0 && b2.P.bf.some((c) => c.uid === one && c.fresh) && /出た ターンは こうげき できない/.test(toastT) && b3.E.life === 8 && !b3.P.bf.find((c) => c.uid === one).tapped, JSON.stringify({ b2, toastT }));
   // ターンを おわる → あいての ターン → ターン 2（マナ 2/2）→ ターン 3（3/3）
+  // 第59弾：ターンで 画面の 背景の 色が かわる（じぶん：あたたかい クリーム #fff0d9・あいて：あわい 水色 #e1effa・0.5びょうで ふわっと）
+  const rootBg = () => page.evaluate(() => { const c = getComputedStyle(document.documentElement); return { bg: c.backgroundColor, tr: c.transitionProperty + ' ' + c.transitionDuration, foe: !!document.querySelector('main.eb-battle.foe-turn'), learn: !!document.querySelector('main.eb-battle.eb-learn') }; });
+  await page.waitForTimeout(600); const bgMe = await rootBg();
+  // テストでは あいての ターンが みじかい（navigator.webdriver で 40ms）ので、ここ だけ transition を とめて 色 そのものを 見る（0.5びょうは 上の bgMe.tr で 見る）
+  await page.evaluate(() => { const st = document.createElement('style'); st.id = 'e59-nofade'; st.textContent = ':root { transition: none !important; }'; document.head.append(st); });
+  await page.evaluate(() => { window.__bgLog = []; window.__bgT = setInterval(() => window.__bgLog.push({ foe: !!document.querySelector('main.eb-battle.foe-turn'), bg: getComputedStyle(document.documentElement).backgroundColor }), 40); });
   await page.click('[data-end]'); await waitMine();
+  await page.waitForTimeout(600);
+  const bgLog = await page.evaluate(() => { clearInterval(window.__bgT); document.getElementById('e59-nofade')?.remove(); return window.__bgLog; }), bgBack = await rootBg();
+  const foeBg = bgLog.filter((x) => x.foe).map((x) => x.bg), meBg = bgLog.filter((x) => !x.foe).map((x) => x.bg);
+  check('第59弾 かんたんバトル：じぶんの ターンは あたたかい 背景（#fff0d9）・あいての ターン（foe-turn）は あわい 水色（#e1effa）に ふわっと かわる（0.5びょう）→ じぶんの ターンで もどる',
+    bgMe.learn && !bgMe.foe && bgMe.bg === 'rgb(255, 240, 217)' && /background-color 0\.5s/.test(bgMe.tr) && foeBg.length > 0 && foeBg.every((x) => x === 'rgb(225, 239, 250)') && meBg.every((x) => x === 'rgb(255, 240, 217)') && !bgBack.foe && bgBack.bg === 'rgb(255, 240, 217)',
+    JSON.stringify({ bgMe, foe: [...new Set(foeBg)].slice(0, 4), me: [...new Set(meBg)].slice(0, 4), bgBack }));
   const t2 = await ebs();
   const alive = t2.P.bf.find((c) => c.uid === one);
   let atkOk = 'none';
