@@ -164,15 +164,15 @@ const tv = await T.page.evaluate(() => [...document.querySelectorAll('#tv-table 
 const taro = tv.find((r) => r[0] === '7'), hana = tv.find((r) => r[0] === '3');
 const thd = await T.page.evaluate(() => [...document.querySelectorAll('#tv-table thead th')].map((c) => c.innerText.replace(/\s+/g, '')).join());
 check('第30弾 先生画面：「コイン きょう・こんしゅう・こんげつ・ぜんぶ」「GP ぜんぶ」の 列。まえの セーブ（777コイン）は 777 から かぞえはじめ、あつめた ぶんが きょう・こんしゅう・こんげつに 入る',
-  /コインいま,GPいま,コインきょう,コインこんしゅう,コインこんげつ,コインぜんぶ,GPぜんぶ,カードけいさん,カードTCG,さいごのほぞん$/.test(thd) && taro?.[13] === String(ptsA - 777) && taro?.[14] === String(ptsA - 777) && taro?.[15] === String(ptsA - 777) && taro?.[16] === String(ptsA) && +taro?.[17] >= 5 && hana?.[16] != null,
-  JSON.stringify({ thd, taro: taro?.slice(10), ptsA }));
+  /コインいま,GPいま,コインきょう,コインこんしゅう,コインこんげつ,コインぜんぶ,GPぜんぶ,カードけいさん,カードTCG,さいごのほぞん$/.test(thd) && taro?.[14] === String(ptsA - 777) && taro?.[15] === String(ptsA - 777) && taro?.[16] === String(ptsA - 777) && taro?.[17] === String(ptsA) && +taro?.[18] >= 5 && hana?.[17] != null,
+  JSON.stringify({ thd, taro: taro?.slice(11), ptsA }));
 // 第43弾：カードの 収集率（けいさんモード＝がくしゅうモードの はんい 264しゅるい・TCGモード＝オリパで あつめられる カード 1365しゅるい）。「45%（118/264）」の かたち。カードの なまえは 出さない
 { const { trialPack, TRIAL_LEGENDS, packsFor } = await import(pathToFileURL(join(ROOT, 'js/data/packbattle.js')).href);
   const { BY_ID } = await import(pathToFileURL(join(ROOT, 'js/data/cards.js')).href);
   const LRN = new Set([...trialPack().ids, ...TRIAL_LEGENDS]), TCG = new Set([...packsFor().flatMap((p) => p.ids), ...LRN].filter((id) => BY_ID[id])), ALL = TCG.size;
   const rate = (mail, inR, n) => { const cs = mainOf(serverSave(mail))?.cards || {}; const h = Object.keys(cs).filter((id) => cs[id] > 0 && inR(id)).length; return `${Math.floor((h / n) * 100)}%（${h}/${n}）`; };
   const want = { tL: rate('taro@school.ed.jp', (id) => LRN.has(id), LRN.size), tT: rate('taro@school.ed.jp', (id) => TCG.has(id), ALL) };
-  const ns = (x) => (x || '').replace(/\s/g, ''), tvCol = { L: ns(taro?.[18]), T: ns(taro?.[19]), hL: ns(hana?.[18]), hT: ns(hana?.[19]), th: await T.page.locator('#tv-table thead th.tv-col').count(), names: await T.page.evaluate(() => document.getElementById('tv-table').innerText) };
+  const ns = (x) => (x || '').replace(/\s/g, ''), tvCol = { L: ns(taro?.[19]), T: ns(taro?.[20]), hL: ns(hana?.[19]), hT: ns(hana?.[20]), th: await T.page.locator('#tv-table thead th.tv-col').count(), names: await T.page.evaluate(() => document.getElementById('tv-table').innerText) };
   const anyCardName = Object.keys(mainOf(serverSave('taro@school.ed.jp'))?.cards || {}).some((id) => BY_ID[id] && tvCol.names.includes(BY_ID[id].name));
   check('第43弾 先生画面：カードの 収集率を 2つ（けいさんモード：がくしゅうモードで あつめられる 264しゅるい・TCGモード：オリパで あつめられる 1365しゅるい）。「45%（118/264）」の ように 率と 内わけ。カードの なまえは 出さない',
     tvCol.th === 2 && tvCol.L === want.tL && tvCol.T === want.tT && /\/264）$/.test(tvCol.L) && ALL === 1365 && /\/1365）$/.test(tvCol.T) && /^\d+%（\d+\/264）$/.test(tvCol.hL || '') && /^\d+%（\d+\//.test(tvCol.hT || '') && !anyCardName,
@@ -180,9 +180,10 @@ check('第30弾 先生画面：「コイン きょう・こんしゅう・こん
 check('第28弾 先生画面：ひきざんの つぎに「3つ いじょう」の 列（いまの だん・せいかい数・初クリア）', /^ばんごう,たしざん,ひきざん,3ついじょう,まぜまぜ,/.test(thd) && /7だん 12もん/.test(taro?.[3] || '') && /クリア/.test(taro?.[3] || ''), JSON.stringify({ thd, chain: taro?.[3] }));
 check('第49弾 先生画面：かけざんの つぎに「ひゃくます」の 列（いまの だん・さいしょで せいかいした マスの かず。ほかの 単元と おなじ かたち）', /,かけざん,ひゃくます,/.test(thd) && /^\d+だん \d+もん/.test(taro?.[7] || ''), JSON.stringify({ thd, hy: taro?.[7] }));
 check('第50弾 先生画面：ひゃくますの つぎに「フラッシュ」の 列（いまの だん・せいかい数。ほかの 単元と おなじ かたち）', /,ひゃくます,フラッシュ,/.test(thd) && /^\d+だん \d+もん/.test(taro?.[8] || ''), JSON.stringify({ thd, fl: taro?.[8] }));
-check('第51弾 先生画面：フラッシュの つぎに「ナンプレ」の 列（いまの だん・せいかい数。ほかの 単元と おなじ かたち）', /,フラッシュ,ナンプレ,かきかえ,/.test(thd) && /^\d+だん \d+もん/.test(taro?.[9] || ''), JSON.stringify({ thd, np: taro?.[9] }));
+check('第51弾 先生画面：フラッシュの つぎに「ナンプレ」の 列（いまの だん・せいかい数。ほかの 単元と おなじ かたち）', /,フラッシュ,ナンプレ,/.test(thd) && /^\d+だん \d+もん/.test(taro?.[9] || ''), JSON.stringify({ thd, np: taro?.[9] }));
+check('第60弾 先生画面：ナンプレの つぎに「なんばんめ」の 列（いまの だん・せいかい数。まだ して いない 子は 1だん 0もん）', /,ナンプレ,なんばんめ,かきかえ,/.test(thd) && /^1だん 0もん/.test(taro?.[10] || ''), JSON.stringify({ thd, od: taro?.[10] }));
 check('⑪ 先生の アカウント：出席番号は きかない・ホームに「先生用」の 入口', T.picked === null && tHome.teacher === 1, JSON.stringify({ picked: T.picked, tHome }));
-check('⑪ 先生画面：出席番号を 登録すると 一覧に 出る（出席番号の じゅん・単元ごとの だんと せいかい数・かきかえ・コイン）。よむ だけ', !!taro && !!hana && tv.indexOf(hana) < tv.indexOf(taro) && /1だん 1もん/.test(taro[1]) && /4/.test(taro[10]) && taro[11] === String(ptsA) && (await T.page.locator('#tv-table input, #tv-table button').count()) === 0, JSON.stringify(tv));
+check('⑪ 先生画面：出席番号を 登録すると 一覧に 出る（出席番号の じゅん・単元ごとの だんと せいかい数・かきかえ・コイン）。よむ だけ', !!taro && !!hana && tv.indexOf(hana) < tv.indexOf(taro) && /1だん 1もん/.test(taro[1]) && /4/.test(taro[11]) && taro[12] === String(ptsA) && (await T.page.locator('#tv-table input, #tv-table button').count()) === 0, JSON.stringify(tv));
 // 第32弾：先生画面の「ゲームを 最新に する」（先生だけ）
 const up0 = props.ORIPA_META ?? null;
 const upBtn = await T.page.locator('.tv [data-update]').count();
@@ -311,8 +312,8 @@ check('⑫ パックを あけた 時刻は サーバーに のこり、おな�
   const units = await T.page.locator('#tv-ev [data-evu]').evaluateAll((xs) => xs.map((x) => x.innerText).join('・'));
   const muls = await T.page.locator('#tv-ev [data-evn]').evaluateAll((xs) => xs.map((x) => x.innerText).join('・'));
   const d0 = await T.page.evaluate(() => [document.getElementById('ev-s').value, document.getElementById('ev-e').value]);
-  check('第57弾 先生画面：「ミニイベント」に がくしゅうの たんげん（9つ）・はじまり／おわりの 日づけ（はじめは きょう〜6日ご）・ばいりつ 2・3・5・10。一覧は まだ ない',
-    units === 'たしざん・ひきざん・3つ いじょうの けいさん・まぜまぜ・ぶんしょうもんだい・かけざん・ひゃくます・フラッシュあんざん・ナンプレ' && muls === 'コイン 2ばい・コイン 3ばい・コイン 5ばい・コイン 10ばい' && d0[0] === jst(0) && d0[1] === jst(6) && await T.page.locator('#ev-none').count() === 1, `${units}｜${muls}｜${d0}`);
+  check('第57弾 先生画面：「ミニイベント」に がくしゅうの たんげん（10こ。第60弾の なんばんめ も）・はじまり／おわりの 日づけ（はじめは きょう〜6日ご）・ばいりつ 2・3・5・10。一覧は まだ ない',
+    units === 'たしざん・ひきざん・3つ いじょうの けいさん・まぜまぜ・ぶんしょうもんだい・かけざん・ひゃくます・フラッシュあんざん・ナンプレ・なんばんめ' && muls === 'コイン 2ばい・コイン 3ばい・コイン 5ばい・コイン 10ばい' && d0[0] === jst(0) && d0[1] === jst(6) && await T.page.locator('#ev-none').count() === 1, `${units}｜${muls}｜${d0}`);
   // 画面でも さきに 日づけを 見る（はじまり ＞ おわり・おわりが すぎて いる → おせない）
   await T.page.fill('#ev-s', jst(3)); await T.page.fill('#ev-e', jst(1));
   const g1 = await T.page.evaluate(() => { const b = document.querySelector('[data-evgo]'); return { dis: b.disabled, t: b.textContent }; });
