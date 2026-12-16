@@ -470,7 +470,8 @@ export const PB_TREE = [
 ];
 // 合体版「さんすうオリパ」だけ：がくしゅうの 枝（2026-12-01 第22弾で 作りかえ）。どれからでも とれる（free）。とった ものは セーブの lgate
 //  ・たしざん・ひきざん・まぜまぜ・ぶんしょうもんだい：たんげんは はじめから。だんの とちゅうの さかいめ（js/data/learn.js の DAN_GATE）から 先を ひらく
-//  ・かけざん：たんげんを ひらく（まえと おなじ 5ポイント）。なんばんめ（第60弾）も おなじ
+//  ・かけざん：たんげんを ひらく（まえと おなじ 5ポイント）
+//  ・なんばんめ（第60弾）：はじめから ひらいて いる（2026-12-16。ユーザーが きめた。ノードは ない）。まえの セーブの lgate.ord は のこって いても つかわない
 //  まえの まぜまぜ（3）・ぶんしょうもんだい（5）の たんげんを ひらく ノードは なくした（みんな はじめから）。docs/SANSU_ORIPA.md 4章・22章
 export const PB_TREE_LEARN = { id: 'learn', mark: '＋', name: 'がくしゅう', note: 'がくしゅうの むずかしい だんと たんげんが ひらく（どれからでも）', free: true, learn: true,
   nodes: [
@@ -480,9 +481,8 @@ export const PB_TREE_LEARN = { id: 'learn', mark: '＋', name: 'がくしゅう'
     { cost: 4, gate: 'mix', text: 'まぜまぜの 5だんから 上（2けたの くりあがり・くりさがり など）' },
     { cost: 4, gate: 'word', text: 'ぶんしょうもんだいの 6だんから 上（2けた どうし など）' },
     { cost: 5, gate: 'mul', unit: 'mul', text: 'がくしゅうに「かけざん」' },
-    { cost: 5, gate: 'ord', unit: 'ord', text: 'がくしゅうに「なんばんめ」' }, // 第60弾：かけざんと おなじ 5ポイント
   ] };
-// たんげんが ひらいて いるか（かけざん・なんばんめ（第60弾）だけ せいちょう）。lgate：セーブの lgate
+// たんげんが ひらいて いるか（unit の ある ノードの たんげん ＝ かけざん だけ せいちょう。なんばんめは はじめから）。lgate：セーブの lgate
 const LEARN_LOCK = PB_TREE_LEARN.nodes.filter((n) => n.unit).map((n) => n.unit);
 export const learnUnitOpen = (lgate = {}, unit) => !LEARN_LOCK.includes(unit) || !!lgate[unit];
 // まえの がくしゅうの 枝（tree.learn ＝ 左から とった 数：1 まぜまぜ 3・2 ぶんしょうもんだい 5・3 かけざん 5）から うつす（第22弾）

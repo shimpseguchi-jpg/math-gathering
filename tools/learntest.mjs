@@ -160,8 +160,8 @@ for (const u of ['add', 'sub', 'mix', 'mul']) {
   check('第22弾：まぜまぜ・ぶんしょうもんだいは はじめから えらべる（せいちょう なし）。かけざんは せいちょうで ひらく（5ポイント）', ['add', 'sub', 'mix', 'word'].every((u) => learnUnitOpen({}, u)) && !learnUnitOpen({}, 'mul') && learnUnitOpen({ mul: 1 }, 'mul') && PB_TREE_LEARN.nodes.find((n) => n.unit === 'mul')?.cost === 5);
   check('第22弾：さかいめ（じどうで すすめる さいごの だん）：たしざん A3・ひきざん S3・まぜまぜ Z4・ぶんしょうもんだい B5。かけざんには ない', DAN_GATE.add === 3 && DAN_GATE.sub === 3 && DAN_GATE.mix === 4 && DAN_GATE.word === 5 && DAN_GATE.mul == null
     && danCap('add', {}) === 3 && danCap('add', { add: 1 }) === 10 && danCap('sub', {}) === 3 && danCap('mix', {}) === 4 && danCap('word', {}) === 5 && danCap('word', { word: 1 }) === 10 && danCap('mul', {}) === 5);
-  check('第22弾：がくしゅうの 枝：さかいめを ひらく 4つ（たし 3・ひき 3・まぜ 4・ぶんしょう 4）＋ かけざん（5）・なんばんめ（5。第60弾）。どれからでも とれる。まぜまぜ・ぶんしょうもんだいの たんげんを ひらく ノードは ない',
-    PB_TREE_LEARN.free && PB_TREE_LEARN.nodes.map((n) => `${n.gate}${n.cost}`).join() === 'add3,sub3,chain4,mix4,word4,mul5,ord5' && !PB_TREE_LEARN.nodes.some((n) => n.unit === 'mix' || n.unit === 'word'));
+  check('第22弾：がくしゅうの 枝：さかいめを ひらく 4つ（たし 3・ひき 3・まぜ 4・ぶんしょう 4）＋ 3つ いじょう（4。第28弾）＋ かけざん（5）の 6こ。どれからでも とれる。まぜまぜ・ぶんしょうもんだい・なんばんめ（第60弾。2026-12-16 から はじめから）の たんげんを ひらく ノードは ない',
+    PB_TREE_LEARN.free && PB_TREE_LEARN.nodes.length === 6 && PB_TREE_LEARN.nodes.map((n) => `${n.gate}${n.cost}`).join() === 'add3,sub3,chain4,mix4,word4,mul5' && !PB_TREE_LEARN.nodes.some((n) => n.unit === 'mix' || n.unit === 'word' || n.unit === 'ord' || n.gate === 'ord'));
   {
     const m0 = migrateLearnTree(0, { add: { dan: 3 } }), m1 = migrateLearnTree(1, {}), m2 = migrateLearnTree(2, { word: { dan: 6 }, mix: { dan: 4 } }), m3 = migrateLearnTree(3, { add: { dan: 7 }, sub: { dan: 4 } });
     check('第22弾 セーブの ひきつぎ：まぜまぜ（3）・ぶんしょうもんだい（5）に つかった ポイントを かえす。かけざんは ひらいた まま。さかいめより 先の だんに いる たんげんは ひらいた ことに',
@@ -891,9 +891,10 @@ for (const u of ['add', 'sub', 'mix', 'mul']) {
   check('第60弾：ず しるしの ばしょが ちがうと とおらない', !ordFigOk(W, { P: 'omooo' }) && !ordFigOk(W, { P: 'ooooo' }) && !ordFigOk(W, { P: 'oombo' }) && !ordFigOk(W2, { P: 'oboooom'.slice(0, 6) }) && !ordFigOk(W2, { P: 'obooom' }) && !ordFigOk(W2, { P: 'omoobo' }) && !ordFigOk(W2, { P: 'omoooo' }));
   check('第60弾：ず 2かい まちがえた ときに ひかる ばしょ（しるし・しるしの ない ならびは さいご）', JSON.stringify(ordHint({ P: 'oomoob', T: '' })) === '{"P":[2,5],"T":[]}' && JSON.stringify(ordHint(W3)) === '{"P":[2],"T":[4]}', JSON.stringify(ordHint(W3)));
   check('第60弾：パレットは いる ものだけ（■ は つかわない）', ordPal({ P: 'oom', T: '' }).join() === 'o,m' && ordPal(W2).join() === 'o,m,b' && ordPal(W3).join() === 'o,t' && !Array.from({ length: 400 }, (_, i) => ordGen(1 + (i % 8))).some((g) => g.pal.includes('s')));
-  // せいちょうツリー：かけざんと おなじ 5ポイントで ひらく
-  const on = PB_TREE_LEARN.nodes.find((x) => x.unit === 'ord');
-  check('第60弾：せいちょうツリーで ひらく（5ポイント・ひらく まえは とじて いる）', on?.cost === 5 && on.gate === 'ord' && !learnUnitOpen({}, 'ord') && learnUnitOpen({ ord: 1 }, 'ord') && learnUnitOpen({}, 'add'));
+  // はじめから ひらいて いる（2026-12-16。ユーザーが きめた）：せいちょうツリーに ノードは ない。まえの セーブの lgate.ord は のこって いても がいは ない。かけざんは いままで どおり せいちょうで ひらく
+  check('第60弾：なんばんめは はじめから ひらいて いる（まっさらな lgate でも ひらく・せいちょうツリーに ノードは ない・まえの セーブの lgate.ord が あっても おなじ）。かけざんは せいちょうの まま',
+    learnUnitOpen({}, 'ord') && learnUnitOpen(undefined, 'ord') && learnUnitOpen({ ord: 1 }, 'ord') && learnUnitOpen({ ord: 0 }, 'ord') && !PB_TREE_LEARN.nodes.some((x) => x.unit === 'ord' || x.gate === 'ord')
+    && !learnUnitOpen({}, 'mul') && !learnUnitOpen({ ord: 1 }, 'mul') && learnUnitOpen({ mul: 1 }, 'mul') && danCap('ord', {}) === DAN_MAX.ord && danCap('ord', { ord: 1 }) === DAN_MAX.ord);
 }
 console.log(fails ? `FAILED: ${fails} / ${n}` : `ALL OK（${n}）`);
 process.exit(fails ? 1 : 0);

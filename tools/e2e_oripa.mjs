@@ -372,7 +372,7 @@ check('①c がくしゅうモード（TCGモードが ひらく まえ）から
 // ---- ② がくしゅう：たんげんの ロック ----
 await go('learn');
 await shot('02_learn_menu');
-check('② たんげんは 10こ（第49弾：ひゃくます・第50弾：フラッシュあんざん・第51弾：ナンプレ。はじめから えらべる。第60弾：なんばんめ は さいご）。はじめから たしざん・ひきざん・3つ いじょうの けいさん（第28弾。ひきざんの すぐ 下）・まぜまぜ・ぶんしょうもんだい が えらべる（第22弾）。かけざん・なんばんめ だけ ロック（「まだ ひらいて いない」）', (await page.locator('[data-unit]').evaluateAll((xs) => xs.map((x) => `${x.dataset.unit}${x.dataset.locked ? '×' : ''}`).join())) === 'add,sub,chain,mix,word,mul×,hyaku,flash,nanpure,ord×' && /3つ いじょうの けいさん/.test(await text('[data-unit=chain]')) && /まだ ひらいて いない/.test(await text('[data-unit=ord]')) && !/まだ ひらいて いない/.test(await text('[data-unit=chain]')) && /まだ ひらいて いない/.test(await text('[data-unit=mul]')) && !/まだ ひらいて いない/.test(await text('[data-unit=mix]')) && !/まだ ひらいて いない/.test(await text('[data-unit=word]')));
+check('② たんげんは 10こ（第49弾：ひゃくます・第50弾：フラッシュあんざん・第51弾：ナンプレ。はじめから えらべる。第60弾：なんばんめ は さいご。2026-12-16 から はじめから えらべる）。はじめから たしざん・ひきざん・3つ いじょうの けいさん（第28弾。ひきざんの すぐ 下）・まぜまぜ・ぶんしょうもんだい が えらべる（第22弾）。かけざん だけ ロック（「まだ ひらいて いない」）', (await page.locator('[data-unit]').evaluateAll((xs) => xs.map((x) => `${x.dataset.unit}${x.dataset.locked ? '×' : ''}`).join())) === 'add,sub,chain,mix,word,mul×,hyaku,flash,nanpure,ord' && /3つ いじょうの けいさん/.test(await text('[data-unit=chain]')) && !/まだ ひらいて いない/.test(await text('[data-unit=ord]')) && !/まだ ひらいて いない/.test(await text('[data-unit=chain]')) && /まだ ひらいて いない/.test(await text('[data-unit=mul]')) && !/まだ ひらいて いない/.test(await text('[data-unit=mix]')) && !/まだ ひらいて いない/.test(await text('[data-unit=word]')));
 // ---- ②k かきかえ（第16弾）：ひらがなを 見て、おもいだして カタカナ・漢字を 手書きで かく ----
 {
   const kk = () => page.evaluate(() => window.__oripaTest.kaki());
@@ -439,7 +439,7 @@ check('② たんげんは 10こ（第49弾：ひゃくます・第50弾：フ�
   await page.reload(); await page.locator('.oripa-doors').waitFor(); await go('learn');
 }
 await grab('がくしゅうメニュー');
-check('② だんの ひょうじ：ひらいて いる たんげんに「1だん」と「だんを えらぶ」が ある（ロックの たんげんには ない）', /1だん/.test(await text('[data-unit=add]')) && (await page.locator('[data-dpick]').evaluateAll((xs) => xs.map((x) => x.dataset.dpick).join())) === 'add,sub,chain,mix,word,hyaku,flash,nanpure' && /1けた＋1けた（くりあがり）/.test(await text('[data-unit=add]')));
+check('② だんの ひょうじ：ひらいて いる たんげんに「1だん」と「だんを えらぶ」が ある（ロックの たんげんには ない。なんばんめは はじめから ひらいて いるので ある）', /1だん/.test(await text('[data-unit=add]')) && (await page.locator('[data-dpick]').evaluateAll((xs) => xs.map((x) => x.dataset.dpick).join())) === 'add,sub,chain,mix,word,hyaku,flash,nanpure,ord' && /1けた＋1けた（くりあがり）/.test(await text('[data-unit=add]')));
 await page.click('[data-unit=mul]');
 learnTexts.push({ where: 'ロックの たんげんを おした とき', t: await text('#sheet .sheet-body') });
 check('② ロックの たんげんを おすと もんだいは 出ない（「まだ ひらいて いない」と 出る。せいちょう・TCGモードへの ボタンは ない）', await page.locator('.lq-board').count() === 0 && /まだ ひらいて いない/.test(await text('#sheet .sheet-body')) && (await peek()) === null && await page.locator('#sheet:not([hidden]) button').count() === 1);
@@ -639,17 +639,17 @@ check('④b バインダーの カードを タップすると 大きい 表示�
 await page.click('[data-back]'); await page.locator('main.tcg-menu').waitFor();
 await go('grow');
 const lnodes = await page.locator('.em-node[data-b=learn]').evaluateAll((xs) => xs.map((x) => `${x.dataset.gate}:${x.classList.contains('on') ? 'on' : ''}:${x.innerText.replace(/\s+/g, ' ')}`));
-check('② せいちょう（第22弾）：「がくしゅう」の 枝は さかいめを ひらく 5つ（たしざん 4だん〜・ひきざん 4だん〜・3つ いじょう 7だん〜（第28弾）・まぜまぜ 5だん〜・ぶんしょうもんだい 6だん〜）と かけざん（5ポイント）・なんばんめ（5ポイント。第60弾）。まぜまぜ・ぶんしょうもんだいの たんげんを ひらく ものは ない。「パック」の 枝とは べつ・まえからの 枝も そのまま',
-  (await page.locator('.em-branch').evaluateAll((xs) => xs.map((x) => x.dataset.branch).join())) === 'learn,cap,pack,quiz,deck' && lnodes.length === 7 && /^add:on:.*たしざんの 4だんから/.test(lnodes[0]) && /^sub:on:.*ひきざんの 4だんから/.test(lnodes[1]) && /^chain:on:.*3つ いじょうの けいさんの 7だんから/.test(lnodes[2]) && /^mix:on:.*まぜまぜの 5だんから/.test(lnodes[3]) && /^word:on:.*ぶんしょうもんだいの 6だんから/.test(lnodes[4]) && /^mul::.*かけざん.*5ポイント/.test(lnodes[5]) && /^ord::.*なんばんめ.*5ポイント/.test(lnodes[6]) && !lnodes.some((t) => /がくしゅうに「(まぜまぜ|ぶんしょうもんだい)」/.test(t)) && await page.locator('.em-branch[data-branch=pack] .em-node').count() === 13 && await page.locator('.em-node').count() === 29, JSON.stringify(lnodes));
+check('② せいちょう（第22弾）：「がくしゅう」の 枝は さかいめを ひらく 5つ（たしざん 4だん〜・ひきざん 4だん〜・3つ いじょう 7だん〜（第28弾）・まぜまぜ 5だん〜・ぶんしょうもんだい 6だん〜）と かけざん（5ポイント）の 6こ。まぜまぜ・ぶんしょうもんだい・なんばんめ（第60弾。はじめから）の たんげんを ひらく ものは ない。「パック」の 枝とは べつ・まえからの 枝も そのまま',
+  (await page.locator('.em-branch').evaluateAll((xs) => xs.map((x) => x.dataset.branch).join())) === 'learn,cap,pack,quiz,deck' && lnodes.length === 6 && /^add:on:.*たしざんの 4だんから/.test(lnodes[0]) && /^sub:on:.*ひきざんの 4だんから/.test(lnodes[1]) && /^chain:on:.*3つ いじょうの けいさんの 7だんから/.test(lnodes[2]) && /^mix:on:.*まぜまぜの 5だんから/.test(lnodes[3]) && /^word:on:.*ぶんしょうもんだいの 6だんから/.test(lnodes[4]) && /^mul::.*かけざん.*5ポイント/.test(lnodes[5]) && !lnodes.some((t) => /^ord:|なんばんめ|がくしゅうに「(まぜまぜ|ぶんしょうもんだい)」/.test(t)) && await page.locator('.em-branch[data-branch=pack] .em-node').count() === 13 && await page.locator('.em-node').count() === 28, JSON.stringify(lnodes));
 await page.click('.em-node[data-b=learn][data-gate=mul]'); await sheetClick('ひらく');
 await shot('08_grow');
 const s2 = await state();
-check('⑤ せいちょうポイントで かけざん（5）を ひらく（がくしゅうの 枝は どれからでも とれる）', s2.gp === s.gp - 5 && s2.lgate.mul === 1 && await page.locator('.em-node.on[data-b=learn]').count() === 6, `gp ${s.gp} → ${s2.gp}`);
+check('⑤ せいちょうポイントで かけざん（5）を ひらく（がくしゅうの 枝は どれからでも とれる。これで がくしゅうの 枝は 6こ ぜんぶ ひらいた）', s2.gp === s.gp - 5 && s2.lgate.mul === 1 && await page.locator('.em-node.on[data-b=learn]').count() === 6, `gp ${s.gp} → ${s2.gp}`);
 // パックの 枝：第3弾を せいちょうポイントで ひらく
 await page.click('.em-node[data-pack=s3]'); await page.waitForTimeout(200); await sheetClick('ポイントで ひらく');
 check('⑤ パックの 枝：第3弾を 3ポイントで ひらく（ねだんは そのまま）', (await state()).gp === s2.gp - 3 && (await state()).packs.s3 === 1);
 await page.click('[data-back]'); await go('learn');
-check('⑤ ひらくと かけざんも えらべる（なんばんめは まだ ロック）', (await page.locator('[data-unit]').evaluateAll((xs) => xs.map((x) => `${x.dataset.unit}${x.dataset.locked ? '×' : ''}`).join())) === 'add,sub,chain,mix,word,mul,hyaku,flash,nanpure,ord×' && (await page.locator('[data-dpick]').evaluateAll((xs) => xs.map((x) => x.dataset.dpick).join())) === 'add,sub,chain,mix,word,mul,hyaku,flash,nanpure');
+check('⑤ ひらくと かけざんも えらべる（なんばんめは はじめから えらべる。これで ロックの たんげんは ない）', (await page.locator('[data-unit]').evaluateAll((xs) => xs.map((x) => `${x.dataset.unit}${x.dataset.locked ? '×' : ''}`).join())) === 'add,sub,chain,mix,word,mul,hyaku,flash,nanpure,ord' && (await page.locator('[data-dpick]').evaluateAll((xs) => xs.map((x) => x.dataset.dpick).join())) === 'add,sub,chain,mix,word,mul,hyaku,flash,nanpure,ord');
 
 // ---- ⑥ ぶんしょうもんだい：ことば → しきを つくる → けいさん（だん B1〜B10）----
 await page.click('[data-unit=word]'); await poke({ combo: 0 });
@@ -1444,8 +1444,8 @@ check('はじめから やりなおす：コイン 200・せいちょうポイ�
   await relearn(); const m3 = await state();
   check('第22弾 セーブの ひきつぎ：まぜまぜ（3）・ぶんしょうもんだい（5）に つかった せいちょうポイントが もどる。かけざんは ひらいた まま。さかいめの 先の だんに いる たんげん（たし 6だん・ぶんしょう 7だん）は ひらいた ことに なり、だんは そのまま。ほかの 枝は そのまま。いちど だけ',
     m1.gp === 2 + 8 && m1.lgate.mul === 1 && m1.lgate.add === 1 && m1.lgate.word === 1 && !m1.lgate.sub && !m1.lgate.mix && m1.learn.units.add.dan === 6 && m1.learn.units.word.dan === 7 && m1.tree.cap === 1 && m1.tree.learn == null
-    && dm.add === 'oooooooooo' && dm.sub === 'oooxxxxxxx' && dm.mix === 'ooooxxxxxx' && dm.word === 'oooooooooo' && um === 'add,sub,chain,mix,word,mul,hyaku,flash,nanpure,ord×' && !m1.lgate.chain
-    && m2.gp === 8 && !m2.lgate.mul && um2 === 'add,sub,chain,mix,word,mul×,hyaku,flash,nanpure,ord×' && m3.gp === 8, JSON.stringify({ m1: { gp: m1.gp, lgate: m1.lgate, tree: m1.tree }, dm, um, m2: { gp: m2.gp, lgate: m2.lgate }, um2, m3: m3.gp }));
+    && dm.add === 'oooooooooo' && dm.sub === 'oooxxxxxxx' && dm.mix === 'ooooxxxxxx' && dm.word === 'oooooooooo' && um === 'add,sub,chain,mix,word,mul,hyaku,flash,nanpure,ord' && !m1.lgate.chain
+    && m2.gp === 8 && !m2.lgate.mul && um2 === 'add,sub,chain,mix,word,mul×,hyaku,flash,nanpure,ord' && m3.gp === 8, JSON.stringify({ m1: { gp: m1.gp, lgate: m1.lgate, tree: m1.tree }, dm, um, m2: { gp: m2.gp, lgate: m2.lgate }, um2, m3: m3.gp }));
 }
 
 // ---- 第28弾：3つ いじょうの けいさん（T1〜T10。T7〜 は せいちょうの「がくしゅう」の 枝で ひらく）----
@@ -3209,35 +3209,36 @@ check('はじめから やりなおす：コイン 200・せいちょうポイ�
   const toNext = async (prev) => { for (let i = 0; i < 100; i++) { if (await pg.locator('#lq-up').count()) await pg.click('#lq-up'); if (await pg.locator('#lq-ask').count()) await pg.click('#lq-ask [data-v="0"]'); const q = await pk(); if (q?.ord && !q.done && !q.busy && q.step === 0 && q.qSeen !== prev && !(await pg.locator('#lq-up').count())) return q; await pg.waitForTimeout(100); } return pk(); };
   const solveAll = async () => { let q = await pk(); await pg.click(`[data-tok="${q.kw[0]}"]`); q = await pk(); await buildFig(q.ord.fig); await pg.click('[data-odok]'); q = await pk(); await buildExpr(q); q = await pk(); await answer(q); return q; };
 
-  // ① はじめの セーブ：なんばんめ（ord）は 1だん。メニューの さいご（ナンプレの 下・かきかえの 上）で、せいちょうで ひらく まで ロック
+  // ① まっさらな セーブ：なんばんめ（ord）は 1だん。メニューの さいご（ナンプレの 下・かきかえの 上）で、はじめから ひらいて いる（2026-12-16。ユーザーが きめた。せいちょうで ひらく ものでは ない）
   const s0 = await st();
   await pg.click('.oripa-doors [data-go=learn]'); await pg.locator('.lq-menu').waitFor();
   const row0 = (await pg.locator('[data-unit=ord]').innerText()).replace(/\s+/g, ' ');
   const lastTwo = await pg.evaluate(() => [...document.querySelectorAll('.lq-menu .pb-steps > li')].slice(-2).map((li) => (li.querySelector('[data-unit]')?.dataset.unit || (li.querySelector('[data-kaki]') ? 'kaki' : '?'))).join());
-  await pg.click('[data-unit=ord]'); await pg.waitForTimeout(200);
-  const stay = await pg.locator('.lq-menu').count() === 1 && !(await pk())?.ord;
-  check('第60弾 なんばんめ：はじめの セーブに ord（1だん）。メニューの さいご（ナンプレの 下・かきかえの 上）に「なんばんめ」。せいちょうで ひらく まで ロック（おしても はじまらない）',
-    s0.learn.units.ord?.dan === 1 && !s0.lgate?.ord && (await unitsOf()) === 'add,sub,chain,mix,word,mul×,hyaku,flash,nanpure,ord×' && lastTwo === 'ord,kaki' && /なんばんめ/.test(row0) && /まだ ひらいて いない/.test(row0) && !(await pg.locator('[data-dpick=ord]').count()) && stay, JSON.stringify({ row0, lastTwo, ord: s0.learn.units.ord }));
+  check('第60弾 なんばんめ：まっさらな セーブに ord（1だん）。メニューの さいご（ナンプレの 下・かきかえの 上）に「なんばんめ」。はじめから ひらいて いる（ロック なし・だんを えらべる・lgate は から。かけざん だけ ロック）',
+    s0.learn.units.ord?.dan === 1 && !Object.keys(s0.lgate || {}).length && (await unitsOf()) === 'add,sub,chain,mix,word,mul×,hyaku,flash,nanpure,ord' && lastTwo === 'ord,kaki' && /なんばんめ/.test(row0) && /1だん/.test(row0) && !/まだ ひらいて いない/.test(row0) && await pg.locator('[data-dpick=ord]').count() === 1, JSON.stringify({ row0, lastTwo, ord: s0.learn.units.ord, lgate: s0.lgate }));
   // ② まえの セーブ（learn.units に ord が ない）でも こわれない：ord は はじめの あたいで おぎなう・ほかの たんげんは そのまま・セーブの キーは おなじ
   await seed("delete v.learn.units.ord; Object.assign(v.learn.units.add, { dan: 4, ok: 9 });");
   const s1 = await st(), keys1 = await pg.evaluate(() => Object.keys(localStorage).filter((k) => /oripa/.test(k)).join());
   check('第60弾 なんばんめ：まえの セーブ（ord が ない）でも こわれない（ord を 1だんで おぎなう・ほかは そのまま・セーブの キーは かわらない）',
-    s1.learn.units.ord?.dan === 1 && s1.learn.units.ord.ok === 0 && s1.learn.units.add.dan === 4 && s1.learn.units.add.ok === 9 && keys1.split(',').includes(KEY) && (await unitsOf()).endsWith('nanpure,ord×'), JSON.stringify({ ord: s1.learn.units.ord, keys1 }));
-  // ③ せいちょうツリー：がくしゅうの 枝に「がくしゅうに「なんばんめ」」（5ポイント・かけざんと おなじ）
-  await seed('v.gp = 7; v.tcg = 1;');
+    s1.learn.units.ord?.dan === 1 && s1.learn.units.ord.ok === 0 && s1.learn.units.add.dan === 4 && s1.learn.units.add.ok === 9 && keys1.split(',').includes(KEY) && (await unitsOf()).endsWith('nanpure,ord'), JSON.stringify({ ord: s1.learn.units.ord, keys1 }));
+  // ③ せいちょうツリー：がくしゅうの 枝に なんばんめの ノードは ない（はじめから ひらいて いる ため。かけざんの ノードは そのまま）
+  //    第60弾の はじめ（ノードが あった ころ）に 5ポイントで ひらいた セーブ（lgate.ord が ある）も こわれない：ひらいた まま・ポイントは かわらない（lgate.ord は よみすて）
+  await seed('v.gp = 7; v.tcg = 1; v.lgate = { ...(v.lgate || {}), ord: 1 };');
+  const ul = await unitsOf();
   await pg.click('[data-back]'); await pg.locator('.oripa-doors').waitFor(); await pg.click('.oripa-doors [data-go=tcg]'); await pg.locator('main.tcg-menu').waitFor(); await pg.click('main.tcg-menu [data-go=grow]');
-  await pg.locator('.em-node[data-b=learn][data-gate=ord]').waitFor();
-  const node = (await pg.locator('.em-node[data-b=learn][data-gate=ord]').innerText()).replace(/\s+/g, ' ');
-  await pg.click('.em-node[data-b=learn][data-gate=ord]'); await pg.locator('#sheet:not([hidden]) button:has-text("ひらく")').first().click(); await pg.waitForTimeout(150);
+  await pg.locator('.em-branch[data-branch=learn]').waitFor();
+  const gates = await pg.locator('.em-node[data-b=learn]').evaluateAll((xs) => xs.map((x) => x.dataset.gate).join()), tree = (await pg.locator('.em-branch[data-branch=learn]').innerText()).replace(/\s+/g, ' ');
   const s2 = await st();
-  check('第60弾 なんばんめ：TCGモードの せいちょうの「がくしゅう」の 枝で 5ポイントで ひらく（かけざんと おなじ）', /なんばんめ/.test(node) && /5/.test(node) && s2.gp === 2 && s2.lgate.ord === 1 && !s2.lgate.mul, `${node} gp ${s2.gp}`);
-  await toLearn();
+  check('第60弾 なんばんめ：TCGモードの せいちょうの「がくしゅう」の 枝に なんばんめの ノードは ない（6こ。かけざんは 5ポイントの まま）。まえに 5ポイントで ひらいた セーブ（lgate.ord）でも こわれない（ひらいた まま・ポイントは かわらない）',
+    gates === 'add,sub,chain,mix,word,mul' && !/なんばんめ/.test(tree) && /かけざん.*5ポイント/.test(tree) && s2.gp === 7 && s2.lgate.ord === 1 && ul === 'add,sub,chain,mix,word,mul×,hyaku,flash,nanpure,ord', JSON.stringify({ gates, tree, gp: s2.gp, ul }));
+  // lgate.ord が なくても（まっさらな セーブと おなじ）えらべる。この あとの もんだいも lgate.ord なしで とく
+  await seed('delete v.lgate.ord;');
   const row1 = (await pg.locator('[data-unit=ord]').innerText()).replace(/\s+/g, ' ');
   await pg.click('[data-dpick=ord]'); await pg.locator('.lq-danpick').waitFor();
   const dp = await pg.evaluate(() => [...document.querySelectorAll('.lq-dans button')].map((b) => (b.dataset.dlock ? 'x' : 'o')).join('')), dpt = (await pg.locator('.lq-dans').innerText()).replace(/\s+/g, ' ');
   await pg.click('.lq-danpick [data-back]'); await pg.locator('.lq-menu').waitFor();
-  check('第60弾 なんばんめ：ひらくと えらべる（1だん）。だんは O1〜O8 の 8つ（だん9・10 は ない）・ぜんぶ えらべる',
-    (await unitsOf()).endsWith('nanpure,ord') && /1だん/.test(row1) && dp === 'oooooooo' && LD.ord.every(([t]) => dpt.includes(t)) && /まえに なんにん/.test(dpt) && /ならびが かわる/.test(dpt), JSON.stringify({ row1, dp, dpt }));
+  check('第60弾 なんばんめ：はじめから えらべる（1だん。lgate.ord は いらない）。だんは O1〜O8 の 8つ（だん9・10 は ない）・ぜんぶ えらべる',
+    !(await st()).lgate.ord && (await unitsOf()).endsWith('nanpure,ord') && /1だん/.test(row1) && dp === 'oooooooo' && LD.ord.every(([t]) => dpt.includes(t)) && /まえに なんにん/.test(dpt) && /ならびが かわる/.test(dpt), JSON.stringify({ row1, dp, dpt }));
   // ④ 1だん：① だいじな ことば（ちがう ところを おすと まちがい・すすまない）→ ② へ（コイン ＋10）
   const c0 = (await st()).pts;
   await pg.click('[data-unit=ord]'); await pg.locator('.lq-story').waitFor();
