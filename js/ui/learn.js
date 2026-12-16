@@ -2,7 +2,7 @@
 // もんだいづくりは data/learn.js（けいさんオリパの 出題エンジンの うつし）。ここは 画面と えんしゅつ。
 // みためは パック＆バトルの ドットの わく。もんだいの 文と 数字は 大きく（ひらがな 中心）
 // えんしゅつ（#lfx）は いつも いちばん 手前。まちがえた ときは 小さく やさしい 表示 だけ（大きい 字・ゆれ・かみふぶきは 出さない）
-import { UNITS, UNIT_NAME, newQ, mult, cnt, opCh, SF_COMBO, LEARN_COIN, LEARN_GP, CLEAR_OK, rnd, pick, DAN, DAN_MAX, DAN_UP, DAN_DOWN, carries, borrows, exprOk, evalTerms, danCoin, qCoin, crossEqs, HY_COIN, hyAns, HYK, HYT, TA_MS, taQ, HYU, HY_UCOIN, hyKeyAns, hyTargets, evCoin } from '../data/learn.js';
+import { UNITS, UNIT_NAME, newQ, mult, cnt, opCh, SF_COMBO, LEARN_COIN, LEARN_GP, CLEAR_OK, rnd, pick, DAN, DAN_MAX, DAN_UP, DAN_DOWN, carries, borrows, exprOk, evalTerms, danCoin, qCoin, crossEqs, HY_COIN, hyAns, HYK, HYT, TA_MS, taQ, HYU, HY_UCOIN, hyKeyAns, hyTargets, evCoin, OD_MAX, odRow, ordFigOk, ordHint } from '../data/learn.js';
 import { evFor, evChipHTML } from './oripa-event.js'; // 第57弾：ミニイベント
 import { gxConfettiHTML } from './gacha.js';
 import { addEarn } from '../data/totals.js'; // 第30弾：あつめた コイン・せいちょうポイントの きろく
@@ -229,10 +229,10 @@ function start(mode) {
 function next() {
   Q = newQ(st); lockUntil = 0;
   // 出しかた：式の もんだいは えんしゅつが おわるまで 入力を うけない（spin）。文しょう題は 文が 1文ずつ あらわれる（intro）
-  Q.spin = !Q.word && !Q.cross && !Q.hyaku && !Q.flash && !Q.nanpure; Q.intro = Q.word; Q.spinning = false; // ひゃくます（第49弾）も すぐ // けいさんクロス（第44弾）は すぐ 入力できる
+  Q.spin = !Q.word && !Q.ord && !Q.cross && !Q.hyaku && !Q.flash && !Q.nanpure; Q.intro = Q.word || Q.ord; Q.spinning = false; // なんばんめ（第60弾）は 文しょう題と おなじく 1文ずつ // ひゃくます（第49弾）も すぐ // けいさんクロス（第44弾）は すぐ 入力できる
   // だんの もんだいの 見せかた：reel（2つの かず・2けたまで）／tin（3つ いじょうの かず：左から 1つずつ）／hin（あなうめ・3けた・はんいの そと：式が とびだす）
-  if (Q.dan && !Q.cross && !Q.hyaku && !Q.flash && !Q.nanpure) Q.pm = Q.terms.length >= 3 && !Q.tier ? 'tin' : Q.terms.length === 2 && Q.blank < 0 && !Q.tier && Math.max(Q.a, Q.b) < 100 ? 'reel' : 'hin';
-  if (!Q.word && !Q.hyaku && !Q.flash && !Q.nanpure) { Q.pres = FP || pick(PRES.filter((x) => x !== lastPres)); lastPres = Q.pres; }
+  if (Q.dan && !Q.ord && !Q.cross && !Q.hyaku && !Q.flash && !Q.nanpure) Q.pm = Q.terms.length >= 3 && !Q.tier ? 'tin' : Q.terms.length === 2 && Q.blank < 0 && !Q.tier && Math.max(Q.a, Q.b) < 100 ? 'reel' : 'hin';
+  if (!Q.word && !Q.ord && !Q.hyaku && !Q.flash && !Q.nanpure) { Q.pres = FP || pick(PRES.filter((x) => x !== lastPres)); lastPres = Q.pres; }
   const u = uReal(st.mode);
   if (Q.open3 && !u.tri) { u.tri = 1; gp(LEARN_GP.tri, `${UNIT_NAME[st.mode]}で 3つの かずの もんだいが 出る ように なった`); }
 }
@@ -385,7 +385,7 @@ function buildTap(d) {
     const terms = Q.build.filter((x, i) => !(i % 2)).map((x) => x.v), ops = Q.build.filter((x, i) => i % 2);
     if (exprOk(terms, ops, Q.sol)) { // こどもの しきで ③ けいさん（たしざんの いれかえも そのまま）
       const e = evalTerms(terms, ops);
-      Object.assign(Q, { terms, ops, mids: e.mids, a: terms[0], b: terms[1], c: terms[2], op: ops[0], o1: ops[0], o2: ops[1], mid: e.mids[0], step: 2 });
+      Object.assign(Q, { terms, ops, mids: e.mids, a: terms[0], b: terms[1], c: terms[2], op: ops[0], o1: ops[0], o2: ops[1], mid: e.mids[0], step: Q.ord ? 3 : 2 }); // なんばんめ（第60弾）は ④ けいさん
       sfx.uncommon(); render(); return gainSmall('しきが できた！');
     }
     Q.bad++; Q.bbad = (Q.bbad || 0) + 1; st.combo = 0; danNg(); keep(); render(); return oops();
@@ -443,14 +443,15 @@ function render() {
   memoFor(Q); // つぎの もんだいでは メモは まっさら
   const c = st.combo, sf = st.hell, m = mult(Q, c);
   const cb = c >= 2 ? `<span class="lq-combo ${c >= 10 ? 'c10' : c >= 5 ? 'c5' : ''}" id="lq-combo">${c >= 5 && !Q.tier ? `フィーバー×${c >= 10 ? 3 : 2}　` : ''}${c}れんぞく！</span>` : '<span class="lq-combo" id="lq-combo"></span>';
-  let h = `<main class="zukan construct pb lq pop ${sf || Q.tier ? 'hell' : ''} ${c >= 10 ? 'fv10' : c >= 5 ? 'fv' : ''}" data-unit="${st.mode}">
+  let h = `<main class="zukan construct pb lq pop ${sf || Q.tier ? 'hell' : ''} ${c >= 10 ? 'fv10' : c >= 5 ? 'fv' : ''} ${Q.ord ? `od od${Q.step}` : ''}" data-unit="${st.mode}">
     <div class="lq-top"><button type="button" class="btn ghost nav-back" data-menu="1">◀ もどる</button><h2>${sf ? 'スーパーフィーバー！' : UNIT_NAME[st.mode]}${st.dan ? ` <i class="lq-dan-chip" id="lq-dan">${st.dan}だん</i>` : ''}</h2><span class="lq-coin">コイン <b id="lq-coin">${S().pts}</b></span></div>
     <div class="lq-bar">${cb}${evChipHTML(st.mode)}${danBar()}${sf ? '<button type="button" class="btn" data-unhell="1">ふつうに もどる</button>' : ''}</div>
     <div class="lq-board ${Q.cross ? 'lx' : ''} ${c >= 10 ? 'c10' : c >= 5 ? 'c5' : c >= 2 ? `c${c}` : ''} ${Q.tier ? `tier t${Q.tier}` : Q.lucky && !Q.spin ? 'lucky' : ''}" id="lq-board">`;
   if (Q.tier) h += `<p class="lq-tag t${Q.jump === 3 ? 2 : 1}" id="lq-tag">スーパー：${Q.dan}だんの もんだい　コイン ${m}ばい</p>`;
   else if (Q.lucky && !Q.spin) h += `<p class="lq-tag">★ ${Q.zoro ? 'ゾロめ ボーナス' : 'ラッキーもんだい'}！ コイン 3ばい ★</p>`;
-  let side;
-  if (!Q.word) {
+  let side, after = ''; // after：なんばんめ（第60弾）の ② の パレット（画面の 下）
+  if (Q.ord) ({ h, side, after } = ordHTML(h));
+  else if (!Q.word) {
     h += (Q.cross ? crossHTML() : eqHTML()) + (Q.miss ? `<div class="lq-hint" id="lq-hint">${Q.cross ? crossHint() : Q.dan ? danHint() : Q.tier ? tierHint() : hintHTML()}</div>` : '') + ((Q.tier || Q.dan) && Q.miss >= 2 ? '<button type="button" class="btn lq-skip" data-skip="1">パスして つぎの もんだいへ</button>' : '');
     side = memoBtn() + padHTML(!!Q.cross);
   } else {
@@ -478,8 +479,9 @@ function render() {
   }
   const flames = sf || Q.tier ? `<div class="lq-flames" aria-hidden="true">${Array.from({ length: 14 }, (_, i) => `<i style="animation-delay:-${(i * 137) % 500}ms"></i>`).join('')}</div>` : '';
   const memo = memoOpen() && side.includes('data-memo='); // メモは 数字の ボタンが ある 画面だけ
-  app().innerHTML = `${h}</div>${memo ? memoHTML() : ''}<div class="lq-side">${side}</div>${flames}</main>`;
+  app().innerHTML = `${h}</div>${memo ? memoHTML() : ''}<div class="lq-side">${side}</div>${after}${flames}</main>`;
   if (memo) app().querySelector('main').classList.add('memo-on');
+  if (Q.ord && Q.step === 1) app().querySelector('main').addEventListener('pointerdown', odDown); // 第60弾：ずの チップを ドラッグ
   memoMount(app());
   app().onclick = click;
   if (Q.spin && !Q.spinning) { Q.spinning = true; if (Q.tier || Q.pm === 'hin') hellIn(Q); else if (Q.tri || Q.pm === 'tin') triIn(Q); else presentQ(Q); }
@@ -502,6 +504,7 @@ function click(e) {
   if (d.ent) return answer();
   if (d.unhell) { st.hell = false; sfAsked = true; sfx.tap(); next(); return render(); } // じぶんで やめる：この フィーバーの あいだは もう きかない
   if (d.skip) { st.combo = 0; danNg(); keep(); sfx.tap(); next(); return render(); } // パス：れんぞくは きれる
+  if (Q.ord) return ordTap(d, b); // 第60弾：なんばんめ
   if (Q.word && Q.step === 1) return buildTap(d);
   if (d.tok != null) {
     if (!Q.word || Q.step !== 0) return;
@@ -813,6 +816,168 @@ function flTap(d) {
     pop('<span>ざんねん！ こたえを たしかめよう</span>', 'mini', 1000); // もう いちど こたえる ことは ないので「もういちど かんがえよう」は 出さない
   }
 }
+// ---- 第60弾：なんばんめ（O1〜O8。docs/SANSU_ORIPA.md 60章）----
+// ① だいじな ことば → ② ずを つくる → ③ しきを つくる（文の 中の かずと「1」）→ ④ けいさん。① ③ は ぶんしょうもんだいと おなじ しくみ
+// ② ずを つくる：できあがりの ずは 見せない。画面の 下の パレットから ○●などを ならべる（タップで 右はしに ふえる・ドラッグで すきな ところに 入れる）
+//   ならべた あとも 左右に ドラッグで いれかえ・下へ ドラッグで もどす（けす）・「ぜんぶ けす」。ならびは 15こ まで。こすうの ひょうじ・ばんごうは 出さない
+//   はんていは ながさと しるしの ばしょ だけ（ordFigOk）。まちがえたら なおして もう いちど。2かい まちがえると しるしの ばしょ だけ ひかる（しるしの ない だん3 は ならびの おわり）
+const ODL = { o: 'ほかの ひと', m: 'その ひと', b: '2人め', t: 'もの', s: 'すわる もの' };
+const odLab = (k) => (k === 'm' ? Q.who.m : k === 'b' ? Q.who.b : k === 't' ? Q.who.t : k === 'o' && Q.who.t ? 'こども' : '') || ODL[k];
+const odChip = (k, cls = '') => `<i class="od-chip k-${k}${cls}" aria-hidden="true"></i>`;
+function odStoryHTML() {
+  const s = Q.step; let sn = 0;
+  const used = new Set(Q.build.filter((x, i) => !(i % 2) && x).map((x) => x.ti)), need = s === 2 && Q.bbad >= 2 ? Q.sol.terms : null;
+  const html = `<div class="lq-story od-story ${s === 0 ? 'pick' : s === 2 ? 'nums' : ''}" id="lq-story">${Q.toks.map((t, i) => {
+    const dl = Q.intro ? ` style="animation-delay:${sn * 350}ms"` : '';
+    if (/。$/.test(t.t)) sn++;
+    const num = s === 2 && t.n != null;
+    const cls = `lq-tok${Q.intro ? ' tin' : ''}${t.k && s > 0 ? ' found' : ''}${t.k && s === 0 && Q.bad >= 2 ? ' pulse' : ''}${num ? ' num' : ''}${num && used.has(i) ? ' used' : ''}${num && need && need.includes(t.n) && !used.has(i) ? ' pulse' : ''}`;
+    const in_ = `${t.k ? `<span class="kw">${t.k}</span>` : ''}${t.t}`;
+    return s === 0 || num ? `<button type="button" class="${cls}" data-tok="${i}"${dl}>${in_}</button>` : `<span class="${cls}"${dl}>${in_}</span>`; // おせるのは ① の ことば・③ の かず だけ
+  }).join(' ')}</div>`;
+  if (Q.intro) { Q.intro = false; for (let k = 0; k < sn; k++) beep(520 + k * 130, 0.09, k * 0.35, 'triangle', 0.06); }
+  return html;
+}
+// ず：左が まえ・右が うしろ。たての 1れつ（od-col）に うえの だん（もの）と したの だん（ひと）。はばに あわせて おりかえす
+function odAreaHTML(edit) {
+  const two = !!Q.fig.T, rows = two ? ['T', 'P'] : ['P'], m = Q.mine, hint = edit && Q.fbad >= 2 ? ordHint(Q.fig) : null;
+  const C = Math.max(m.P.length, m.T.length, ...(hint ? [...hint.P, ...hint.T].map((i) => i + 1) : [0]));
+  const cell = (r, j) => {
+    const k = m[r][j], hl = hint?.[r].includes(j) ? ` hint h-${Q.fig[r][j]}` : ''; // しるしの いろで ひかる（オレンジ ●・あお ●）
+    return k ? `<span class="od-chip k-${k}${hl}" data-od="${r}:${j}" role="img" aria-label="${esc(odLab(k))}"></span>` : `<span class="od-cell${hl}${r === 'T' ? ' sq' : ''}"></span>`;
+  };
+  return `<div class="od-area ${edit ? 'edit' : 'ro'} ${two ? 'two' : ''}${hint ? ' hinting' : ''}" id="${edit ? 'od-area' : 'od-view'}" aria-label="ず（左が まえ・右が うしろ）">
+    <div class="od-lab" aria-hidden="true"><span>◀ まえ</span><span>うしろ ▶</span></div>
+    <div class="od-cols" id="${edit ? 'od-cols' : 'od-vcols'}" style="--n:${Math.max(1, C)}">${Array.from({ length: C }, (_, j) => `<div class="od-col">${rows.map((r) => cell(r, j)).join('')}</div>`).join('')}</div>
+    ${edit && !C ? `<p class="od-empty">したの ${two ? '□や ○' : '○や ●'}を タップ・ドラッグして ならべよう</p>` : ''}</div>`;
+}
+function ordHTML(h) {
+  const s = Q.step, empty = !Q.mine.P.length && !Q.mine.T.length;
+  h += `<div class="lq-steps od-steps">${['ことばを みつける', 'ずを つくる', 'しきを つくる', 'けいさん'].map((t, i) => `<span class="${s === i ? 'on' : s > i ? 'done' : ''}">${'①②③④'[i]}<i> ${t}</i></span>`).join('')}</div>`; // スマホ たてでは いまの ステップ だけ ことばを 出す（1ぎょうに）
+  h += odStoryHTML();
+  let side = '', after = '';
+  if (s === 0) side = '<p class="lq-guide">どんな おはなしかが わかる<br>「だいじな ことば」を おそう！</p>';
+  if (s === 1) {
+    if (/^o8/.test(Q.type)) h += '<p class="od-note">かわる <b>まえ</b>の はじめの ならびを つくろう</p>'; // だん8：ずは かわる まえ
+    h += odAreaHTML(true);
+    if (Q.fbad >= 2) h += `<p class="lq-hint" id="lq-hint">${Q.fig.T ? 'ひかって いる ところで ならびが おわるよ。' : `ひかって いる ところに ${odChip('m', ' sm')}${Q.who.b ? ` と ${odChip('b', ' sm')}` : ''}を おこう。`}</p>`;
+    const who = Q.fig.T ? `<br><small>うえの だんに ${odChip('t', ' sm')}（${esc(Q.who.t)}）、したの だんに ${odChip('o', ' sm')}（こども）</small>`
+      : `<br><small>${odChip('m', ' sm')} ＝ ${esc(Q.who.m)}${Q.who.b ? `　${odChip('b', ' sm')} ＝ ${esc(Q.who.b)}` : ''}</small>`;
+    side = `<p class="lq-guide od-guide"><span>おはなしの とおりに ならべて<br><b>ず</b>を つくろう！${who}</span></p>`;
+    // したの バー：ならべる もの（タップ・ドラッグ）と「ぜんぶ けす」「できた！」（スマホでも 1画面に おさまる ように ここに まとめる）
+    after = `<div class="od-pal" id="od-pal"><div class="od-pbs" role="group" aria-label="ならべる もの（タップで 右はしに ふえる・ドラッグで すきな ところに 入れる）">${Q.pal.map((k) => `<button type="button" class="od-pb" data-pal="${k}">${odChip(k)}<small>${esc(odLab(k))}</small></button>`).join('')}</div>
+      <div class="od-act"><button type="button" class="btn primary" data-odok="1" ${empty ? 'disabled' : ''}>できた！</button><button type="button" class="btn od-clr" data-odclr="1" ${empty ? 'disabled' : ''}>ぜんぶ けす</button></div></div>`;
+  }
+  if (s >= 2) h += odAreaHTML(false);
+  if (s === 2) {
+    h += buildHTML();
+    const one = Q.build.some((x, i) => !(i % 2) && x && x.ti === -1), oneNeed = Q.bbad >= 2 && !one && Q.sol.terms.filter((x) => x === 1).length > Q.nums.filter((x) => x === 1).length;
+    side = `<p class="lq-guide">ぶんの 中の <b>かず</b>を タップして<br>とくための <b>しき</b>を つくろう！${Q.extra.length ? '<br><small>つかわない かずも あるよ</small>' : ''}</p>
+      <div class="lq-ops od-ops">${Q.opsAvail.map((o) => `<button type="button" class="lq-opb ${o === '+' ? 'add' : 'sub'}" data-bop="${o}"><span>${opCh(o)}</span>${o === '+' ? 'たす' : 'ひく'}</button>`).join('')}<button type="button" class="lq-opb one${oneNeed ? ' pulse' : ''}" data-one="1" ${one ? 'disabled' : ''}><span>1</span>${Q.fig.T ? 'ひとつ ぶん' : 'ひとり ぶん'}</button></div>
+      <div class="lq-bact"><button type="button" class="btn ghost" data-breset="1">やりなおす</button><button type="button" class="btn primary" data-bok="1" ${Q.build.every((x) => x) ? '' : 'disabled'}>できた！</button></div>`;
+  }
+  if (s === 3) { h += `<p class="lq-note">しきが できたね！ けいさん しよう。</p>${eqHTML(true)}${Q.miss ? `<div class="lq-hint" id="lq-hint">${danHint()}</div>` : ''}`; side = memoBtn() + padHTML(); }
+  return { h, side, after };
+}
+function ordTap(d, b) {
+  if (Q.done) return;
+  if (Q.step === 0) {
+    if (d.tok == null) return;
+    if (Q.toks[+d.tok].k) { Q.step = 1; sfx.uncommon(); render(); return gainSmall('みつけた！'); }
+    Q.bad++; st.combo = 0; danNg(); keep();
+    if (Q.bad === 2) render(); else { b.classList.add('ng'); setTimeout(() => b.classList.remove('ng'), 400); }
+    return oops();
+  }
+  if (Q.step === 1) {
+    if (d.pal) { if (odSkip) { odSkip = false; return; } return odAdd(d.pal, -1); } // タップ：右はしに ふえる（ドラッグの おわりに くる クリックは つかわない）
+    if (d.odclr) { Q.mine = { P: [], T: [] }; sfx.tap(); return render(); }
+    if (d.odok) return odCheck();
+    return;
+  }
+  if (Q.step === 2) {
+    if (d.one) { // 「1」：ひとり（ひとつ）ぶん。1かい だけ つかえる
+      if (Q.build.some((x, i) => !(i % 2) && x && x.ti === -1)) return;
+      const k = Q.build.findIndex((x, i) => !(i % 2) && !x); if (k < 0) return;
+      Q.build[k] = { v: 1, ti: -1 }; sfx.tap(); return render();
+    }
+    return buildTap(d);
+  }
+}
+function odAdd(k, at) {
+  const a = Q.mine[odRow(k)];
+  if (a.length >= OD_MAX) { pop('<span>もう ならべられないよ</span>', 'mini', 1000); return; }
+  a.splice(at < 0 ? a.length : Math.min(at, a.length), 0, k); sfx.tap(); render();
+}
+function odCheck() {
+  if (busy || (!Q.mine.P.length && !Q.mine.T.length)) return;
+  if (ordFigOk(Q.fig, Q.mine)) { Q.step = 2; Q.build = Array(Q.sol.terms.length * 2 - 1).fill(null); sfx.uncommon(); render(); return gainSmall('ずが できた！'); }
+  Q.bad++; Q.fbad++; st.combo = 0; danNg(); keep(); render(); return oops(); // ずは そのまま（なおして もう いちど）
+}
+// ドラッグ（Pointer Events）：パレットの チップ → ならびに 入れる／ならびの チップ → 左右で いれかえ・下へ だすと けす
+let odDrag = null, odSkip = false; // odSkip：ドラッグの すぐ あとの クリック（つぎに おすまで）は タップに しない
+function odDown(e) {
+  odSkip = false;
+  if (!Q?.ord || Q.step !== 1 || Q.done || busy || odDrag || (e.pointerType === 'mouse' && e.button !== 0)) return;
+  const t = e.target.closest('[data-pal],[data-od]'); if (!t) return;
+  let kind = t.dataset.pal, from = null;
+  if (t.dataset.od) { const [r, j] = t.dataset.od.split(':'); from = { r, j: +j }; kind = Q.mine[r]?.[+j]; if (!kind) return; e.preventDefault(); }
+  odDrag = { id: e.pointerId, x0: e.clientX, y0: e.clientY, kind, from, el: t, on: false, ins: -1, out: false, q: Q };
+  addEventListener('pointermove', odMove); addEventListener('pointerup', odUp); addEventListener('pointercancel', odUp);
+}
+function odMove(e) {
+  const g = odDrag; if (!g || e.pointerId !== g.id) return;
+  if (!g.on) {
+    if (Math.hypot(e.clientX - g.x0, e.clientY - g.y0) < 8) return; // すこし うごいてから ドラッグ（それまでは タップ）
+    g.on = true;
+    g.ghost = document.createElement('i'); g.ghost.className = `od-chip k-${g.kind} od-ghost`; g.ghost.setAttribute('aria-hidden', 'true'); document.body.appendChild(g.ghost);
+    g.caret = document.createElement('i'); g.caret.className = 'od-caret'; g.caret.setAttribute('aria-hidden', 'true'); document.body.appendChild(g.caret);
+    if (g.from) g.el.classList.add('lift');
+  }
+  if (e.cancelable) e.preventDefault();
+  g.ghost.style.left = `${e.clientX}px`; g.ghost.style.top = `${e.clientY}px`;
+  const area = document.getElementById('od-area'); if (!area) return;
+  const R = area.getBoundingClientRect(), x = e.clientX, y = e.clientY;
+  g.ins = -1; g.out = false;
+  if (x >= R.left - 24 && x <= R.right + 24 && y >= R.top - 24 && y <= R.bottom + 24) g.ins = odIns(odRow(g.kind), x, y);
+  else if (g.from && y > R.bottom) g.out = true; // 下へ だす：けす
+  g.ghost.classList.toggle('del', g.out);
+  odCaret(g);
+}
+// 入れる ばしょ（0〜ならびの かず）：いちばん ちかい ぎょうの 中で、チップの まんなかより 左なら その まえ
+function odIns(r, x, y) {
+  const len = Q.mine[r].length, cols = [...document.querySelectorAll('#od-cols > .od-col')];
+  if (!cols.length) return 0;
+  const rs = cols.map((c) => c.getBoundingClientRect());
+  let top = rs[0].top, bd = Infinity;
+  for (const b of rs) { const d = y < b.top ? b.top - y : y > b.bottom ? y - b.bottom : 0; if (d < bd) { bd = d; top = b.top; } }
+  const ln = rs.map((b, i) => [b, i]).filter(([b]) => Math.abs(b.top - top) < 2);
+  let idx = ln[ln.length - 1][1] + 1;
+  for (const [b, i] of ln) if (x < b.left + b.width / 2) { idx = i; break; }
+  return Math.min(idx, len);
+}
+function odCaret(g) {
+  const c = g.caret; if (g.ins < 0) { c.style.display = 'none'; return; }
+  const cols = [...document.querySelectorAll('#od-cols > .od-col')], ri = Q.fig.T && odRow(g.kind) === 'P' ? 1 : 0;
+  let x, y, hh;
+  if (!cols.length) { const b = document.getElementById('od-cols').getBoundingClientRect(); x = b.left; y = b.top; hh = Math.max(40, b.height); }
+  else { const k = Math.min(g.ins, cols.length - 1), b = (cols[k].children[ri] || cols[k]).getBoundingClientRect(); x = g.ins < cols.length ? b.left - 3 : b.right + 3; y = b.top; hh = b.height; }
+  Object.assign(c.style, { display: 'block', left: `${x}px`, top: `${y}px`, height: `${hh}px` });
+}
+function odUp(e) {
+  const g = odDrag; if (!g || e.pointerId !== g.id) return;
+  odDrag = null; removeEventListener('pointermove', odMove); removeEventListener('pointerup', odUp); removeEventListener('pointercancel', odUp);
+  g.ghost?.remove(); g.caret?.remove(); g.el.classList.remove('lift');
+  if (!g.on) return;
+  odSkip = true;
+  if (e.type === 'pointercancel' || Q !== g.q || Q.step !== 1 || Q.done) return;
+  if (!g.from) { if (g.ins >= 0) odAdd(g.kind, g.ins); return; }
+  const a = Q.mine[g.from.r];
+  if (g.out) { a.splice(g.from.j, 1); sfx.tap(); return render(); }
+  if (g.ins < 0) return;
+  const to = g.ins > g.from.j ? g.ins - 1 : g.ins;
+  if (to === g.from.j) return;
+  const [k] = a.splice(g.from.j, 1); a.splice(to, 0, k); sfx.tap(); render();
+}
 // ---- だんの アップ・ダウン（はんいの そとの もんだいは かぞえない）----
 // その だんで DAN_UP もん れんぞく せいかい（まちがえずに）→ 1だん アップ。DAN_DOWN もん つづけて まちがえる → 1だん ダウン（1だんより 下には ならない）
 function danOk() {
@@ -873,7 +1038,7 @@ function danBar() {
   if (!Q.dan) return '';
   const hq = Q.hyaku && Q.sel && hyHid(Q.sel); // 第56弾：かくれた じくを えらんで いる ときは「じく 1つ 4コイン」
   const base = Q.hyaku ? (hq ? HY_UCOIN : HY_COIN) : danCoin(Q.dan), m = mult(Q, st.combo + 1), u = uSt(st.mode), top = st.dan >= DAN_MAX[st.mode], gate = !top && st.dan >= st.cap;
-  const coin = `<span class="lq-dcoin" id="lq-dcoin">${Q.word ? 'けいさんで' : hq ? 'じく 1つ' : Q.hyaku ? '1マス' : 'せいかいすると'} <b>${base * m * evN()}</b>コイン${coinSmall(base, m)}</span>`;
+  const coin = `<span class="lq-dcoin" id="lq-dcoin">${Q.word || Q.ord ? 'けいさんで' : hq ? 'じく 1つ' : Q.hyaku ? '1マス' : 'せいかいすると'} <b>${base * m * evN()}</b>コイン${coinSmall(base, m)}</span>`;
   const stars = top ? '<span class="lq-dstars top" id="lq-dstars">さいこうの だん！</span>'
     : gate ? '<span class="lq-dstars gate" id="lq-dstars">つぎの だんは まだ ひらいて いない</span>'
     : `<span class="lq-dstars" id="lq-dstars" aria-label="だんアップまで あと ${DAN_UP - u.up}もん">${Array.from({ length: DAN_UP }, (_, i) => `<i class="${i < u.up ? 'on' : ''}">★</i>`).join('')}</span>`;
@@ -953,7 +1118,7 @@ async function enterHell() {
   if (first) { sfx.unlock(); pop(`<span>せいちょうポイント ＋${LEARN_GP.sf}<small>はじめての スーパーフィーバー</small></span>`, 'gp', 2200); }
 }
 // テスト用（tools/e2e_oripa.mjs）：いまの もんだいと ようす
-export const learnPeek = () => (Q ? { type: Q.type || '', text: Q.text || '', cur: st.dan, dan: Q.dan || 0, blank: Q.blank ?? -1, terms: Q.terms || null, ops: Q.ops || null, r: Q.r, jump: Q.jump || 0, pm: Q.pm || '', mode: st.mode, a: Q.a, b: Q.b, c: Q.c, op: Q.op, o1: Q.o1, o2: Q.o2, ans: Q.ans, tri: !!Q.tri, tier: Q.tier || 0, lucky: !!Q.lucky, word: !!Q.word, step: Q.step, spin: !!Q.spin, pres: Q.pres || '', kw: Q.toks ? Q.toks.map((t, i) => (t.k ? i : -1)).filter((i) => i >= 0) : [], sol: Q.sol || null, numToks: Q.toks ? Q.toks.map((t, i) => (t.n != null ? [i, t.n] : null)).filter(Boolean) : [], extra: Q.extra || [], none: !!Q.none, why: Q.why || '', bad: Q.bad || 0, cross: Q.cross ? { ...Q.cross, eqs: crossEqs(Q.cross), inp: { ...Q.inp }, fix: { ...Q.fix }, ng: { ...Q.ng }, sel: Q.sel } : null, miss: Q.miss || 0, done: !!Q.done, combo: st.combo, nanpure: Q.nanpure ? { ...Q.nanpure, inp: { ...Q.inp }, fix: { ...Q.fix }, ng: { ...Q.ng }, sel: Q.sel } : null, flash: Q.flash ? { ...Q.flash, ph: Q.ph, idx: Q.idx, early: !!Q.early, shown: (Q.shown || []).slice(), reveal: !!Q.reveal, wrong: Q.wrong || '' } : null, hyaku: Q.hyaku ? { ...Q.hyaku, inp: { ...Q.inp }, fix: { ...Q.fix }, ng: { ...Q.ng }, missed: { ...Q.missed }, sel: Q.sel, firstOk: Q.firstOk, time: Q.time, best: Q.best || 0, rec: !!Q.rec } : null, hell: st.hell, qSeen: st.qSeen, okSeen: st.okSeen, busy, ta: st.ta ? { ...st.ta, left: st.ta.end ? 0 : taLeft() } : null } : null);
+export const learnPeek = () => (Q ? { type: Q.type || '', text: Q.text || '', cur: st.dan, dan: Q.dan || 0, blank: Q.blank ?? -1, terms: Q.terms || null, ops: Q.ops || null, r: Q.r, jump: Q.jump || 0, pm: Q.pm || '', mode: st.mode, a: Q.a, b: Q.b, c: Q.c, op: Q.op, o1: Q.o1, o2: Q.o2, ans: Q.ans, tri: !!Q.tri, tier: Q.tier || 0, lucky: !!Q.lucky, word: !!Q.word, step: Q.step, spin: !!Q.spin, pres: Q.pres || '', kw: Q.toks ? Q.toks.map((t, i) => (t.k ? i : -1)).filter((i) => i >= 0) : [], sol: Q.sol || null, numToks: Q.toks ? Q.toks.map((t, i) => (t.n != null ? [i, t.n] : null)).filter(Boolean) : [], extra: Q.extra || [], none: !!Q.none, why: Q.why || '', bad: Q.bad || 0, cross: Q.cross ? { ...Q.cross, eqs: crossEqs(Q.cross), inp: { ...Q.inp }, fix: { ...Q.fix }, ng: { ...Q.ng }, sel: Q.sel } : null, miss: Q.miss || 0, done: !!Q.done, combo: st.combo, nanpure: Q.nanpure ? { ...Q.nanpure, inp: { ...Q.inp }, fix: { ...Q.fix }, ng: { ...Q.ng }, sel: Q.sel } : null, flash: Q.flash ? { ...Q.flash, ph: Q.ph, idx: Q.idx, early: !!Q.early, shown: (Q.shown || []).slice(), reveal: !!Q.reveal, wrong: Q.wrong || '' } : null, hyaku: Q.hyaku ? { ...Q.hyaku, inp: { ...Q.inp }, fix: { ...Q.fix }, ng: { ...Q.ng }, missed: { ...Q.missed }, sel: Q.sel, firstOk: Q.firstOk, time: Q.time, best: Q.best || 0, rec: !!Q.rec } : null, ord: Q.ord ? { fig: { ...Q.fig }, mine: { P: Q.mine.P.join(''), T: Q.mine.T.join('') }, fbad: Q.fbad, pal: Q.pal.slice(), who: { ...Q.who }, build: Q.build.map((x) => (x && typeof x === 'object' ? x.v : x)) } : null, hell: st.hell, qSeen: st.qSeen, okSeen: st.okSeen, busy, ta: st.ta ? { ...st.ta, left: st.ta.end ? 0 : taLeft() } : null } : null);
 export const learnTaMs = (ms) => { taMs = ms == null ? TA_MS : ms; }; // テスト用：れんぞくタイムアタックの じかん（つぎに はじめる かいから）
 export const learnPoke = (o) => { if (st) Object.assign(st, o); }; // テスト用：れんぞく などを きめる
 export const learnUps = () => upCount; // テスト用：じどうで だんが あがった 回数

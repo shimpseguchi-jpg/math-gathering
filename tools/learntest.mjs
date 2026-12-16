@@ -1,6 +1,6 @@
 // がくしゅう（合体版「さんすうオリパ」）の もんだいづくりの テスト：node tools/learntest.mjs
 // たくさん つくって、きまり（docs/SANSU_ORIPA.md 2章 ＝ けいさんオリパと おなじ）を まもって いるか しらべる
-import { newQ, mult, SF_COMBO,  SF_RATE, SF_MULT, UNITS, LEARN_GP, CLEAR_OK, LEARN_COIN, DAN, DAN_MAX, DAN_UP, DAN_DOWN, BLANK_RATE, danGen, evalTerms, carries, borrows, wordGen, WORD_DAN, exprOk, danCoin, qCoin, DAN_GATE, danCap, crossGen, crossEqs, CROSS_RATE, CROSS_FROM, CROSS_B, crossCount, TRI3_CROSS } from '../js/data/learn.js';
+import { newQ, mult, SF_COMBO,  SF_RATE, SF_MULT, UNITS, LEARN_GP, CLEAR_OK, LEARN_COIN, DAN, DAN_MAX, DAN_UP, DAN_DOWN, BLANK_RATE, danGen, evalTerms, carries, borrows, wordGen, WORD_DAN, exprOk, danCoin, qCoin, DAN_GATE, danCap, crossGen, crossEqs, CROSS_RATE, CROSS_FROM, CROSS_B, crossCount, TRI3_CROSS, DAN_KEY, ordGen, ordFigOk, ordHint, ordPal, OD_DAN, OD_MAX } from '../js/data/learn.js';
 import { PB, PB_TREE, PB_TREE_LEARN, learnUnitOpen, migrateLearnTree, packsFor, ORIPA_NAME, TRIAL_LEGENDS, TRIAL, trialPick, trialPack, TRIAL_FROM, packOpen } from '../js/data/packbattle.js';
 import { BY_ID } from '../js/data/cards.js';
 import { BP, bpState, bpUse, bpDots } from '../js/ui/bp.js';
@@ -155,13 +155,13 @@ for (const u of ['add', 'sub', 'mix', 'mul']) {
 }
 // ---- たんげんと せいちょう ----
 {
-  check('たんげんは 9つ：たしざん・ひきざん・3つ いじょうの けいさん（第28弾。ひきざんの すぐ 下）・まぜまぜ・ぶんしょうもんだい・かけざん・ひゃくます（第49弾）・フラッシュあんざん（第50弾）・ナンプレ（第51弾。さいご）', UNITS.map((u) => u.id).join() === 'add,sub,chain,mix,word,mul,hyaku,flash,nanpure' && UNITS[2].name === '3つ いじょうの けいさん' && UNITS[6].name === 'ひゃくます' && UNITS[7].name === 'フラッシュあんざん' && UNITS[8].name === 'ナンプレ');
+  check('たんげんは 10：たしざん・ひきざん・3つ いじょうの けいさん（第28弾。ひきざんの すぐ 下）・まぜまぜ・ぶんしょうもんだい・かけざん・ひゃくます（第49弾）・フラッシュあんざん（第50弾）・ナンプレ（第51弾）・なんばんめ（第60弾。さいご）', UNITS.map((u) => u.id).join() === 'add,sub,chain,mix,word,mul,hyaku,flash,nanpure,ord' && UNITS[2].name === '3つ いじょうの けいさん' && UNITS[6].name === 'ひゃくます' && UNITS[7].name === 'フラッシュあんざん' && UNITS[8].name === 'ナンプレ' && UNITS[9].name === 'なんばんめ');
   // 第22弾：まぜまぜ・ぶんしょうもんだいは はじめから。かけざんは たんげんごと。たし・ひき・まぜ・ぶんしょうは だんの とちゅうに さかいめ
   check('第22弾：まぜまぜ・ぶんしょうもんだいは はじめから えらべる（せいちょう なし）。かけざんは せいちょうで ひらく（5ポイント）', ['add', 'sub', 'mix', 'word'].every((u) => learnUnitOpen({}, u)) && !learnUnitOpen({}, 'mul') && learnUnitOpen({ mul: 1 }, 'mul') && PB_TREE_LEARN.nodes.find((n) => n.unit === 'mul')?.cost === 5);
   check('第22弾：さかいめ（じどうで すすめる さいごの だん）：たしざん A3・ひきざん S3・まぜまぜ Z4・ぶんしょうもんだい B5。かけざんには ない', DAN_GATE.add === 3 && DAN_GATE.sub === 3 && DAN_GATE.mix === 4 && DAN_GATE.word === 5 && DAN_GATE.mul == null
     && danCap('add', {}) === 3 && danCap('add', { add: 1 }) === 10 && danCap('sub', {}) === 3 && danCap('mix', {}) === 4 && danCap('word', {}) === 5 && danCap('word', { word: 1 }) === 10 && danCap('mul', {}) === 5);
-  check('第22弾：がくしゅうの 枝：さかいめを ひらく 4つ（たし 3・ひき 3・まぜ 4・ぶんしょう 4）＋ かけざん（5）。どれからでも とれる。まぜまぜ・ぶんしょうもんだいの たんげんを ひらく ノードは ない',
-    PB_TREE_LEARN.free && PB_TREE_LEARN.nodes.map((n) => `${n.gate}${n.cost}`).join() === 'add3,sub3,chain4,mix4,word4,mul5' && !PB_TREE_LEARN.nodes.some((n) => n.unit === 'mix' || n.unit === 'word'));
+  check('第22弾：がくしゅうの 枝：さかいめを ひらく 4つ（たし 3・ひき 3・まぜ 4・ぶんしょう 4）＋ かけざん（5）・なんばんめ（5。第60弾）。どれからでも とれる。まぜまぜ・ぶんしょうもんだいの たんげんを ひらく ノードは ない',
+    PB_TREE_LEARN.free && PB_TREE_LEARN.nodes.map((n) => `${n.gate}${n.cost}`).join() === 'add3,sub3,chain4,mix4,word4,mul5,ord5' && !PB_TREE_LEARN.nodes.some((n) => n.unit === 'mix' || n.unit === 'word'));
   {
     const m0 = migrateLearnTree(0, { add: { dan: 3 } }), m1 = migrateLearnTree(1, {}), m2 = migrateLearnTree(2, { word: { dan: 6 }, mix: { dan: 4 } }), m3 = migrateLearnTree(3, { add: { dan: 7 }, sub: { dan: 4 } });
     check('第22弾 セーブの ひきつぎ：まぜまぜ（3）・ぶんしょうもんだい（5）に つかった ポイントを かえす。かけざんは ひらいた まま。さかいめより 先の だんに いる たんげんは ひらいた ことに',
@@ -827,6 +827,73 @@ for (const u of ['add', 'sub', 'mix', 'mul']) {
   const said = {}, seq = [];
   for (const [k, me, foe] of [[1, 20, 20], [2, 20, 20], [3, 12, 20], [4, 12, 20], [5, 12, 12], [6, 18, 9], [7, 18, 9]]) { const sc = T.tabiTurnScene(k, me, foe, said); if (sc) { said[sc] = 1; seq.push(sc); } }
   check('第58弾：バトルの とちゅうの ばめん（はじめ → たびびと ゆうり → ちゅうばん → きみ ゆうり。どれも 1回）', seq.join() === 'start,foe,mid,me', seq.join());
+}
+// ---- 第60弾：なんばんめ（O1〜O8）：もんだいづくり・ずの はんてい ----
+{
+  const ODT = { o1a: 1, o1b: 1, o2a: 2, o2b: 2, o3a: 3, o3b: 3, o4a: 4, o4b: 4, o5: 5, o6a: 6, o6b: 6, o7a: 7, o7b: 7, o8a: 8, o8b: 8 };
+  check('第60弾：だんは 8つ（だん9・10 は ない）・DAN_KEY は O', DAN.ord?.length === 8 && DAN_MAX.ord === 8 && OD_DAN.length === 8 && DAN_KEY.ord === 'O' && danCap('ord', {}) === 8, `${DAN.ord?.length} ${DAN_MAX.ord}`);
+  check('第60弾：UNITS の なんばんめ（id ord・まえから・うしろ・みんなで・順）', (() => { const u = UNITS.find((x) => x.id === 'ord'); return u && u.name === 'なんばんめ' && u.sub === 'まえから・うしろ・みんなで' && u.mark === '順'; })());
+  check('第60弾：だんごとの かたち（O1〜O8 で 15しゅるい）', OD_DAN.flat().length === 15 && OD_DAN.every((ts, i) => ts.every((t) => ODT[t] === i + 1)));
+  const at = (s, k) => s.indexOf(k);
+  // ずから よみとれる こたえ（ずと しきと こたえが あって いるか）
+  const figAns = (g) => {
+    const P = g.fig.P, T = g.fig.T, m = at(P, 'm'), b = at(P, 'b');
+    switch (g.type) {
+      case 'o1a': return m === P.length - 1 ? P.length : -9;
+      case 'o1b': return m === P.length - 1 ? m : -9;
+      case 'o2a': case 'o3b': case 'o5': case 'o7a': return P.length;
+      case 'o2b': return P.length - m - 1;
+      case 'o3a': return T.length - P.length;
+      case 'o4a': return m + 1;
+      case 'o4b': return P.length - m;
+      case 'o6a': return Math.abs(m - b) - 1;
+      case 'o6b': return b + 1;
+      case 'o7b': return g.u === 'にん' ? b - m - 1 : g.text.includes('[まえから] なんばんめ') ? m + 1 : P.length - b;
+      case 'o8a': return m + 1 - g.sol.terms[1];
+      case 'o8b': return P.length + g.sol.terms[1];
+    }
+    return -9;
+  };
+  for (let d = 1; d <= 8; d++) {
+    const gs = Array.from({ length: 3000 }, () => ordGen(d)), fail = (f) => { const x = gs.find((g) => !f(g)); return x ? `れい ${x.type} ${x.text} ${JSON.stringify(x.fig)}` : ''; };
+    const okAll = (name, f) => check(`第60弾 O${d}：${name}`, gs.every(f), fail(f));
+    okAll('しきの こたえ ＝ ans（evalTerms）', (g) => { const e = evalTerms(g.sol.terms, g.sol.ops); return e.r === g.ans && e.mids.join() === g.mids.join(); });
+    okAll('とちゅうも こたえも 0 いじょう', (g) => g.ans >= 0 && g.mids.every((x) => x >= 0));
+    okAll(`ならびは ${OD_MAX}こ まで（ひとも ものも）・ひとの ならびは 1こ いじょう`, (g) => g.fig.P.length >= 1 && g.fig.P.length <= OD_MAX && g.fig.T.length <= OD_MAX);
+    okAll('しきの かずは 文の 中の かず（と「1」）だけ・文の かずは かさならない', (g) => g.sol.terms.every((t) => g.nums.includes(t) || t === 1) && new Set(g.nums).size === g.nums.length);
+    okAll('だいじな ことば（[ ]）が ある・たしざんと ひきざん だけ', (g) => g.toks.some((t) => t.k) && g.sol.ops.every((o) => o === '+' || o === '-') && g.opsAvail.join() === '+,-');
+    okAll('ずから よみとれる こたえ ＝ しきの こたえ', (g) => figAns(g) === g.ans);
+    okAll('ただしい ずは とおる（ordFigOk）・パレットは ずに ある しゅるい だけ', (g) => ordFigOk(g.fig, g.fig) && ordFigOk(g.fig, { P: [...g.fig.P], T: [...g.fig.T] }) && g.pal.join() === ordPal(g.fig).join() && g.pal.every((k) => k === 'o' || k === 't' || (g.fig.P + g.fig.T).includes(k)));
+    okAll('ひらがなの 文（かんじ・カード・パックの はなしは ない）', (g) => !/[一-龯]|カード|パック|デッキ|オリパ/.test(g.text));
+    const types = new Set(gs.map((g) => g.type));
+    check(`第60弾 O${d}：かたちが ぜんぶ 出る（${OD_DAN[d - 1].join('・')}）`, OD_DAN[d - 1].every((t) => types.has(t)) && types.size === OD_DAN[d - 1].length, [...types].join());
+    if (d === 5) okAll('まえから a・うしろから b（おなじ ひと）→ a ＋ b − 1', (g) => g.sol.ops.join() === '+,-' && g.sol.terms[2] === 1 && g.ans === g.sol.terms[0] + g.sol.terms[1] - 1 && g.fig.P.length === g.ans);
+    if (d === 3) okAll('ずは 2だん（うえ □ もの・した ○ ひと）・パレットは ○ と □', (g) => g.fig.T.length > 0 && /^t+$/.test(g.fig.T) && /^o+$/.test(g.fig.P) && g.pal.join() === 'o,t');
+    if (d === 6 || d === 7) okAll('2人めの しるし（あおい ●）を つかう', (g) => at(g.fig.P, 'm') >= 0 && at(g.fig.P, 'b') >= 0 && g.pal.join() === 'o,m,b');
+    if (d === 8) {
+      okAll('ばんめは 1 より ちいさく ならない（はなれる：k − m ≧ 1・くる：かわらない）', (g) => g.type === 'o8a' ? g.ans >= 1 && g.sol.terms[0] - g.sol.terms[1] >= 1 : at(g.fig.P, 'm') + 1 >= 1 && g.ans <= OD_MAX);
+      okAll('ずは かわる まえの ならび（その ひとの ばしょ ＝ もとの ばんめ）', (g) => g.type !== 'o8a' || at(g.fig.P, 'm') + 1 === g.sol.terms[0]);
+    }
+  }
+  // おなじ もんだいが つづけて 出ない（newQ）
+  {
+    let same = 0, wrong = 0, prev = null; const st = { mode: 'ord', dan: 1, qSeen: 0, combo: 0 };
+    for (let i = 0; i < 4000; i++) { st.dan = 1 + (i % 8); const q = newQ(st); if (prev && q.text === prev) same++; if (!q.ord || q.mode !== 'ord' || q.unit !== 'ord' || q.word || q.dan !== st.dan || q.step !== 0 || q.fbad !== 0 || q.mine.P.length) wrong++; prev = q.text; }
+    check('第60弾：おなじ もんだいが つづけて 出ない（newQ）・はじめは ① から', !same && !wrong, `${same} ${wrong}`);
+    let over = 0, jumped = 0; const sf = { mode: 'ord', dan: 7, qSeen: 0, combo: 99, hell: true };
+    for (let i = 0; i < 3000; i++) { const q = newQ(sf); if (q.dan > 8) over++; if (q.jump) jumped++; }
+    check('第60弾：スーパーフィーバーで とんでも だん8 まで', !over && jumped > 0, `${over} ${jumped}`);
+  }
+  // ずの はんてい（ならびの ながさと しるしの ばしょ だけ）
+  const W = { P: 'oomoo', T: '' }, W2 = { P: 'omooob', T: '' }, W3 = { P: 'ooo', T: 'ttttt' };
+  check('第60弾：ず ただしい ならびは とおる（もじれつ・はいれつ）', ordFigOk(W, { P: 'oomoo', T: '' }) && ordFigOk(W, { P: ['o', 'o', 'm', 'o', 'o'], T: [] }) && ordFigOk(W2, { P: 'omooob' }) && ordFigOk(W3, { P: 'ooo', T: 'ttttt' }));
+  check('第60弾：ず ながさが ちがうと とおらない', !ordFigOk(W, { P: 'oomooo', T: '' }) && !ordFigOk(W, { P: 'oomo', T: '' }) && !ordFigOk(W, { P: '', T: '' }) && !ordFigOk(W, null) && !ordFigOk(W3, { P: 'ooo', T: 'tttt' }) && !ordFigOk(W3, { P: 'oooo', T: 'ttttt' }) && !ordFigOk(W3, { P: 'ooo', T: '' }));
+  check('第60弾：ず しるしの ばしょが ちがうと とおらない', !ordFigOk(W, { P: 'omooo' }) && !ordFigOk(W, { P: 'ooooo' }) && !ordFigOk(W, { P: 'oombo' }) && !ordFigOk(W2, { P: 'oboooom'.slice(0, 6) }) && !ordFigOk(W2, { P: 'obooom' }) && !ordFigOk(W2, { P: 'omoobo' }) && !ordFigOk(W2, { P: 'omoooo' }));
+  check('第60弾：ず 2かい まちがえた ときに ひかる ばしょ（しるし・しるしの ない ならびは さいご）', JSON.stringify(ordHint({ P: 'oomoob', T: '' })) === '{"P":[2,5],"T":[]}' && JSON.stringify(ordHint(W3)) === '{"P":[2],"T":[4]}', JSON.stringify(ordHint(W3)));
+  check('第60弾：パレットは いる ものだけ（■ は つかわない）', ordPal({ P: 'oom', T: '' }).join() === 'o,m' && ordPal(W2).join() === 'o,m,b' && ordPal(W3).join() === 'o,t' && !Array.from({ length: 400 }, (_, i) => ordGen(1 + (i % 8))).some((g) => g.pal.includes('s')));
+  // せいちょうツリー：かけざんと おなじ 5ポイントで ひらく
+  const on = PB_TREE_LEARN.nodes.find((x) => x.unit === 'ord');
+  check('第60弾：せいちょうツリーで ひらく（5ポイント・ひらく まえは とじて いる）', on?.cost === 5 && on.gate === 'ord' && !learnUnitOpen({}, 'ord') && learnUnitOpen({ ord: 1 }, 'ord') && learnUnitOpen({}, 'add'));
 }
 console.log(fails ? `FAILED: ${fails} / ${n}` : `ALL OK（${n}）`);
 process.exit(fails ? 1 : 0);

@@ -17,6 +17,7 @@ export const UNITS = [
   { id: 'hyaku', name: 'ひゃくます', sub: 'たての かずと よこの かずを けいさん', mark: '▦' }, // 第49弾：百ます計算
   { id: 'flash', name: 'フラッシュあんざん', sub: 'つぎつぎ 出る かずを ぜんぶ たす', mark: '∑' }, // 第50弾：そろばん式の フラッシュ暗算
   { id: 'nanpure', name: 'ナンプレ', sub: 'たて・よこ・ブロックで かずが かさならない ように', mark: '⊞' }, // 第51弾：ナンプレ（数独）
+  { id: 'ord', name: 'なんばんめ', sub: 'まえから・うしろ・みんなで', mark: '順' }, // 第60弾：なんばんめ（O1〜O8。せいちょうで ひらく）
 ];
 export const UNIT_NAME = Object.fromEntries(UNITS.map((u) => [u.id, u.name]));
 // 第54弾：ひゃくますの かけざん けいれつ（K1〜K5）。UNITS には 入れない（メニュー・先生画面は「ひゃくます」の まま）。st.mode だけ 'hyakuK' で うごかす
@@ -225,9 +226,15 @@ export const DAN = {
     ['4×4・あき 4マス', '1〜4'], ['4×4・あき 6マス', '1〜4'], ['4×4・あき 8マス', '1〜4'], ['4×4・あき 10マス', '1〜4'], ['4×4・あき 11マス', '1〜4'],
     ['6×6・あき 8マス', '1〜6'], ['6×6・あき 12マス', '1〜6'], ['6×6・あき 16マス', '1〜6'], ['6×6・あき 20マス', '1〜6'], ['6×6・あき 24マス', '1〜6'],
   ],
+  // 第60弾：なんばんめ（O1〜O8）。かたちは OD_DAN・ordGen
+  ord: [
+    ['まえに なんにん ⇔ なんばんめ', 'まえに 4にん → 5ばんめ'], ['ぜんぶの かずと なんばんめ', '3ばんめ・うしろに 4にん → 7にん'], ['ものと ひと（いすと こども）', 'いす 8・すわる 5 → あき 3'],
+    ['うしろから なんばんめ', '10にん・うしろから 3ばんめ → まえから 8ばんめ'], ['まえからと うしろから（おなじ ひと）', 'まえから 4・うしろから 6 → 9にん'], ['ふたりの あいだ', '3ばんめと 8ばんめの あいだ → 4にん'],
+    ['りょうはしと あいだ', 'まえから 3・あいだ 4・うしろから 2 → 9にん'], ['ならびが かわる', 'まえの 2にんが はなれる → 5ばんめ'],
+  ],
 };
 export const DAN_MAX = Object.fromEntries(Object.entries(DAN).map(([k, v]) => [k, v.length]));
-export const DAN_KEY = { add: 'A', sub: 'S', chain: 'T', mix: 'Z', mul: 'M', word: 'B', hyaku: 'H', flash: 'F', nanpure: 'P', hyakuK: 'K', hyakuU: 'U' };
+export const DAN_KEY = { add: 'A', sub: 'S', chain: 'T', mix: 'Z', mul: 'M', word: 'B', hyaku: 'H', flash: 'F', nanpure: 'P', hyakuK: 'K', hyakuU: 'U', ord: 'O' };
 // 2026-12-01（第22弾）：せいちょうで ひらく さかいめ。1年生を 大きく こえる ところ（本格的な 2けたの くりあがり・くりさがり）から 先は、
 // せいちょう（TCGモードの「がくしゅう」の 枝）で ひらくまで すすめない。ここに かいた だん までは 成績で じどうに 上がり下がり（だんを えらぶ でも ここまで）。
 // かけざんは たんげんごと（さかいめ なし）
@@ -403,6 +410,7 @@ function danQ(st) {
   if (m === HYU) return hyakuQ(st, d, jump, 'U'); // 第56弾：さかさま・あなうめ
   if (m === 'flash') return flashQ(st, d, jump); // 第50弾
   if (m === 'nanpure') return nanpureQ(st, d, jump); // 第51弾
+  if (m === 'ord') return ordQ(st, d, jump); // 第60弾
   if (m === 'mix' && !jump && d >= CROSS_FROM && Math.random() < (st.xr ?? CROSS_RATE)) return crossQ(st, d); // 第44弾：けいさんクロス（st.xr：テスト用）
   let g;
   do g = danGen(m, d); while (g.terms.join() === (prev.terms || []).join() && g.blank === prev.blank);
@@ -759,5 +767,95 @@ function nanpureQ(st, d, jump) {
   const Q = { mode: 'nanpure', unit: 'nanpure', dan: d, nanpure: g, inp: {}, fix: {}, ng: {}, sel, terms: [], ops: [], mids: [], blank: -1, r: null, ans: null, a: null, b: null, c: null, op: null,
     input: '', miss: 0, done: false, word: false, tri: false, pt: 0, tier: jump ? 1 : 0, jump, lucky: false, zoro: false };
   st.qSeen++; st.prev = Q;
+  return Q;
+}
+
+// ==== 第60弾：なんばんめ（O1〜O8。docs/SANSU_ORIPA.md 60章）====
+// ① だいじな ことば → ② ずを つくる（じぶんで ○●を ならべる）→ ③ しきを つくる（文の 中の かずと「1」を タップ）→ ④ けいさん
+// ず（fig）：P ＝ ひとの ならび（左が まえ・右が うしろ）。o：ほかの ひと・m：その ひと（オレンジの ●）・b：2人め（あおい ●）
+//            T ＝ ものの ならび（だん3 だけ。うえの だん）。t：もの（□）・s：その ひとが すわる／のる もの（■）
+// はんていは ならびの ながさと しるし（m・b・s）の ばしょ だけ（ordFigOk）。ならびは どれも 15こ まで（OD_MAX）
+// こたえは みんな 0 いじょう・とちゅうも マイナスに ならない。文の 中の かずは かさならない（wordGen と おなじ）
+export const OD_MAX = 15;
+export const OD_MARK = { P: ['m', 'b'], T: ['s'] }; // しるしの チップ（ばしょを はんていする）
+const OD_PLAIN = { P: 'o', T: 't' };
+const OD_ROW = { o: 'P', m: 'P', b: 'P', t: 'T', s: 'T' };
+export const odRow = (k) => OD_ROW[k]; // チップの しゅるい → 入る ならび
+export const OD_CHIPS = ['o', 'm', 'b', 't', 's']; // パレットの ならび
+const ODN = ['ゆいさん', 'そうたさん', 'はなさん', 'けんたさん', 'りこさん', 'ゆうとさん', 'みおさん', 'はるとさん'];
+const odNames = () => { const a = pick(ODN); let b; do b = pick(ODN); while (b === a); return [a, b]; };
+const odLine = (n, at = {}) => Array.from({ length: Math.max(0, n) }, (_, i) => at[i] || 'o').join(''); // ひとの ならび（at：{ ばしょ: しるし }）
+const P1 = (P, who) => ({ fig: { T: '', P }, who });
+const OD_THING = [['いす', 'きゃく', 'すわりました', 'すわって', 'たって'], ['じてんしゃ', 'だい', 'のりました', 'のって', 'あるいて']];
+// かたち（ok：かずの じょうけん。みたさなければ つくりなおす）
+const OD_T = {
+  // だん1：まえに なんにん ⇔ なんばんめ（その ひとは れつの いちばん うしろ）
+  o1a: () => { const [A] = odNames(), n = rnd(1, 9); return { t: `${A}は れつの いちばん うしろに ならびました。 ${A}の [まえに] ${n}にん います。 ${A}は [まえから] なんばんめ ですか。`, u: 'ばんめ', sol: T([n, 1], ['+']), ...P1(odLine(n + 1, { [n]: 'm' }), { m: A }) }; },
+  o1b: () => { const [A] = odNames(), k = rnd(2, 10); return { t: `${A}は れつの いちばん うしろに ならんで います。 ${A}は [まえから] ${k}ばんめ です。 ${A}の [まえには] なんにん いますか。`, u: 'にん', sol: T([k, 1], ['-']), ...P1(odLine(k, { [k - 1]: 'm' }), { m: A }) }; },
+  // だん2：ぜんぶの かずと なんばんめ
+  o2a: () => { const [A] = odNames(), k = rnd(2, 9), m = rnd(1, 6); return { t: `こどもが ならんで います。 ${A}は [まえから] ${k}ばんめ です。 ${A}の [うしろに] ${m}にん います。 こどもは [みんなで] なんにん ですか。`, u: 'にん', sol: T([k, m], ['+']), ...P1(odLine(k + m, { [k - 1]: 'm' }), { m: A }), ok: k + m <= 12 }; },
+  o2b: () => { const [A] = odNames(), N = rnd(5, 12), k = rnd(2, N - 1); return { t: `こどもが ${N}にん ならんで います。 ${A}は [まえから] ${k}ばんめ です。 ${A}の [うしろには] なんにん いますか。`, u: 'にん', sol: T([N, k], ['-']), ...P1(odLine(N, { [k - 1]: 'm' }), { m: A }) }; },
+  // だん3：ものと ひと（図は 2だん：うえ □ もの・した ○ ひと）
+  o3a: () => { const [th, u, v] = pick(OD_THING), A = rnd(4, 12), B = rnd(1, A - 1); return { t: `${th}が ${A}${u} あります。 こどもが ${B}にん [${v}]。 [あいて]いる ${th}は なん${u} ですか。`, u, sol: T([A, B], ['-']), fig: { T: 't'.repeat(A), P: 'o'.repeat(B) }, who: { t: th } }; },
+  o3b: () => { const [th, , , v, w] = pick(OD_THING), A = rnd(2, 8), B = rnd(1, 6); return { t: `${th}に こどもが ${A}にん ${v} います。 ${B}にん [${w}] います。 こどもは [みんなで] なんにん ですか。`, u: 'にん', sol: T([A, B], ['+']), fig: { T: 't'.repeat(A), P: 'o'.repeat(A + B) }, who: { t: th }, ok: A + B <= 12 }; },
+  // だん4：うしろから なんばんめ ⇔ まえから なんばんめ（N − k ＋ 1）
+  o4a: () => { const [A] = odNames(), N = rnd(6, 15), k = rnd(2, N - 1); return { t: `こどもが ${N}にん ならんで います。 ${A}は [うしろから] ${k}ばんめ です。 ${A}は [まえから] なんばんめ ですか。`, u: 'ばんめ', sol: T([N, k, 1], ['-', '+']), ...P1(odLine(N, { [N - k]: 'm' }), { m: A }) }; },
+  o4b: () => { const [A] = odNames(), N = rnd(6, 15), k = rnd(2, N - 1); return { t: `こどもが ${N}にん ならんで います。 ${A}は [まえから] ${k}ばんめ です。 ${A}は [うしろから] なんばんめ ですか。`, u: 'ばんめ', sol: T([N, k, 1], ['-', '+']), ...P1(odLine(N, { [k - 1]: 'm' }), { m: A }) }; },
+  // だん5：まえからと うしろから（おなじ ひと）→ ふたりぶん かぞえない（a ＋ b − 1）
+  o5: () => {
+    const [A] = odNames(), a = rnd(2, 9), b = rnd(2, 9), f = rnd(0, 1);
+    const t = f ? `こどもが ならんで います。 ${A}は [うしろから] ${b}ばんめで、 [まえから] ${a}ばんめ です。 こどもは [みんなで] なんにん ですか。` : `こどもが ならんで います。 ${A}は [まえから] ${a}ばんめで、 [うしろから] ${b}ばんめ です。 こどもは [みんなで] なんにん ですか。`;
+    return { t, u: 'にん', sol: T(f ? [b, a, 1] : [a, b, 1], ['+', '-']), ...P1(odLine(a + b - 1, { [a - 1]: 'm' }), { m: A }), ok: a + b - 1 <= OD_MAX };
+  },
+  // だん6：ふたりの あいだ（2人めの マーカー）
+  o6a: () => { const [A, B] = odNames(), N = rnd(6, 15), p = rnd(1, N), q = rnd(1, N); return { t: `こどもが ${N}にん ならんで います。 ${A}は [まえから] ${p}ばんめ、 ${B}は [まえから] ${q}ばんめ です。 ふたりの [あいだに] なんにん いますか。`, u: 'にん', sol: T([Math.max(p, q), Math.min(p, q), 1], ['-', '-']), ...P1(odLine(N, { [p - 1]: 'm', [q - 1]: 'b' }), { m: A, b: B }), ok: Math.abs(p - q) >= 2 }; },
+  o6b: () => { const [A, B] = odNames(), N = rnd(6, 15), a = rnd(1, 8), c = rnd(1, 8); return { t: `こどもが ${N}にん ならんで います。 ${A}は [まえから] ${a}ばんめ です。 ${B}は ${A}より [うしろ]に いて、 ふたりの [あいだには] ${c}にん います。 ${B}は [まえから] なんばんめ ですか。`, u: 'ばんめ', sol: T([a, c, 1], ['+', '+']), ...P1(odLine(N, { [a - 1]: 'm', [a + c]: 'b' }), { m: A, b: B }), ok: a + c + 1 <= N }; },
+  // だん7：りょうはしと あいだ（a ＋ c ＋ b）。ぎゃくむき（ぜんぶと 2つの ぶぶんから のこりの 1つ）も まぜる
+  o7a: () => { const [A, B] = odNames(), a = rnd(1, 7), b = rnd(1, 7), c = rnd(1, 7); return { t: `こどもが ならんで います。 ${A}は [まえから] ${a}ばんめ、 ${B}は [うしろから] ${b}ばんめ です。 ふたりの [あいだに] ${c}にん います。 こどもは [みんなで] なんにん ですか。`, u: 'にん', sol: T([a, c, b], ['+', '+']), ...P1(odLine(a + c + b, { [a - 1]: 'm', [a + c]: 'b' }), { m: A, b: B }), ok: a + b + c <= OD_MAX }; },
+  o7b: () => {
+    const [A, B] = odNames(), a = rnd(1, 7), b = rnd(1, 7), c = rnd(1, 7), N = a + b + c, ask = pick(['c', 'a', 'b']), head = `こどもが ${N}にん ならんで います。`;
+    const t = ask === 'c' ? `${head} ${A}は [まえから] ${a}ばんめ、 ${B}は [うしろから] ${b}ばんめ です。 ふたりの [あいだには] なんにん いますか。`
+      : ask === 'a' ? `${head} ${B}は [うしろから] ${b}ばんめ です。 ${A}は ${B}より [まえ]に いて、 ふたりの [あいだには] ${c}にん います。 ${A}は [まえから] なんばんめ ですか。`
+      : `${head} ${A}は [まえから] ${a}ばんめ です。 ${B}は ${A}より [うしろ]に いて、 ふたりの [あいだには] ${c}にん います。 ${B}は [うしろから] なんばんめ ですか。`;
+    return { t, u: ask === 'c' ? 'にん' : 'ばんめ', sol: T(ask === 'c' ? [N, a, b] : ask === 'a' ? [N, b, c] : [N, a, c], ['-', '-']), ...P1(odLine(N, { [a - 1]: 'm', [a + c]: 'b' }), { m: A, b: B }), ok: N <= OD_MAX };
+  },
+  // だん8：ならびが かわる（図は はじめの ならび）。まえの ひとが はなれる → まえに つめる（k − m。1ばんめより まえには ならない）／うしろに くる → ばんめは かわらない・ぜんぶが ふえる
+  o8a: () => { const [A] = odNames(), N = rnd(6, 15), k = rnd(3, N), m = rnd(1, k - 1); return { t: `こどもが ${N}にん ならんで います。 ${A}は [まえから] ${k}ばんめ です。 ${A}より まえの ${m}にんが れつから [はなれました]。 ${A}は [まえから] なんばんめに なりましたか。`, u: 'ばんめ', sol: T([k, m], ['-']), ...P1(odLine(N, { [k - 1]: 'm' }), { m: A }), ok: k - m >= 1 }; },
+  o8b: () => { const [A] = odNames(), N = rnd(4, 13), m = rnd(1, 6), k = rnd(1, N); return { t: `こどもが ${N}にん ならんで います。 ${A}は [まえから] ${k}ばんめ です。 れつの [うしろに] ${m}にん [きました]。 こどもは [みんなで] なんにんに なりましたか。`, u: 'にん', sol: T([N, m], ['+']), ...P1(odLine(N, { [k - 1]: 'm' }), { m: A }), ok: N + m <= OD_MAX }; },
+};
+// だんごとの かたち（O1〜O8。だん9・10 は ない）
+export const OD_DAN = [['o1a', 'o1b'], ['o2a', 'o2b'], ['o3a', 'o3b'], ['o4a', 'o4b'], ['o5'], ['o6a', 'o6b'], ['o7a', 'o7b'], ['o8a', 'o8b']];
+// パレットに 出す チップ：その もんだいの ずに ある しゅるい だけ（○・□ は ならびが あれば いつも）
+export const ordPal = (fig) => OD_CHIPS.filter((k) => (k === 'o' ? !!fig.P : k === 't' ? !!fig.T : (fig[OD_ROW[k]] || '').includes(k)));
+const odNorm = (s, r) => [...(Array.isArray(s) ? s.join('') : s || '')].map((k) => (OD_MARK[r].includes(k) ? k : OD_PLAIN[r])).join('');
+// こどもの ず（got：{ P, T }。もじれつ か はいれつ）が あって いるか：ならびの ながさと しるしの ばしょ だけを みる
+export const ordFigOk = (want, got) => ['P', 'T'].every((r) => odNorm(got?.[r], r) === odNorm(want[r], r));
+// 2かい まちがえた ときに ひからせる ばしょ：しるしの ばしょ（しるしの ない ならびは さいごの ばしょ）
+export const ordHint = (want) => Object.fromEntries(['P', 'T'].map((r) => { const s = want[r] || '', at = [...s].map((k, i) => (OD_MARK[r].includes(k) ? i : -1)).filter((i) => i >= 0); return [r, at.length || !s ? at : [s.length - 1]]; }));
+// なんばんめの もんだいを 1つ つくる（node で テストできる）
+export function ordGen(dan) {
+  const d = Math.max(1, Math.min(OD_DAN.length, Math.floor(+dan) || 1)), type = pick(OD_DAN[d - 1]);
+  for (;;) {
+    const w = OD_T[type]();
+    if (w.ok === false || !w.fig.P.length || w.fig.P.length > OD_MAX || w.fig.T.length > OD_MAX) continue;
+    const e = evalTerms(w.sol.terms, w.sol.ops);
+    if (e.r < 0 || e.mids.some((x) => x < 0)) continue;
+    const toks = tokenize(w.t), nums = toks.filter((x) => x.n != null).map((x) => x.n);
+    if (new Set(nums).size !== nums.length) continue; // おなじ かずが 2つ ある 文は わかりにくいので つくりなおす
+    return { type, dan: d, text: w.t, u: w.u, sol: { terms: w.sol.terms, ops: w.sol.ops }, ans: e.r, mids: e.mids, extra: nums.filter((x) => !w.sol.terms.includes(x)), toks, nums, opsAvail: ['+', '-'], fig: w.fig, who: w.who || {}, pal: ordPal(w.fig) };
+  }
+}
+function ordQ(st, d, jump) {
+  let g; const prev = st.prev || {};
+  do g = ordGen(d); while (g.text === prev.text);
+  const s = g.sol;
+  const Q = { mode: 'ord', unit: 'ord', dan: d, ord: true, word: false, tri: s.terms.length === 3, text: g.text, type: g.type, sol: s, ans: g.ans, mids: g.mids, extra: g.extra, nums: g.nums, opsAvail: g.opsAvail, u: g.u,
+    fig: g.fig, pal: g.pal, who: g.who, mine: { P: [], T: [] }, fbad: 0, // mine：こどもが つくって いる ず・fbad：ずの まちがい
+    terms: s.terms, ops: s.ops, r: g.ans, blank: -1, a: s.terms[0], b: s.terms[1], c: s.terms[2], op: s.ops[0], o1: s.ops[0], o2: s.ops[1], mid: g.mids[0],
+    input: '', miss: 0, done: false, pt: 0, tier: jump ? 1 : 0, jump, step: 0, bad: 0, build: [], zoro: false };
+  Q.kw = []; Q.toks = g.toks.map((t) => { if (t.k) Q.kw.push(t.k); return t; });
+  Q.lucky = !jump && Math.random() < LUCKY_RATE;
+  st.qSeen++;
+  st.prev = Q;
   return Q;
 }
