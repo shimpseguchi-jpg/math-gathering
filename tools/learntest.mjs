@@ -878,7 +878,7 @@ for (const u of ['add', 'sub', 'mix', 'mul']) {
   // おなじ もんだいが つづけて 出ない（newQ）
   {
     let same = 0, wrong = 0, prev = null; const st = { mode: 'ord', dan: 1, qSeen: 0, combo: 0 };
-    for (let i = 0; i < 4000; i++) { st.dan = 1 + (i % 8); const q = newQ(st); if (prev && q.text === prev) same++; if (!q.ord || q.mode !== 'ord' || q.unit !== 'ord' || q.word || q.dan !== st.dan || q.step !== 0 || q.fbad !== 0 || q.mine.P.length) wrong++; prev = q.text; }
+    for (let i = 0; i < 4000; i++) { st.dan = 1 + (i % 8); const q = newQ(st); if (prev && q.text === prev) same++; if (!q.ord || q.mode !== 'ord' || q.unit !== 'ord' || q.word || q.dan !== st.dan || q.step !== 1 || q.fbad !== 0 || q.mine.P.length) wrong++; prev = q.text; }
     check('第60弾：おなじ もんだいが つづけて 出ない（newQ）・はじめは ① から', !same && !wrong, `${same} ${wrong}`);
     let over = 0, jumped = 0; const sf = { mode: 'ord', dan: 7, qSeen: 0, combo: 99, hell: true };
     for (let i = 0; i < 3000; i++) { const q = newQ(sf); if (q.dan > 8) over++; if (q.jump) jumped++; }
