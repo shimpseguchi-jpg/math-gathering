@@ -3264,7 +3264,15 @@ main.kt .kt-acts .btn { min-height: 56px; font-size: 18px; }
   .lq.od1 .lq-hint { font-size: 14px; line-height: 1.4; padding: 4px 8px; }
   .lq.od .od-note { font-size: 14px; padding: 3px 10px; }
   .lq.od .lq-board { gap: 8px; }
-  .lq.od2 .lq-note { margin: 0; font-size: 15px; } /* ③ こたえを だす：しきが ないので 文は 出した まま（なにを きかれて いるか 見ながら こたえる） */
+  /* ③ こたえを だす：しきが ないので 文は 出した まま（なにを きかれて いるか 見ながら こたえる）。ながい 文（だん6〜8）・ラッキー・まちがいの ヒントが かさなっても 1画面に（第62弾） */
+  .lq.od2 .lq-note { display: none; }
+  .lq.od2 .lq-story { line-height: 1.45; }
+  .lq.od2 .lq-eq.od-ans { font-size: 34px; }
+  .lq.od2 .lq-hint { font-size: 15px; line-height: 1.4; padding: 4px 8px; } .lq.od2 .lq-hint .lq-sm { display: none; }
+  .lq.od2 .lq-board { padding-bottom: 10px; gap: 6px; }
+  .lq.od2 .lq-memo-b { min-height: 40px; margin-bottom: 4px; }
+  .lq.od2 .lq-side .lq-pad { gap: 6px; } .lq.od2 .lq-side .lq-key { min-height: 44px; font-size: 24px; }
+  main.lq.od2.memo-on .lq-story, main.lq.od2.memo-on .od-steps { display: none; } main.lq.od2.memo-on .lq-side .lq-key { min-height: 44px; } /* メモを ひらいて いる あいだは 文と ステップを かくす（ずと メモで かぞえる。とじると もどる） */
 }
 @media (min-width: 700px) { .lq.od .od-area.ro { --od-s: 34px; } } /* iPad たて：③ の ずも 大きめに */
 @media (orientation: landscape) and (min-width: 900px) {

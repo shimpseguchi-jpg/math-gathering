@@ -891,7 +891,7 @@ function ordTap(d, b) {
 // ③ の こたえの ます：「こたえ ？にん」（しきは 出さない）
 const odAnsHTML = () => `<div class="lq-eq s od-ans" id="lq-eq"><span class="od-ans-l">こたえ</span>${ansBox()}<span class="lq-u">${cnt(Q.ans, Q.u).slice(String(Q.ans).length)}</span></div>`;
 // ③ で まちがえた とき：しきは 見せず、ずに もどって かぞえる ように うながす
-const odAnsHint = () => `ずを 見て、${Q.u === 'ばんめ' ? `<b>${/\[うしろから\] なんばんめ/.test(Q.text) ? 'うしろ' : 'まえ'}</b>から じゅんに` : 'ひとつずつ'} ゆびで かぞえて みよう。<br><span class="lq-sm">もんだいの ぶんも もう いちど よもう。</span>`;
+const odAnsHint = () => `ずを 見て、${Q.u === 'ばんめ' ? `<b>${/\[うしろから\] なんばんめ/.test(Q.text) ? 'うしろ' : 'まえ'}</b>から じゅんに` : 'ひとつずつ'} かぞえよう。<span class="lq-sm"><br>もんだいの ぶんも もう いちど よもう。</span>`; // スマホ たては 1ぎょう（lq-sm は かくす）
 function odAdd(k, at) {
   const a = Q.mine[odRow(k)];
   if (a.length >= OD_MAX) { pop('<span>もう ならべられないよ</span>', 'mini', 1000); return; }
