@@ -376,8 +376,10 @@ if (typeof location !== 'undefined' && /dbg/.test(location.hash)) window.__tabiT
 // 2026-11-30：OS の キーボードは 出さない。アプリの 中の アルファベット キーボード（a〜z・1もじ けす・けってい・やめる）で 入れる。
 // 入力らん（input）は つかわない ので、iPad でも キーボードが 立ち上がらない。パソコンの キーボードでも 打てる
 const GATE_KEYS = ['1234567890', 'abcdefg', 'hijklmn', 'opqrstu', 'vwxyz']; // 第40弾：いちばん 上に すうじ（ごほうびの コード）
-// 第58弾：ひらがなの キーボード（たびびとの あいことば）。「かな」「ABC」で きりかえ。あいことばに てんてん・小さい 字は ない
-const KANA_KEYS = ['あいうえお', 'かきくけこ', 'さしすせそ', 'たちつてと', 'なにぬねの', 'はひふへほ', 'まみむめも', 'やゆよらり', 'るれろわを', 'んー'];
+// 第58弾：ひらがなの キーボード（たびびとの あいことば）。「かな」「ABC」で きりかえ。あいことばに 小さい 字は ない
+// 第62弾：「゛」の キー（あいことばの「ふしぎな」が 入れられなかった）。さいごの 字を にごる 字に（き→ぎ）・もう いちど おすと もどる。は行は は→ば→ぱ→は
+const KANA_KEYS = ['あいうえお', 'かきくけこ', 'さしすせそ', 'たちつてと', 'なにぬねの', 'はひふへほ', 'まみむめも', 'やゆよらり', 'るれろわを', 'んー゛'];
+const DAKU = (() => { const m = {}; for (const c of 'かきくけこさしすせそたちつてと') { const v = String.fromCharCode(c.charCodeAt(0) + 1); m[c] = v; m[v] = c; } for (const c of 'はひふへほ') { const b = String.fromCharCode(c.charCodeAt(0) + 1), p = String.fromCharCode(c.charCodeAt(0) + 2); m[c] = b; m[b] = p; m[p] = c; } m['う'] = 'ゔ'; m['ゔ'] = 'う'; return m; })();
 let KB = 'abc';
 let PW = '';
 const pwShow = () => { const o = app().querySelector('#pop-pw'); if (o) { o.textContent = PW; o.classList.toggle('empty', !PW); } };
@@ -473,6 +475,7 @@ function rewardYay(k, n) {
 }
 function gateType(k) {
   if (k === 'del') PW = PW.slice(0, -1);
+  else if (k === '゛') { const c = PW.slice(-1); if (DAKU[c]) PW = PW.slice(0, -1) + DAKU[c]; } // 第62弾
   else if (PW.length < 20) PW += k;
   pwShow();
 }
@@ -490,7 +493,7 @@ function gate(err = '') {
       ${err ? `<p class="pop-err" role="alert" data-err="${esc(err)}">${GATE_MSG[err] || GATE_MSG.ng}</p>` : ''}
       ${gasOn() ? `<div class="pop-kb-mode" role="group" aria-label="キーボードの しゅるい"><button type="button" class="btn ${KB === 'abc' ? 'primary' : ''}" data-kb="abc" aria-pressed="${KB === 'abc'}">ABC・123</button><button type="button" class="btn ${KB === 'kana' ? 'primary' : ''}" data-kb="kana" aria-pressed="${KB === 'kana'}">かな</button></div>` : ''}
       ${KB === 'kana' && gasOn() ? `<div class="pop-kb pop-kb-kana" role="group" aria-label="ひらがなの キーボード">
-        ${KANA_KEYS.map((r, i) => `<div class="pop-kb-row">${[...r].map((k) => `<button type="button" class="pop-key" data-key="${k}">${k}</button>`).join('')}${i === KANA_KEYS.length - 1 ? '<button type="button" class="pop-key pop-key-del" data-key="del" aria-label="1もじ けす">⌫<small>けす</small></button>' : ''}</div>`).join('')}
+        ${KANA_KEYS.map((r, i) => `<div class="pop-kb-row">${[...r].map((k) => `<button type="button" class="pop-key${k === '゛' ? ' pop-key-daku' : ''}" data-key="${k}"${k === '゛' ? ' aria-label="てんてん（き→ぎ）"' : ''}>${k}</button>`).join('')}${i === KANA_KEYS.length - 1 ? '<button type="button" class="pop-key pop-key-del" data-key="del" aria-label="1もじ けす">⌫<small>けす</small></button>' : ''}</div>`).join('')}
       </div>` : `<div class="pop-kb" role="group" aria-label="すうじと アルファベットの キーボード">
         ${GATE_KEYS.map((r) => `<div class="pop-kb-row">${[...r].map((k) => `<button type="button" class="pop-key" data-key="${k}">${k}</button>`).join('')}${r === 'vwxyz' ? '<button type="button" class="pop-key pop-key-del" data-key="del" aria-label="1もじ けす">⌫<small>けす</small></button>' : ''}</div>`).join('')}
       </div>`}
