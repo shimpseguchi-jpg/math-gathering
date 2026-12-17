@@ -3272,7 +3272,7 @@ main.kt .kt-acts .btn { min-height: 56px; font-size: 18px; }
   .lq.od2 .lq-board { padding-bottom: 10px; gap: 6px; }
   .lq.od2 .lq-memo-b { min-height: 40px; margin-bottom: 4px; }
   .lq.od2 .lq-side .lq-pad { gap: 6px; } .lq.od2 .lq-side .lq-key { min-height: 44px; font-size: 24px; }
-  main.lq.od2.memo-on .lq-story, main.lq.od2.memo-on .od-steps { display: none; } main.lq.od2.memo-on .lq-side .lq-key { min-height: 44px; } /* メモを ひらいて いる あいだは 文と ステップを かくす（ずと メモで かぞえる。とじると もどる） */
+  main.lq.od2.memo-on .lq-story, main.lq.od2.memo-on .od-steps, main.lq.od2.memo-on .lq-hint { display: none; } main.lq.od2.memo-on .lq-side .lq-key { min-height: 44px; } /* メモを ひらいて いる あいだは 文・ステップ・ヒントを かくす（ずと メモで かぞえる。とじると もどる。だん3 の 2だんの ずでも 1画面） */
 }
 @media (min-width: 700px) { .lq.od .od-area.ro { --od-s: 34px; } } /* iPad たて：③ の ずも 大きめに */
 @media (orientation: landscape) and (min-width: 900px) {

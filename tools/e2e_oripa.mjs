@@ -3367,7 +3367,7 @@ check('はじめから やりなおす：コイン 200・せいちょうポイ�
   const memoL = { sh: await sh(), story: await pg.locator('#lq-story').isVisible(), memo: await pg.locator('#lq-memo-c').isVisible(), keys: await pg.locator('[data-key]').count() };
   await pg.click('[data-memox]'); await pg.waitForTimeout(300);
   memoL.back = await pg.locator('#lq-story').isVisible();
-  check('第60弾 なんばんめ ③ スマホ たて（第62弾）：まちがえて ヒントが 出ても・メモを ひらいても 1画面（メモの あいだは 文を かくし、とじると もどる）', lay[0].hint === 1 && lay[0].sh <= 844 && memoL.sh <= 844 && !memoL.story && memoL.memo && memoL.keys === 10 && memoL.back, JSON.stringify({ lay0: lay[0].sh, memoL }));
+  check('第60弾 なんばんめ ③ スマホ たて（第62弾）：まちがえて ヒントが 出ても・メモを ひらいても 1画面（メモの あいだは 文・ステップ・ヒントを かくし、とじると もどる）', lay[0].hint === 1 && lay[0].sh <= 844 && memoL.sh <= 844 && !memoL.story && memoL.memo && memoL.keys === 10 && memoL.back, JSON.stringify({ lay0: lay[0].sh, memoL }));
   await pg.screenshot({ path: `${out}/oripa_60_ipad_s2.png` });
   await pg.setViewportSize({ width: 1180, height: 820 }); await pg.waitForTimeout(200);
   await answer(q9);
