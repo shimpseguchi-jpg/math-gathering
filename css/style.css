@@ -3209,7 +3209,7 @@ main.kt .kt-acts .btn { min-height: 56px; font-size: 18px; }
 .od-area.ro .od-lab { font-size: 11px; margin-bottom: 2px; }
 .od-cols { display: flex; flex-wrap: wrap; gap: 8px var(--od-g); min-height: var(--od-s); }
 .od-area.ro { container-type: inline-size; }
-.od-area.ro .od-cols { gap: 4px var(--od-g); flex-wrap: nowrap; } /* ③④ の ず：1ぎょうに おさめる（ならびが ながい ときは チップを ちいさく） */
+.od-area.ro .od-cols { gap: 4px var(--od-g); flex-wrap: nowrap; } /* ③ の ず：1ぎょうに おさめる（ならびが ながい ときは チップを ちいさく） */
 .od-area.ro .od-cell, .od-area.ro .od-chip { width: min(var(--od-s), calc((100cqw - (var(--n) - 1) * var(--od-g)) / var(--n))); height: auto; aspect-ratio: 1; }
 .od-col { display: flex; flex-direction: column; gap: 4px; }
 .od-cell, .od-chip { display: block; width: var(--od-s); height: var(--od-s); box-sizing: border-box; flex: none; }
@@ -3242,9 +3242,9 @@ main.kt .kt-acts .btn { min-height: 56px; font-size: 18px; }
 .od-pb .od-chip { --od-s: 44px; pointer-events: none; }
 .od-pb small { font-size: 13px; font-weight: 900; line-height: 1.2; }
 .od-guide small { font-size: 15px; }
-.lq-ops.od-ops { grid-template-columns: repeat(3, 1fr); }
-.lq-opb.one { background: #12805a; white-space: nowrap; font-size: clamp(14px, 4vw, 20px); } .lq-opb.one[disabled] { opacity: 0.4; } .lq-opb.one.pulse { animation: od-one 0.7s ease-in-out infinite alternate; }
-@keyframes od-one { to { box-shadow: 0 0 0 2px #04030c, 0 0 0 7px #ffd23c; } }
+/* ③ こたえを だす（第62弾：しきは 出さない。「こたえ ？にん」） */
+.lq-eq.od-ans { align-items: center; gap: 8px; }
+.od-ans-l { font-size: 0.45em; font-weight: 900; color: #6a1fd0; }
 .lq.od .lq-story { font-size: clamp(17px, 5vw, 24px); line-height: 1.8; } .lq.od .lq-tok { line-height: 1.25; } /* となりの ぎょうの ことばと 4px いじょう あける */
 .lq.od1 .lq-board { justify-content: flex-start; }
 .od-steps i { font-style: normal; }
@@ -3258,17 +3258,15 @@ main.kt .kt-acts .btn { min-height: 56px; font-size: 18px; }
   .lq.od .od-area.edit { --od-s: 44px; }
   .lq.od .od-area.edit .od-cols { row-gap: 6px; }
   .lq.od:not(.hell) .lq-top h2 { white-space: nowrap; font-size: clamp(16px, 5vw, 22px); } /* 「なんばん／め」と おれない */
-  .lq.od:not(.od0) .lq-story { font-size: 16px; } .lq.od.od2 .lq-story { line-height: 2; } /* ③：かずの ボタンが となりの ぎょうと 4px いじょう はなれる */
+  .lq.od:not(.od0) .lq-story { font-size: 16px; }
   .lq.od1 .od-pal { margin-top: 6px; padding: 5px; gap: 8px; } .lq.od1 .od-pbs { gap: 6px; } .lq.od1 .od-pb { min-width: 70px; min-height: 66px; padding: 3px 4px; gap: 2px; }
   .lq.od1 .od-act { min-width: 96px; gap: 6px; } :root[data-theme="pop"] main.pop.lq.od1 .od-act .btn { min-height: 40px; font-size: 15px; padding: 4px 8px; }
   .lq.od1 .lq-hint { font-size: 14px; line-height: 1.4; padding: 4px 8px; }
-  .lq.od2 .lq-side > .lq-guide { font-size: 14px; line-height: 1.45; padding: 6px 10px; margin-bottom: 8px; }
-  .lq.od2 .lq-opb { min-height: 76px; } .lq.od2 .lq-opb span { font-size: 36px; }
   .lq.od .od-note { font-size: 14px; padding: 3px 10px; }
   .lq.od .lq-board { gap: 8px; }
-  .lq.od3 .lq-story { display: none; } /* ④ けいさん：しきが できたので 文は かくす（ずと しきで けいさん） */
+  .lq.od2 .lq-note { margin: 0; font-size: 15px; } /* ③ こたえを だす：しきが ないので 文は 出した まま（なにを きかれて いるか 見ながら こたえる） */
 }
-@media (min-width: 700px) { .lq.od .od-area.ro { --od-s: 34px; } } /* iPad たて：③④ の ずも 大きめに */
+@media (min-width: 700px) { .lq.od .od-area.ro { --od-s: 34px; } } /* iPad たて：③ の ずも 大きめに */
 @media (orientation: landscape) and (min-width: 900px) {
   :root.oripa main.pb.lq.od1 { grid-template-columns: minmax(0, 1fr) 270px; grid-template-rows: auto auto minmax(0, 1fr) auto; }
   :root.oripa .lq.od1 > .od-pal { grid-column: 1 / -1; margin: 0; }
@@ -3276,6 +3274,5 @@ main.kt .kt-acts .btn { min-height: 56px; font-size: 18px; }
   :root.oripa .lq.od1 .lq-board { padding: 30px 16px 14px; gap: 10px; }
   :root.oripa .lq.od .od-area.edit { --od-s: 48px; }
   :root.oripa .lq.od .od-area.ro { --od-s: 32px; }
-  :root.oripa .lq.od2 .lq-ops.od-ops { grid-template-columns: 1fr; }
 }
-@media (prefers-reduced-motion: reduce) { .od-cell.hint, .od-chip.hint, .lq-opb.one.pulse { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .od-cell.hint, .od-chip.hint { animation: none; } }

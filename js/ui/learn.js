@@ -385,7 +385,7 @@ function buildTap(d) {
     const terms = Q.build.filter((x, i) => !(i % 2)).map((x) => x.v), ops = Q.build.filter((x, i) => i % 2);
     if (exprOk(terms, ops, Q.sol)) { // こどもの しきで ③ けいさん（たしざんの いれかえも そのまま）
       const e = evalTerms(terms, ops);
-      Object.assign(Q, { terms, ops, mids: e.mids, a: terms[0], b: terms[1], c: terms[2], op: ops[0], o1: ops[0], o2: ops[1], mid: e.mids[0], step: Q.ord ? 3 : 2 }); // なんばんめ（第60弾）は ④ けいさん
+      Object.assign(Q, { terms, ops, mids: e.mids, a: terms[0], b: terms[1], c: terms[2], op: ops[0], o1: ops[0], o2: ops[1], mid: e.mids[0], step: 2 });
       sfx.uncommon(); render(); return gainSmall('しきが できた！');
     }
     Q.bad++; Q.bbad = (Q.bbad || 0) + 1; st.combo = 0; danNg(); keep(); render(); return oops();
@@ -817,7 +817,7 @@ function flTap(d) {
   }
 }
 // ---- 第60弾：なんばんめ（O1〜O8。docs/SANSU_ORIPA.md 60章）----
-// ① だいじな ことば → ② ずを つくる → ③ しきを つくる（文の 中の かずと「1」）→ ④ けいさん。① ③ は ぶんしょうもんだいと おなじ しくみ
+// ① だいじな ことば → ② ずを つくる → ③ こたえを だす（第62弾：しきは つくらない。ずが できたら そのまま 数字で こたえる）。① は ぶんしょうもんだいと おなじ しくみ
 // ② ずを つくる：できあがりの ずは 見せない。画面の 下の パレットから ○●などを ならべる（タップで 右はしに ふえる・ドラッグで すきな ところに 入れる）
 //   ならべた あとも 左右に ドラッグで いれかえ・下へ ドラッグで もどす（けす）・「ぜんぶ けす」。ならびは 15こ まで。こすうの ひょうじ・ばんごうは 出さない
 //   はんていは ながさと しるしの ばしょ だけ（ordFigOk）。まちがえたら なおして もう いちど。2かい まちがえると しるしの ばしょ だけ ひかる（しるしの ない だん3 は ならびの おわり）
@@ -826,14 +826,12 @@ const odLab = (k) => (k === 'm' ? Q.who.m : k === 'b' ? Q.who.b : k === 't' ? Q.
 const odChip = (k, cls = '') => `<i class="od-chip k-${k}${cls}" aria-hidden="true"></i>`;
 function odStoryHTML() {
   const s = Q.step; let sn = 0;
-  const used = new Set(Q.build.filter((x, i) => !(i % 2) && x).map((x) => x.ti)), need = s === 2 && Q.bbad >= 2 ? Q.sol.terms : null;
-  const html = `<div class="lq-story od-story ${s === 0 ? 'pick' : s === 2 ? 'nums' : ''}" id="lq-story">${Q.toks.map((t, i) => {
+  const html = `<div class="lq-story od-story ${s === 0 ? 'pick' : ''}" id="lq-story">${Q.toks.map((t, i) => {
     const dl = Q.intro ? ` style="animation-delay:${sn * 350}ms"` : '';
     if (/。$/.test(t.t)) sn++;
-    const num = s === 2 && t.n != null;
-    const cls = `lq-tok${Q.intro ? ' tin' : ''}${t.k && s > 0 ? ' found' : ''}${t.k && s === 0 && Q.bad >= 2 ? ' pulse' : ''}${num ? ' num' : ''}${num && used.has(i) ? ' used' : ''}${num && need && need.includes(t.n) && !used.has(i) ? ' pulse' : ''}`;
+    const cls = `lq-tok${Q.intro ? ' tin' : ''}${t.k && s > 0 ? ' found' : ''}${t.k && s === 0 && Q.bad >= 2 ? ' pulse' : ''}`;
     const in_ = `${t.k ? `<span class="kw">${t.k}</span>` : ''}${t.t}`;
-    return s === 0 || num ? `<button type="button" class="${cls}" data-tok="${i}"${dl}>${in_}</button>` : `<span class="${cls}"${dl}>${in_}</span>`; // おせるのは ① の ことば・③ の かず だけ
+    return s === 0 ? `<button type="button" class="${cls}" data-tok="${i}"${dl}>${in_}</button>` : `<span class="${cls}"${dl}>${in_}</span>`; // おせるのは ① の ことば だけ
   }).join(' ')}</div>`;
   if (Q.intro) { Q.intro = false; for (let k = 0; k < sn; k++) beep(520 + k * 130, 0.09, k * 0.35, 'triangle', 0.06); }
   return html;
@@ -853,7 +851,7 @@ function odAreaHTML(edit) {
 }
 function ordHTML(h) {
   const s = Q.step, empty = !Q.mine.P.length && !Q.mine.T.length;
-  h += `<div class="lq-steps od-steps">${['ことばを みつける', 'ずを つくる', 'しきを つくる', 'けいさん'].map((t, i) => `<span class="${s === i ? 'on' : s > i ? 'done' : ''}">${'①②③④'[i]}<i> ${t}</i></span>`).join('')}</div>`; // スマホ たてでは いまの ステップ だけ ことばを 出す（1ぎょうに）
+  h += `<div class="lq-steps od-steps">${['ことばを みつける', 'ずを つくる', 'こたえを だす'].map((t, i) => `<span class="${s === i ? 'on' : s > i ? 'done' : ''}">${'①②③'[i]}<i> ${t}</i></span>`).join('')}</div>`; // スマホ たてでは いまの ステップ だけ ことばを 出す（1ぎょうに）
   h += odStoryHTML();
   let side = '', after = '';
   if (s === 0) side = '<p class="lq-guide">どんな おはなしかが わかる<br>「だいじな ことば」を おそう！</p>';
@@ -869,14 +867,8 @@ function ordHTML(h) {
       <div class="od-act"><button type="button" class="btn primary" data-odok="1" ${empty ? 'disabled' : ''}>できた！</button><button type="button" class="btn od-clr" data-odclr="1" ${empty ? 'disabled' : ''}>ぜんぶ けす</button></div></div>`;
   }
   if (s >= 2) h += odAreaHTML(false);
-  if (s === 2) {
-    h += buildHTML();
-    const one = Q.build.some((x, i) => !(i % 2) && x && x.ti === -1), oneNeed = Q.bbad >= 2 && !one && Q.sol.terms.filter((x) => x === 1).length > Q.nums.filter((x) => x === 1).length;
-    side = `<p class="lq-guide">ぶんの 中の <b>かず</b>を タップして<br>とくための <b>しき</b>を つくろう！${Q.extra.length ? '<br><small>つかわない かずも あるよ</small>' : ''}</p>
-      <div class="lq-ops od-ops">${Q.opsAvail.map((o) => `<button type="button" class="lq-opb ${o === '+' ? 'add' : 'sub'}" data-bop="${o}"><span>${opCh(o)}</span>${o === '+' ? 'たす' : 'ひく'}</button>`).join('')}<button type="button" class="lq-opb one${oneNeed ? ' pulse' : ''}" data-one="1" ${one ? 'disabled' : ''}><span>1</span>${Q.fig.T ? 'ひとつ ぶん' : 'ひとり ぶん'}</button></div>
-      <div class="lq-bact"><button type="button" class="btn ghost" data-breset="1">やりなおす</button><button type="button" class="btn primary" data-bok="1" ${Q.build.every((x) => x) ? '' : 'disabled'}>できた！</button></div>`;
-  }
-  if (s === 3) { h += `<p class="lq-note">しきが できたね！ けいさん しよう。</p>${eqHTML(true)}${Q.miss ? `<div class="lq-hint" id="lq-hint">${danHint()}</div>` : ''}`; side = memoBtn() + padHTML(); }
+  // ③ こたえを だす（第62弾）：ずを 見ながら そのまま 数字で こたえる。しきの くみたても しきの ひょうじも ない。はんてい・コイン・まちがいは ほかの だんと おなじ（answer）
+  if (s === 2) { h += `<p class="lq-note">ずが できたね！ こたえは？</p>${odAnsHTML()}${Q.miss ? `<div class="lq-hint" id="lq-hint">${odAnsHint()}</div>` : ''}`; side = memoBtn() + padHTML(); }
   return { h, side, after };
 }
 function ordTap(d, b) {
@@ -894,15 +886,12 @@ function ordTap(d, b) {
     if (d.odok) return odCheck();
     return;
   }
-  if (Q.step === 2) {
-    if (d.one) { // 「1」：ひとり（ひとつ）ぶん。1かい だけ つかえる
-      if (Q.build.some((x, i) => !(i % 2) && x && x.ti === -1)) return;
-      const k = Q.build.findIndex((x, i) => !(i % 2) && !x); if (k < 0) return;
-      Q.build[k] = { v: 1, ti: -1 }; sfx.tap(); return render();
-    }
-    return buildTap(d);
-  }
+  // ③ は 数字の パッド（data-key・data-del・data-ent）だけ。click() の はじめで answer に いく
 }
+// ③ の こたえの ます：「こたえ ？にん」（しきは 出さない）
+const odAnsHTML = () => `<div class="lq-eq s od-ans" id="lq-eq"><span class="od-ans-l">こたえ</span>${ansBox()}<span class="lq-u">${cnt(Q.ans, Q.u).slice(String(Q.ans).length)}</span></div>`;
+// ③ で まちがえた とき：しきは 見せず、ずに もどって かぞえる ように うながす
+const odAnsHint = () => `ずを 見て、${Q.u === 'ばんめ' ? `<b>${/\[うしろから\] なんばんめ/.test(Q.text) ? 'うしろ' : 'まえ'}</b>から じゅんに` : 'ひとつずつ'} ゆびで かぞえて みよう。<br><span class="lq-sm">もんだいの ぶんも もう いちど よもう。</span>`;
 function odAdd(k, at) {
   const a = Q.mine[odRow(k)];
   if (a.length >= OD_MAX) { pop('<span>もう ならべられないよ</span>', 'mini', 1000); return; }
@@ -910,7 +899,7 @@ function odAdd(k, at) {
 }
 function odCheck() {
   if (busy || (!Q.mine.P.length && !Q.mine.T.length)) return;
-  if (ordFigOk(Q.fig, Q.mine)) { Q.step = 2; Q.build = Array(Q.sol.terms.length * 2 - 1).fill(null); sfx.uncommon(); render(); return gainSmall('ずが できた！'); }
+  if (ordFigOk(Q.fig, Q.mine)) { Q.step = 2; sfx.uncommon(); render(); return gainSmall('ずが できた！'); } // 第62弾：しきは つくらず そのまま ③ こたえを だす
   Q.bad++; Q.fbad++; st.combo = 0; danNg(); keep(); render(); return oops(); // ずは そのまま（なおして もう いちど）
 }
 // ドラッグ（Pointer Events）：パレットの チップ → ならびに 入れる／ならびの チップ → 左右で いれかえ・下へ だすと けす
@@ -1038,7 +1027,7 @@ function danBar() {
   if (!Q.dan) return '';
   const hq = Q.hyaku && Q.sel && hyHid(Q.sel); // 第56弾：かくれた じくを えらんで いる ときは「じく 1つ 4コイン」
   const base = Q.hyaku ? (hq ? HY_UCOIN : HY_COIN) : danCoin(Q.dan), m = mult(Q, st.combo + 1), u = uSt(st.mode), top = st.dan >= DAN_MAX[st.mode], gate = !top && st.dan >= st.cap;
-  const coin = `<span class="lq-dcoin" id="lq-dcoin">${Q.word || Q.ord ? 'けいさんで' : hq ? 'じく 1つ' : Q.hyaku ? '1マス' : 'せいかいすると'} <b>${base * m * evN()}</b>コイン${coinSmall(base, m)}</span>`;
+  const coin = `<span class="lq-dcoin" id="lq-dcoin">${Q.word ? 'けいさんで' : Q.ord ? 'こたえると' : hq ? 'じく 1つ' : Q.hyaku ? '1マス' : 'せいかいすると'} <b>${base * m * evN()}</b>コイン${coinSmall(base, m)}</span>`;
   const stars = top ? '<span class="lq-dstars top" id="lq-dstars">さいこうの だん！</span>'
     : gate ? '<span class="lq-dstars gate" id="lq-dstars">つぎの だんは まだ ひらいて いない</span>'
     : `<span class="lq-dstars" id="lq-dstars" aria-label="だんアップまで あと ${DAN_UP - u.up}もん">${Array.from({ length: DAN_UP }, (_, i) => `<i class="${i < u.up ? 'on' : ''}">★</i>`).join('')}</span>`;
