@@ -372,7 +372,7 @@ check('⑫ パックを あけた 時刻は サーバーに のこり、おな�
   const st = async (pg) => JSON.parse(await pg.evaluate(() => localStorage.getItem('motg-sansu-oripa-v1')));
   const kidCall = (pg, fn, arg) => pg.evaluate(([f, a]) => new Promise((ok) => google.script.run.withSuccessHandler((r) => ok(`ok:${JSON.stringify(r)}`)).withFailureHandler((e) => ok(`ng:${e.message}`))[f](a)), [fn, arg]);
   const toGate = async (pg) => { await pg.click('.oripa-doors [data-go=gate]'); await pg.locator('.pop-gate').waitFor(); };
-  const typeKana = async (pg, w) => { await pg.evaluate(() => document.querySelectorAll('.pop-gate .pop-err').forEach((e) => e.remove())); if (!(await pg.locator('.pop-kb-kana').count())) await pg.click('[data-kb=kana]'); for (const ch of w) await pg.click(`.pop-kb-kana [data-key="${ch}"]`); await pg.click('.pop-gate [data-ok]'); };
+  const typeKana = async (pg, w) => { await pg.evaluate(() => document.querySelectorAll('.pop-gate .pop-err').forEach((e) => e.remove())); if (!(await pg.locator('.pop-kb-kana').count())) await pg.click('[data-kb=kana]'); for (const ch of w) { const [c0, m] = [...ch.normalize('NFD')]; await pg.click(`.pop-kb-kana [data-key="${c0}"]`); for (let i = 0; i < (m === '\u309a' ? 2 : m === '\u3099' ? 1 : 0); i++) await pg.click('.pop-kb-kana [data-key="゛"]'); } /* 第62弾：にごる 字は もとの 字 ＋「゛」（ぱ行は 2かい） */ await pg.click('.pop-gate [data-ok]'); };
   const result = async (pg) => { await pg.locator('.pop-tabi, .pop-gate .pop-err').first().waitFor({ timeout: 15000 }); return (await pg.locator('.pop-tabi').count()) ? { ok: true, t: (await pg.locator('.pop-tabi').innerText()).replace(/\s+/g, ' ') } : { ok: false, err: await pg.locator('.pop-err').getAttribute('data-err'), t: (await pg.locator('.pop-err').innerText()).replace(/\s+/g, ' ') }; };
   // 先生：先生画面の「たびびとの あいことば」→ はっこう
   await T.page.click('[data-teacher]'); await T.page.locator('#tv-tb').waitFor();
@@ -387,7 +387,20 @@ check('⑫ パックを あけた 時刻は サーバーに のこり、おな�
   await D.page.click('[data-kb=kana]');
   const kana = await D.page.locator('.pop-kb-kana [data-key]').evaluateAll((xs) => xs.map((x) => x.dataset.key).join(''));
   await D.page.screenshot({ path: `${out}/oripa_gas_58_kana.png` });
-  check('第58弾 子ども：「？？？」に「かな」の キーボード（あいうえお〜ん・ー。あいことばの 字が ぜんぶ ある）', kana.startsWith('あいうえおかきくけこ') && [...w1].every((c) => kana.includes(c)) && /かな/.test(guide), kana);
+  check('第58弾 子ども：「？？？」に「かな」の キーボード（あいうえお〜ん・ー・゛。あいことばの 字が ぜんぶ 入れられる：にごる 字は もとの 字 ＋ ゛）', kana.startsWith('あいうえおかきくけこ') && kana.includes('゛') && [...w1].every((c) => kana.includes(c.normalize('NFD')[0])) && /かな/.test(guide), kana);
+  // 第62弾：「゛」の キー。サーバーの あいことばの ことばは ぜんぶ この キーボードで 入れられる（「ふしぎな」が 入れられなかった）
+  const pwOf = () => D.page.locator('#pop-pw').innerText();
+  const dk = [];
+  for (const k of ['ふ', 'し', 'き', '゛']) await D.page.click(`.pop-kb-kana [data-key="${k}"]`); dk.push(await pwOf());
+  await D.page.click('.pop-kb-kana [data-key="゛"]'); dk.push(await pwOf());
+  for (const k of ['は', '゛']) await D.page.click(`.pop-kb-kana [data-key="${k}"]`); dk.push(await pwOf());
+  await D.page.click('.pop-kb-kana [data-key="゛"]'); dk.push(await pwOf()); await D.page.click('.pop-kb-kana [data-key="゛"]'); dk.push(await pwOf());
+  for (const k of ['あ', '゛']) await D.page.click(`.pop-kb-kana [data-key="${k}"]`); dk.push(await pwOf());
+  for (let i = 0; i < 6; i++) await D.page.click('.pop-kb-kana [data-key="del"]');
+  const SRC = readFileSync(join(ROOT, 'tools/gas_Code.gs'), 'utf8'), words = [...SRC.match(/var TABI_A = (\[[^\]]*\])/)[1].matchAll(/'([^']+)'/g), ...SRC.match(/var TABI_B = (\[[^\]]*\])/)[1].matchAll(/'([^']+)'/g)].map((m) => m[1]);
+  const untypable = words.filter((w) => [...w].some((c) => !kana.includes(c.normalize('NFD')[0]) || !/^[\u3099\u309a]?$/.test(c.normalize('NFD').slice(1))));
+  check('第62弾：かなの キーボードの「゛」：さいごの 字が にごる（ふしき → ふしぎ）・もう いちど おすと もどる・は行は は→ば→ぱ→は・にごれない 字は そのまま。あいことばの ことばは ぜんぶ 入れられる',
+    dk.join() === 'ふしぎ,ふしき,ふしきば,ふしきぱ,ふしきは,ふしきはあ' && words.length > 30 && !untypable.length && (await pwOf()) === '', JSON.stringify({ dk, untypable, n: words.length }));
   await typeKana(D.page, w1); const r1 = await result(D.page);
   const h1 = await st(D.page);
   check('第58弾 子ども：あいことばを 入れると「たびびとの ちょうせん」が ひらく（入れた ときから 1じかん）', r1.ok && /ひらいた/.test(r1.t) && h1.tabi && Math.abs(h1.tabi.until - Date.now() - 3600e3) < 120000 && h1.tabi.got.length === 1 && h1.pts === h0.pts, JSON.stringify({ r1, tabi: h1.tabi }));
