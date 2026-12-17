@@ -817,21 +817,20 @@ function flTap(d) {
   }
 }
 // ---- 第60弾：なんばんめ（O1〜O8。docs/SANSU_ORIPA.md 60章）----
-// ① だいじな ことば → ② ずを つくる → ③ こたえを だす（第62弾：しきは つくらない。ずが できたら そのまま 数字で こたえる）。① は ぶんしょうもんだいと おなじ しくみ
-// ② ずを つくる：できあがりの ずは 見せない。画面の 下の パレットから ○●などを ならべる（タップで 右はしに ふえる・ドラッグで すきな ところに 入れる）
-//   ならべた あとも 左右に ドラッグで いれかえ・下へ ドラッグで もどす（けす）・「ぜんぶ けす」。ならびは 15こ まで。こすうの ひょうじ・ばんごうは 出さない
+// ① ずを つくる → ② こたえを だす（第63弾：ことばの ステップは なくした「ずを だいじに」。第62弾：しきは つくらない）。Q.step は 1（ず）・2（こたえ）
+// ① ずを つくる：できあがりの ずは 見せない。画面の 下の パレットから ○●などを ならべる（タップで 右はしに ふえる・ドラッグで すきな ところに 入れる）
+//   ならべた チップ（第63弾）：うごかさずに はなすと タップ ＝ その チップを けす／うごかすと ドラッグ ＝ 左右で いれかえ・あいだに 入れる。
+//   下へ ドラッグでも けせる・「ぜんぶ けす」も ある。ならびは 15こ まで。こすうの ひょうじ・ばんごうは 出さない
 //   はんていは ながさと しるしの ばしょ だけ（ordFigOk）。まちがえたら なおして もう いちど。2かい まちがえると しるしの ばしょ だけ ひかる（しるしの ない だん3 は ならびの おわり）
 const ODL = { o: 'ほかの ひと', m: 'その ひと', b: '2人め', t: 'もの', s: 'すわる もの' };
 const odLab = (k) => (k === 'm' ? Q.who.m : k === 'b' ? Q.who.b : k === 't' ? Q.who.t : k === 'o' && Q.who.t ? 'こども' : '') || ODL[k];
 const odChip = (k, cls = '') => `<i class="od-chip k-${k}${cls}" aria-hidden="true"></i>`;
 function odStoryHTML() {
-  const s = Q.step; let sn = 0;
-  const html = `<div class="lq-story od-story ${s === 0 ? 'pick' : ''}" id="lq-story">${Q.toks.map((t, i) => {
+  let sn = 0;
+  const html = `<div class="lq-story od-story" id="lq-story">${Q.toks.map((t) => { // 第63弾：ことばを えらぶ ステップは ない（文は よむ だけ。おせない）
     const dl = Q.intro ? ` style="animation-delay:${sn * 350}ms"` : '';
     if (/。$/.test(t.t)) sn++;
-    const cls = `lq-tok${Q.intro ? ' tin' : ''}${t.k && s > 0 ? ' found' : ''}${t.k && s === 0 && Q.bad >= 2 ? ' pulse' : ''}`;
-    const in_ = `${t.k ? `<span class="kw">${t.k}</span>` : ''}${t.t}`;
-    return s === 0 ? `<button type="button" class="${cls}" data-tok="${i}"${dl}>${in_}</button>` : `<span class="${cls}"${dl}>${in_}</span>`; // おせるのは ① の ことば だけ
+    return `<span class="lq-tok${Q.intro ? ' tin' : ''}"${dl}>${t.k ? `<span class="kw">${t.k}</span>` : ''}${t.t}</span>`;
   }).join(' ')}</div>`;
   if (Q.intro) { Q.intro = false; for (let k = 0; k < sn; k++) beep(520 + k * 130, 0.09, k * 0.35, 'triangle', 0.06); }
   return html;
@@ -842,19 +841,18 @@ function odAreaHTML(edit) {
   const C = Math.max(m.P.length, m.T.length, ...(hint ? [...hint.P, ...hint.T].map((i) => i + 1) : [0]));
   const cell = (r, j) => {
     const k = m[r][j], hl = hint?.[r].includes(j) ? ` hint h-${Q.fig[r][j]}` : ''; // しるしの いろで ひかる（オレンジ ●・あお ●）
-    return k ? `<span class="od-chip k-${k}${hl}" data-od="${r}:${j}" role="img" aria-label="${esc(odLab(k))}"></span>` : `<span class="od-cell${hl}${r === 'T' ? ' sq' : ''}"></span>`;
+    return k ? `<span class="od-chip k-${k}${hl}" role="img" aria-label="${esc(odLab(k))}"${edit ? ` data-od="${r}:${j}"` : ''}></span>` : `<span class="od-cell${hl}${r === 'T' ? ' sq' : ''}"></span>`;
   };
   return `<div class="od-area ${edit ? 'edit' : 'ro'} ${two ? 'two' : ''}${hint ? ' hinting' : ''}" id="${edit ? 'od-area' : 'od-view'}" aria-label="ず（左が まえ・右が うしろ）">
     <div class="od-lab" aria-hidden="true"><span>◀ まえ</span><span>うしろ ▶</span></div>
     <div class="od-cols" id="${edit ? 'od-cols' : 'od-vcols'}" style="--n:${Math.max(1, C)}">${Array.from({ length: C }, (_, j) => `<div class="od-col">${rows.map((r) => cell(r, j)).join('')}</div>`).join('')}</div>
-    ${edit && !C ? `<p class="od-empty">したの ${two ? '□や ○' : '○や ●'}を タップ・ドラッグして ならべよう</p>` : ''}</div>`;
+    ${edit && !C ? `<p class="od-empty">したの ${two ? '□や ○' : '○や ●'}を タップ・ドラッグして ならべよう</p>` : edit ? '<p class="od-tip"><b>タップで けす</b>・<b>ドラッグで うごかす</b></p>' : ''}</div>`;
 }
 function ordHTML(h) {
   const s = Q.step, empty = !Q.mine.P.length && !Q.mine.T.length;
-  h += `<div class="lq-steps od-steps">${['ことばを みつける', 'ずを つくる', 'こたえを だす'].map((t, i) => `<span class="${s === i ? 'on' : s > i ? 'done' : ''}">${'①②③'[i]}<i> ${t}</i></span>`).join('')}</div>`; // スマホ たてでは いまの ステップ だけ ことばを 出す（1ぎょうに）
+  h += `<div class="lq-steps od-steps">${['ずを つくる', 'こたえを だす'].map((t, i) => `<span class="${s === i + 1 ? 'on' : s > i + 1 ? 'done' : ''}">${'①②'[i]}<i> ${t}</i></span>`).join('')}</div>`; // 第63弾：2ステップ（Q.step 1・2）。スマホ たてでは いまの ステップ だけ ことばを 出す
   h += odStoryHTML();
   let side = '', after = '';
-  if (s === 0) side = '<p class="lq-guide">どんな おはなしかが わかる<br>「だいじな ことば」を おそう！</p>';
   if (s === 1) {
     if (/^o8/.test(Q.type)) h += '<p class="od-note">かわる <b>まえ</b>の はじめの ならびを つくろう</p>'; // だん8：ずは かわる まえ
     h += odAreaHTML(true);
@@ -867,30 +865,23 @@ function ordHTML(h) {
       <div class="od-act"><button type="button" class="btn primary" data-odok="1" ${empty ? 'disabled' : ''}>できた！</button><button type="button" class="btn od-clr" data-odclr="1" ${empty ? 'disabled' : ''}>ぜんぶ けす</button></div></div>`;
   }
   if (s >= 2) h += odAreaHTML(false);
-  // ③ こたえを だす（第62弾）：ずを 見ながら そのまま 数字で こたえる。しきの くみたても しきの ひょうじも ない。はんてい・コイン・まちがいは ほかの だんと おなじ（answer）
+  // ② こたえを だす（第62弾。第63弾で ③→②）：ずを 見ながら そのまま 数字で こたえる。しきの くみたても しきの ひょうじも ない。はんてい・コイン・まちがいは ほかの だんと おなじ（answer）
   if (s === 2) { h += `<p class="lq-note">ずが できたね！ こたえは？</p>${odAnsHTML()}${Q.miss ? `<div class="lq-hint" id="lq-hint">${odAnsHint()}</div>` : ''}`; side = memoBtn() + padHTML(); }
   return { h, side, after };
 }
 function ordTap(d, b) {
   if (Q.done) return;
-  if (Q.step === 0) {
-    if (d.tok == null) return;
-    if (Q.toks[+d.tok].k) { Q.step = 1; sfx.uncommon(); render(); return gainSmall('みつけた！'); }
-    Q.bad++; st.combo = 0; danNg(); keep();
-    if (Q.bad === 2) render(); else { b.classList.add('ng'); setTimeout(() => b.classList.remove('ng'), 400); }
-    return oops();
-  }
   if (Q.step === 1) {
-    if (d.pal) { if (odSkip) { odSkip = false; return; } return odAdd(d.pal, -1); } // タップ：右はしに ふえる（ドラッグの おわりに くる クリックは つかわない）
+    if (d.pal) { if (Date.now() < odSkip) return; return odAdd(d.pal, -1); } // タップ：右はしに ふえる。ゆび・マウスは odUp で ふやすので、その あとに くる クリックは つかわない（キーボードは ここ）
     if (d.odclr) { Q.mine = { P: [], T: [] }; sfx.tap(); return render(); }
     if (d.odok) return odCheck();
     return;
   }
-  // ③ は 数字の パッド（data-key・data-del・data-ent）だけ。click() の はじめで answer に いく
+  // ② こたえ は 数字の パッド（data-key・data-del・data-ent）だけ。click() の はじめで answer に いく
 }
-// ③ の こたえの ます：「こたえ ？にん」（しきは 出さない）
+// ② の こたえの ます：「こたえ ？にん」（しきは 出さない）
 const odAnsHTML = () => `<div class="lq-eq s od-ans" id="lq-eq"><span class="od-ans-l">こたえ</span>${ansBox()}<span class="lq-u">${cnt(Q.ans, Q.u).slice(String(Q.ans).length)}</span></div>`;
-// ③ で まちがえた とき：しきは 見せず、ずに もどって かぞえる ように うながす
+// ② で まちがえた とき：しきは 見せず、ずに もどって かぞえる ように うながす
 const odAnsHint = () => `ずを 見て、${Q.u === 'ばんめ' ? `<b>${/\[うしろから\] なんばんめ/.test(Q.text) ? 'うしろ' : 'まえ'}</b>から` : 'ひとつずつ'} かぞえよう。<span class="lq-sm"><br>もんだいの ぶんも もう いちど よもう。</span>`; // スマホ たては 1ぎょう（lq-sm は かくす）
 function odAdd(k, at) {
   const a = Q.mine[odRow(k)];
@@ -899,13 +890,13 @@ function odAdd(k, at) {
 }
 function odCheck() {
   if (busy || (!Q.mine.P.length && !Q.mine.T.length)) return;
-  if (ordFigOk(Q.fig, Q.mine)) { Q.step = 2; sfx.uncommon(); render(); return gainSmall('ずが できた！'); } // 第62弾：しきは つくらず そのまま ③ こたえを だす
+  if (ordFigOk(Q.fig, Q.mine)) { Q.step = 2; sfx.uncommon(); render(); return gainSmall('ずが できた！'); } // 第62弾：しきは つくらず そのまま こたえを だす
   Q.bad++; Q.fbad++; st.combo = 0; danNg(); keep(); render(); return oops(); // ずは そのまま（なおして もう いちど）
 }
-// ドラッグ（Pointer Events）：パレットの チップ → ならびに 入れる／ならびの チップ → 左右で いれかえ・下へ だすと けす
-let odDrag = null, odSkip = false; // odSkip：ドラッグの すぐ あとの クリック（つぎに おすまで）は タップに しない
+// ドラッグ（Pointer Events）：パレットの チップ → ならびに 入れる／ならびの チップ → 左右で いれかえ・下へ だすと けす・うごかさずに はなすと けす（第63弾）
+let odDrag = null, odSkip = 0; // odSkip：この じこくまでの パレットの クリックは つかわない（odUp で もう うごかした。ドラッグの おわり・タップ）
 function odDown(e) {
-  odSkip = false;
+  odSkip = 0;
   if (!Q?.ord || Q.step !== 1 || Q.done || busy || odDrag || (e.pointerType === 'mouse' && e.button !== 0)) return;
   const t = e.target.closest('[data-pal],[data-od]'); if (!t) return;
   let kind = t.dataset.pal, from = null;
@@ -956,8 +947,14 @@ function odUp(e) {
   const g = odDrag; if (!g || e.pointerId !== g.id) return;
   odDrag = null; removeEventListener('pointermove', odMove); removeEventListener('pointerup', odUp); removeEventListener('pointercancel', odUp);
   g.ghost?.remove(); g.caret?.remove(); g.el.classList.remove('lift');
-  if (!g.on) return;
-  odSkip = true;
+  if (!g.on) { // うごかさずに はなした ＝ タップ（第63弾）。ならべた チップ → その チップを けす／パレット → 右はしに ふえる
+    // パレットも ここで ふやす：ゆびで ドラッグした すぐ あとの タップは ブラウザが click を 出さない ことが あり、おしても ふえなかった
+    if (e.type !== 'pointerup' || Q !== g.q || Q.step !== 1 || Q.done || busy) return;
+    if (!g.from) { odSkip = Date.now() + 700; return odAdd(g.kind, -1); }
+    if (Q.mine[g.from.r][g.from.j] === g.kind) { Q.mine[g.from.r].splice(g.from.j, 1); sfx.tap(); render(); }
+    return;
+  }
+  odSkip = Date.now() + 700;
   if (e.type === 'pointercancel' || Q !== g.q || Q.step !== 1 || Q.done) return;
   if (!g.from) { if (g.ins >= 0) odAdd(g.kind, g.ins); return; }
   const a = Q.mine[g.from.r];

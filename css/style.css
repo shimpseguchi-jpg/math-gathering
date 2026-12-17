@@ -3248,17 +3248,19 @@ main.kt .kt-acts .btn { min-height: 56px; font-size: 18px; }
 .lq.od .lq-story { font-size: clamp(17px, 5vw, 24px); line-height: 1.8; } .lq.od .lq-tok { line-height: 1.25; } /* となりの ぎょうの ことばと 4px いじょう あける */
 .lq.od1 .lq-board { justify-content: flex-start; }
 .od-steps i { font-style: normal; }
+.od-tip { margin: 4px 0 0; text-align: center; font-size: 14px; font-weight: 700; color: #5b4d8a; } .od-tip b { color: #6a1fd0; } /* 第63弾：ならべた チップは タップで けす・ドラッグで うごかす */
 .od-note { margin: 0; padding: 4px 12px; border-radius: 10px; background: #fff1d6; color: #8a3b00; font-size: 15px; font-weight: 800; }
 /* スマホ たて：② で 15こ ならべても 1画面（ガイドは パレットの なまえで わかるので かくす・ステップは いまの ものだけ ことば） */
 @media (max-width: 560px) {
   .lq.od .od-steps { flex-wrap: nowrap; gap: 4px; }
   .lq.od .od-steps span:not(.on) i { display: none; }
-  .lq.od:not(.od0) .lq-story { line-height: 1.6; }
+  .lq.od .lq-story { line-height: 1.6; }
   .lq.od1 > .lq-side { display: none; }
   .lq.od .od-area.edit { --od-s: 44px; }
   .lq.od .od-area.edit .od-cols { row-gap: 6px; }
   .lq.od:not(.hell) .lq-top h2 { white-space: nowrap; font-size: clamp(16px, 5vw, 22px); } /* 「なんばん／め」と おれない */
-  .lq.od:not(.od0) .lq-story { font-size: 16px; }
+  .lq.od .lq-story { font-size: 16px; }
+  .lq.od .od-tip { font-size: 13px; }
   .lq.od1 .od-pal { margin-top: 6px; padding: 5px; gap: 8px; } .lq.od1 .od-pbs { gap: 6px; } .lq.od1 .od-pb { min-width: 70px; min-height: 66px; padding: 3px 4px; gap: 2px; }
   .lq.od1 .od-act { min-width: 96px; gap: 6px; } :root[data-theme="pop"] main.pop.lq.od1 .od-act .btn { min-height: 40px; font-size: 15px; padding: 4px 8px; }
   .lq.od1 .lq-hint { font-size: 14px; line-height: 1.4; padding: 4px 8px; }

@@ -852,7 +852,7 @@ function ordQ(st, d, jump) {
   const Q = { mode: 'ord', unit: 'ord', dan: d, ord: true, word: false, tri: s.terms.length === 3, text: g.text, type: g.type, sol: s, ans: g.ans, mids: g.mids, extra: g.extra, nums: g.nums, opsAvail: g.opsAvail, u: g.u,
     fig: g.fig, pal: g.pal, who: g.who, mine: { P: [], T: [] }, fbad: 0, // mine：こどもが つくって いる ず・fbad：ずの まちがい
     terms: s.terms, ops: s.ops, r: g.ans, blank: -1, a: s.terms[0], b: s.terms[1], c: s.terms[2], op: s.ops[0], o1: s.ops[0], o2: s.ops[1], mid: g.mids[0],
-    input: '', miss: 0, done: false, pt: 0, tier: jump ? 1 : 0, jump, step: 0, bad: 0, build: [], zoro: false };
+    input: '', miss: 0, done: false, pt: 0, tier: jump ? 1 : 0, jump, step: 1, bad: 0, build: [], zoro: false }; // 第63弾：ことばの ステップ（step 0）は なくした。step 1 ず → step 2 こたえ
   Q.kw = []; Q.toks = g.toks.map((t) => { if (t.k) Q.kw.push(t.k); return t; });
   Q.lucky = !jump && Math.random() < LUCKY_RATE;
   st.qSeen++;
